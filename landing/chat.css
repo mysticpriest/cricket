@@ -1,0 +1,94 @@
+/* Cricket assistant — restrained forest-green styling. */
+.cricket-chat{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:50;font:14px var(--sans,Inter,Arial,sans-serif);color:#19344e}
+.cricket-chat [hidden]{display:none!important}
+.cc-launch{display:flex;align-items:center;gap:9px;padding:14px 19px;border:1px solid #314e70;border-radius:100px;background:#284b71;color:#fff;font-weight:600;font-size:13px;cursor:pointer;box-shadow:0 6px 22px #19344e24;transition:transform .2s,background .2s}
+.cc-launch:hover{background:#396293;transform:translateY(-2px)}
+.cc-launch svg,.cc-form button svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.cc-panel{position:absolute;right:0;bottom:64px;width:min(380px,calc(100vw - 32px));height:min(540px,calc(100vh - 110px));height:min(540px,calc(100dvh - 110px));display:flex;flex-direction:column;border:1px solid #c9d0e3;border-radius:17px;overflow:hidden;background:#f7f8ff;box-shadow:0 15px 60px #19344e28;animation:cc-enter .23s ease-out}
+.cc-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:17px 19px;background:#24415e;color:#fff;flex:none}
+.cc-header h2{font-size:17px;letter-spacing:-.035em;font-weight:600}
+.cc-header p{font-size:11px;color:#d2daf4;margin-top:3px;line-height:1.3}
+.cc-header-actions{display:flex;gap:6px;align-items:center}
+.cc-header-actions button{border:0;background:transparent;color:#fff;cursor:pointer;padding:7px;font-size:12px}
+#cc-close{font-size:25px;line-height:1}
+.cc-messages{flex:1;min-height:0;overflow:auto;padding:18px 15px 10px;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain;scrollbar-color:#b7c0d6 transparent}
+.cc-message{max-width:92%;border:1px solid #dce1ef;border-radius:11px 11px 11px 3px;background:#fff;padding:11px 13px;line-height:1.6;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;flex:none;color:#254160;align-self:flex-start}
+.cc-message.cc-user{align-self:flex-end;background:#284b71;color:#fff;border-color:#284b71;border-radius:11px 11px 3px 11px}
+.cc-message.cc-note{font-size:11px;color:#536279;background:transparent;border:none;padding:2px 0}
+.cc-links{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.cc-links a{color:#284b71;border:1px solid #b9c4dc;border-radius:7px;padding:5px 9px;font-size:11px;font-weight:600;text-decoration:none;white-space:normal}
+.cc-links a:hover{background:#eaedf7}
+.cc-suggestions{display:flex;gap:6px;flex-wrap:wrap;padding:7px 13px 10px;flex:none}
+.cc-suggestions button{background:transparent;border:1px solid #c7cfe3;border-radius:16px;color:#314c6e;font-size:11px;padding:6px 9px;cursor:pointer}
+.cc-suggestions button:hover{background:#dce2f4}
+.cc-form{display:flex;align-items:flex-end;gap:7px;margin:0 13px;padding:7px;border:1px solid #c9d0e4;border-radius:10px;background:#fff;flex:none}
+.cc-form textarea{font:14px var(--sans,Inter,Arial,sans-serif);line-height:1.5;resize:none;min-height:36px;max-height:84px;flex:1;min-width:0;border:0;padding:7px 4px;color:#19344e;outline:none;background:transparent}
+.cc-form:focus-within{border-color:#396293;box-shadow:0 0 0 2px #39629315}
+.cc-form button{width:36px;height:36px;border-radius:8px;background:#284b71;color:white;border:0;display:grid;place-items:center;cursor:pointer;flex:none}
+.cc-form button:disabled,.cc-suggestions button:disabled{opacity:.5;cursor:not-allowed}
+.cc-disclaimer{font-size:10px;color:#536279;padding:9px 14px 13px;line-height:1.4;flex:none}
+.cc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.cricket-chat button:focus-visible,.cricket-chat a:focus-visible{outline:2px solid #6b82b0;outline-offset:3px}
+@keyframes cc-enter{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+@media(max-width:500px){.cricket-chat{right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px))}.cc-panel{width:calc(100vw - 24px);height:min(560px,calc(100dvh - 92px));bottom:57px}.cc-launch{padding:12px 15px}.cc-form textarea{font-size:16px}}
+@media(prefers-reduced-motion:reduce){.cc-panel{animation:none}.cc-launch{transition:none}}
+
+/* Steven Bot: portrait launcher, conversational bubbles and responsive motion. */
+.cc-launch-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.cc-launch{padding:5px 14px 5px 5px;gap:10px;text-align:left;min-height:58px}
+.cc-launch-avatar,.cc-header-avatar,.cc-avatar{object-fit:cover;object-position:center;border-radius:50%;display:block;flex:none;background:#dce0f0}
+.cc-launch-avatar{width:48px;height:48px;border:2px solid #ffffffaf}
+.cc-launch-text{display:flex;flex-direction:column;gap:3px;min-width:90px}
+.cc-launch-text strong{font-size:14px;font-weight:600;color:white;line-height:1.2}
+.cc-launch-text small{font-size:11px;font-weight:400;color:#dce1f4}
+.cc-launch>svg{width:21px;height:21px;margin-left:3px}
+.cc-teaser{position:relative;max-width:205px;text-align:left;padding:11px 14px;border:1px solid #d1d7e8;border-radius:12px 12px 3px 12px;background:#fff;color:#284b71;box-shadow:0 5px 18px #19344e10;font-size:12px;line-height:1.45;cursor:pointer;animation:cc-enter .35s ease-out both}
+.cc-teaser:hover{background:#f0f2fc}
+.cc-panel{bottom:71px;width:min(395px,calc(100vw - 40px));height:min(590px,calc(100dvh - 115px))}
+.cc-header{padding:15px 15px;gap:10px}
+.cc-header-avatar{width:46px;height:46px;border:2px solid #ffffff80}
+.cc-header-identity{flex:1;min-width:0}
+.cc-header h2{font-size:18px}
+.cc-header p{font-size:10px}
+.cc-header-actions button{display:grid;place-items:center;width:29px;height:32px;padding:4px;border-radius:6px}
+.cc-header-actions button:hover{background:#ffffff13}
+.cc-header-actions svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.cc-conversation-label{text-align:center;padding:12px 10px 0;font-size:10px;letter-spacing:.025em;color:#606d86;flex:none}
+.cc-messages{gap:15px;padding:14px 13px 12px;background:#f7f8ff}
+.cc-row{display:flex;gap:8px;align-items:flex-end;flex:none;min-width:0;animation:cc-message-in .25s ease-out both}
+.cc-row.cc-row-user{justify-content:flex-end}
+.cc-row.cc-row-note{justify-content:center}
+.cc-avatar{width:30px;height:30px;border:1px solid #d4d9e8;margin-bottom:16px}
+.cc-message-wrap{min-width:0;max-width:calc(100% - 38px);display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.cc-row-user .cc-message-wrap{max-width:85%;align-items:flex-end}
+.cc-message{position:relative;max-width:100%;padding:11px 13px;border-radius:14px 14px 14px 4px;white-space:normal;align-self:auto}
+.cc-message-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.cc-message.cc-user{border-radius:14px 14px 4px 14px}
+.cc-message.cc-assistant::before{content:"";position:absolute;left:-5px;bottom:9px;width:8px;height:8px;background:#fff;border-left:1px solid #dce1ef;border-bottom:1px solid #dce1ef;transform:rotate(45deg)}
+.cc-message.cc-user::after{content:"";position:absolute;right:-4px;bottom:9px;width:8px;height:8px;background:#284b71;transform:rotate(45deg)}
+.cc-message-meta{display:flex;gap:7px;align-items:center;font-size:10px;line-height:1.2;color:#606d86;padding:0 3px}
+.cc-message-meta strong{font-weight:600}
+.cc-message.cc-note{max-width:95%;border-radius:0;text-align:center;font-size:11px}
+.cc-typing{display:flex;align-items:center;gap:5px;min-height:38px;padding:12px 14px}
+.cc-typing span{width:5px;height:5px;background:#7c8ca6;border-radius:50%;animation:cc-typing-bounce 1.15s ease-in-out infinite}
+.cc-typing span:nth-child(2){animation-delay:.14s}.cc-typing span:nth-child(3){animation-delay:.28s}
+.cc-typing-label{font-size:10px;color:#606d86;margin-top:1px}
+.cc-suggestions{padding-top:9px;border-top:1px solid #e0e4f0}
+@keyframes cc-message-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes cc-typing-bounce{0%,60%,100%{transform:translateY(0);opacity:.55}30%{transform:translateY(-3px);opacity:1}}
+@media(max-width:500px){.cc-launch{min-height:51px;padding:4px 10px 4px 4px}.cc-launch-avatar{width:41px;height:41px}.cc-launch-text{min-width:77px}.cc-launch-text strong{font-size:13px}.cc-launch-text small{font-size:10px}.cc-panel{bottom:62px;width:calc(100vw - 24px);height:min(580px,calc(100dvh - 91px))}.cc-teaser{max-width:185px;font-size:11px}.cc-header-avatar{width:41px;height:41px}}
+@media(max-height:420px){.cc-teaser{display:none}.cc-panel{height:calc(100dvh - 90px)}.cc-conversation-label{display:none}.cc-header{padding-block:9px}.cc-disclaimer{padding-block:4px}.cc-suggestions{padding-block:5px}}
+@media(prefers-reduced-motion:reduce){.cc-teaser,.cc-row,.cc-typing span{animation:none!important}.cc-launch{transition:none}}
+
+/* Same five-second gentle booking nudge, offset so the two CTAs don't shake together.
+   Never animate the opened chat panel or move the controls while being used. */
+@media(prefers-reduced-motion:no-preference){
+ .cc-launch[aria-expanded="false"]{animation:nudge 5s ease-in-out 7.5s infinite}
+ .cc-launch[aria-expanded="true"],.cc-launch:hover,.cc-launch:focus-visible,.cc-launch:active,.cc-launch-wrap:hover .cc-launch{animation:none}
+ html.ambient-paused .cc-launch{animation-play-state:paused}
+}
+@media(prefers-reduced-motion:reduce){
+ .cc-launch{animation:none!important}
+}
+
+.cc-launch,.cc-header,.cc-message.cc-user{background:#294665}.cc-message.cc-user::after{background:#294665}.cc-launch:hover,.cc-form button:hover{background:#376d9f}.cc-panel{background:#f8fafd;color:#20354b;border-color:#c5d5e6}.cc-teaser{color:#20354b;background:#f8fafd;border-color:#c5d5e6}.cc-form button{background:#294665}.cc-disclaimer{color:#52667b}
