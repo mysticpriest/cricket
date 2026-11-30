@@ -5,7 +5,7 @@ const get=id=>document.getElementById(id);
 const launch=get('cricket-chat-launch'),panel=get('cricket-chat-panel'),messages=get('cc-messages'),form=get('cc-form'),input=get('cc-input'),send=get('cc-send'),mode=get('cc-mode'),disclaimer=get('cc-disclaimer');
 const suggestions=[...root.querySelectorAll('[data-cc-question]')];
 const endpoint=(()=>{try{const u=new URL(window.CRICKET_LANDING_CONFIG?.chatEndpoint||'');return u.protocol==='https:'?u.href:'';}catch{return '';}})();
-const links={pricing:{label:'View pricing',href:'#pricing'},fit:{label:'Workspace questionnaire',href:"https://docs.google.com/forms/d/e/1FAIpQLSf2H8sLnyLbSavScFd45JRPBV7QX1mZG1m-_YGoCE34IURbkw/viewform"},book:{label:'Explore product preview',href:'../demo/'},how:{label:'How it works',href:'#how'},apps:{label:'Explore applications',href:'#features'}};
+const links={pricing:{label:'View pricing',href:'#pricing'},fit:{label:'Workspace questionnaire',href:"https://docs.google.com/forms/d/e/1FAIpQLSf2H8sLnyLbSavScFd45JRPBV7QX1mZG1m-_YGoCE34IURbkw/viewform"},book:{label:'Explore product preview',href:'../demo/'},how:{label:'How it works',href:'#how'},apps:{label:'Explore applications',href:'#features'},crm:{label:'Try the CRM',href:'../crm-demo/'},portal:{label:'Client portal',href:'../portal/'}};
 let history=[],busy=false,controller=null,generation=0;
 const avatarSrc='https://cloverb2b.online/assets/images/steven-avatar.webp';
 const teaser=get('cc-teaser');
@@ -49,7 +49,8 @@ function guide(text){
  if(/lists|spreadsheet|excel/.test(q))return ['Cricket Lists is a spreadsheet-style workspace for organizing information. It is in development; specific file compatibility and feature limits are not yet confirmed.',['apps']];
  if(/to.do|task|community|communities/.test(q))return ['Cricket To-Do and Communities are planned tools for personal tasks and team collaboration. Both are in development.',['apps','fit']];
  if(/connect|chat|video|communication/.test(q))return ['Cricket Connect brings employee messaging and calls into the workspace. It exists in staging; production hosting and availability need confirmation.',['apps','book']];
- if(/crm|lead|sales|prospect/.test(q))return ['The CRM staging module supports prospect records, pipeline stages, internal notes and activity logging. It is not yet a live production integration.',['apps','book']];
+ if(/client portal|client dashboard|campaign report/.test(q))return ['The client portal preview shows appointments, campaign reports and updates using fictional data. Private client accounts and live CRM synchronization are not active yet.',['portal']];
+ if(/crm|lead|sales|prospect/.test(q))return ['Try Cricket’s interactive CRM with fictional prospects, pipeline stages, internal notes and call outcomes. The public preview is separate from real employee records.',['crm','portal']];
  if(/security|privacy|encrypt|compliance|sso/.test(q))return ['Cricket’s staging platform includes employee authentication and office-specific access controls. Production security and compliance commitments are not finalized.',['fit']];
  if(/sign up|subscribe|purchase|buy|trial|login|sign in|start|contact|demo/.test(q))return ['You can explore Cricket’s interactive product preview without an account. Online checkout and new client sign-up are not enabled yet. The workspace questionnaire is available through our Google Form.',['book','fit']];
  if(/questionnaire|onboard|custom|fit|team size|requirements/.test(q))return ['Open Cricket’s workspace questionnaire to tell us about your business, team, applications and onboarding needs. Review your answers, submit and check the Google Forms confirmation.',['fit']];
