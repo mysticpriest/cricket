@@ -70,6 +70,7 @@ function route({p,req,res,url,user,db,send,readBody,audit}){
  if(p==='/api/crm/leads'&&verb==='POST')return readBody(req).then(b=>{const v=payload(b),d=outreach.leadDetails(db,office,b),c=assignment(db,office,b),id=randomUUID(),now=new Date().toISOString();db.prepare('INSERT INTO clover_crm_leads(id,office_id,company,contact,email,phone,campaign,stage,notes,created_by,created_at,updated_at,campaign_id,job_title,industry,website,region,tags,follow_up,owner_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,office,v.company,v.contact,v.email,v.phone,c?.name||v.campaign,v.stage,v.notes,user.id,now,now,c?.id||null,d.job_title,d.industry,d.website,d.region,d.tags,d.follow_up,d.owner_id);audit(null,user.id,'crm_lead_created','CRM record '+id);return send(res,201,{lead:lead(db,office,id)});});
  const m=p.match(/^\/api\/crm\/leads\/([a-f0-9-]{36})(?:\/(activity))?$/i);
  if(m){const id=m[1],existing=lead(db,office,id);
+  if(!m[2]&&verb==='GET')return send(res,200,{lead:existing});
   if(!m[2]&&verb==='PATCH')return readBody(req).then(b=>{const fresh=lead(db,office,id),v=payload(b),d=outreach.leadDetails(db,office,b,fresh),c=assignment(db,office,b,fresh);db.prepare('UPDATE clover_crm_leads SET company=?,contact=?,email=?,phone=?,campaign=?,stage=?,notes=?,updated_at=?,campaign_id=?,job_title=?,industry=?,website=?,region=?,tags=?,follow_up=?,owner_id=? WHERE office_id=? AND id=?').run(v.company,v.contact,v.email,v.phone,c?.name||v.campaign,v.stage,v.notes,new Date().toISOString(),c?.id||null,d.job_title,d.industry,d.website,d.region,d.tags,d.follow_up,d.owner_id,office,id);audit(null,user.id,'crm_lead_updated','CRM record '+id);return send(res,200,{lead:lead(db,office,id)});});
   if(m[2]&&verb==='GET')return send(res,200,{activity:db.prepare('SELECT outcome,notes,created_at,channel,direction,duration_seconds,source,actor_id FROM clover_crm_activity WHERE office_id=? AND lead_id=? ORDER BY created_at DESC LIMIT 100').all(office,id)});
   if(m[2]&&verb==='POST')return readBody(req).then(body=>{
@@ -80,6 +81,7 @@ function route({p,req,res,url,user,db,send,readBody,audit}){
     if(prior){if(prior.lead_id!==id||['channel','direction','outcome','duration_seconds','notes'].some(k=>prior[k]!==v[k]))fail(409,'Request ID already used for different activity');replay=true;}
     else{
      if(fresh.do_not_contact&&v.outcome!=='Do not contact')fail(409,'Lead is marked do not contact');
+     if(fresh.campaign_id&&v.direction==='outbound'&&v.outcome!=='Do not contact'&&!campaign(db,office,fresh.campaign_id).active)fail(409,'Campaign is archived');
      db.prepare('INSERT INTO clover_crm_activity(id,office_id,lead_id,actor_id,outcome,notes,created_at,campaign_id,channel,direction,duration_seconds,source,request_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(randomUUID(),office,id,user.id,v.outcome,v.notes,now,fresh.campaign_id||null,v.channel,v.direction,v.duration_seconds,'manual',v.request_id);
      const stages={Conversation:'Contacted',Qualified:'Qualified','Meeting booked':'Meeting booked'};
      const next=stages[v.outcome],stage=next&&STAGES.indexOf(next)>STAGES.indexOf(fresh.stage)?next:fresh.stage;
