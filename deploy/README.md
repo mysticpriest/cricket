@@ -2,7 +2,7 @@
 
 ## What is live and what is not
 
-**Public showcase:** `demo/index.html` is a self-contained, fictional, interactive product tour hosted on your configured GitHub Pages site. It uses no backend and never collects or transmits user information. The existing project-site root redirects to the tour only when accessed on the GitHub Pages domain. GitHub Pages cannot run Node.js, SQLite, login sessions, APIs, WebRTC signaling or Connect message delivery.
+**Public showcase:** `demo/index.html` is a self-contained, fictional, interactive product tour hosted on your configured GitHub Pages site. It uses no backend and never collects or transmits user information. The existing project-site root redirects to the public marketing site at `landing/` only when accessed on the GitHub Pages domain. The original product tour remains accessible at `demo/`. GitHub Pages cannot run Node.js, SQLite, login sessions, APIs, WebRTC signaling or Connect message delivery.
 
 **Authenticated staging:** `Dockerfile`, `docker-compose.yml`, and `deploy/Caddyfile` prepare a **single-server staging instance** of the real Cricket application over automatic HTTPS. This is for controlled demonstrations with fictitious users and sample data, not for real healthcare information or paying customers. Deploying the container still requires a cloud/VM account, a domain, DNS setup and hosting fees. These files do not create external cloud resources automatically.
 
@@ -12,7 +12,7 @@ The expected link for this repository's standard GitHub Pages project URL is:
 
 `https://mysticpriest.github.io/cricket/demo/`
 
-The project homepage `https://mysticpriest.github.io/cricket/` redirects there on the GitHub Pages hostname. Verify the actual Pages URL in **GitHub → Repository → Settings → Pages → Visit site**. Pages must be publishing the main branch root for these paths to work. No user accounts or login are needed. The GitHub Pages deployment action is separate from the Node backend; a successful Pages build means static assets were published, not that the full app is live.
+The project homepage `https://mysticpriest.github.io/cricket/` redirects to `https://mysticpriest.github.io/cricket/landing/` on the GitHub Pages hostname. Verify the actual Pages URL in **GitHub → Repository → Settings → Pages → Visit site**. Pages must be publishing the main branch root for these paths to work. No user accounts or login are needed. The GitHub Pages deployment action is separate from the Node backend; a successful Pages build means static assets were published, not that the full app is live.
 
 ## Deploy the complete app to one HTTPS staging host
 

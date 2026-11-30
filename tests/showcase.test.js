@@ -29,15 +29,17 @@ test('Public showcase is a standalone, honest, fully fictional static experience
  const validation=spawnSync(process.execPath,['--check',path.join(ROOT,'demo/app.js')],{encoding:'utf8'});
  assert.equal(validation.status,0,validation.stderr);
 });
-test('Root of GitHub Pages opens a safe public demo instead of trying private login',()=>{
+test('Root of GitHub Pages opens the public landing page instead of trying private login',()=>{
  const index=read('index.html');
  const redirect=index.indexOf("location.hostname === 'mysticpriest.github.io'");
  const auth=index.indexOf('src="session-guard.js"');
  assert.ok(redirect>0,'Redirect is explicitly hostname-scoped');
  assert.ok(auth>redirect,'Redirect happens before authentication scripts');
- assert.match(index,/location\.replace\(new URL\('\.\/demo\/', location\.href\)\)/);
- const html=read('demo/index.html');
+ assert.match(index,/location\.replace\(new URL\('\.\/landing\/', location\.href\)\)/);
+ const html=read('landing/index.html');
  assert.doesNotMatch(html,/src="session-guard.js"/);
+ for(const price of [10,15,35])assert.match(html,new RegExp('data-price="'+price+'"'));
+ assert.match(html,/Online checkout is not enabled/);
 });
 test('Staging deployment keeps database private, secret values out of git, and HTTPS in front',()=>{
  const docker=read('Dockerfile'),compose=read('docker-compose.yml'),caddy=read('deploy/Caddyfile');

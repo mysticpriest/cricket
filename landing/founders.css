@@ -1,0 +1,49 @@
+/* Cricket portrait: original image stays intact; interaction is a responsive overlay. */
+.founders-photo .founders-portrait{position:relative;isolation:isolate;overflow:hidden;border:1px solid #2946652e;border-radius:18px;background:#dce7f4;aspect-ratio:4/3;--spot-x:50%;--spot-y:30%;box-shadow:0 8px 24px #20354b0b;transition:box-shadow .35s ease}
+.founders-photo .founders-portrait img{display:block;width:100%;height:100%;aspect-ratio:auto;object-fit:contain;border:0;border-radius:0}
+.founders-spotlight,.founders-shade{position:absolute;inset:0;pointer-events:none;z-index:1;opacity:0;transition:opacity .38s ease}
+.founders-spotlight{background:radial-gradient(ellipse 39% 61% at var(--spot-x) var(--spot-y),transparent 0%,transparent 40%,rgba(18,43,30,.11) 70%,rgba(15,36,25,.53) 100%)}
+.founders-shade{background:linear-gradient(0deg,rgba(13,35,24,.55) 0%,rgba(13,35,24,.12) 31%,transparent 52%)}
+.founders-portrait[data-active="0"]{--spot-x:21%}
+.founders-portrait[data-active="1"]{--spot-x:50%}
+.founders-portrait[data-active="2"]{--spot-x:82%}
+.founders-portrait[data-active]:not([data-active=""]){box-shadow:0 12px 35px #20354b20}
+.founders-portrait[data-active]:not([data-active=""]) .founders-spotlight{opacity:1}
+.founders-hotspots{position:absolute;inset:0;z-index:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.founder-hotspot{position:relative;display:flex;align-items:flex-end;justify-content:center;min-width:0;background:transparent;border:0;padding:0 5px 7%;color:#fff;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;outline:none}
+.founder-hotspot:focus-visible{outline:2px solid #e2edf9;outline-offset:-4px;border-radius:9px}
+.founder-nameplate{display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:0;max-width:100%;width:88%;min-height:54px;padding:8px 4px 9px;border:1px solid #ffffff55;border-radius:9px;background:#213d5be8;box-shadow:0 4px 14px #10271922;color:#f7faf6;opacity:0;transform:translateY(12px) scale(.96);transition:opacity .28s ease,transform .42s cubic-bezier(.2,.8,.2,1),background .28s,border-color .28s,box-shadow .28s;pointer-events:none}
+.founder-name{font-family:var(--serif,Georgia,serif);font-size:clamp(23px,3.1vw,36px);line-height:.98;letter-spacing:-.025em;white-space:nowrap}
+.founder-role{display:flex;align-items:center;gap:4px;font-size:8px;font-weight:600;line-height:1.3;letter-spacing:.14em;text-transform:uppercase;color:#d2e3f5;margin-top:6px}
+.founder-name-dot{width:4px;height:4px;background:#bde1ac;border-radius:50%;flex:none}
+.founders-portrait:focus-within .founder-nameplate,.founders-portrait[data-active]:not([data-active=""]) .founder-nameplate{opacity:.83;transform:translateY(0) scale(1)}
+.founders-portrait:focus-within .founders-shade,.founders-portrait[data-active]:not([data-active=""]) .founders-shade{opacity:1}
+.founders-portrait[data-active="0"] [data-founder="0"] .founder-nameplate,.founders-portrait[data-active="1"] [data-founder="1"] .founder-nameplate,.founders-portrait[data-active="2"] [data-founder="2"] .founder-nameplate,.founder-hotspot:focus-visible .founder-nameplate{opacity:1;transform:translateY(-7px) scale(1.045);background:#f0f5fc;color:#20354b;border-color:#e7eef8;box-shadow:0 7px 22px #1027193d}
+.founders-portrait[data-active="0"] [data-founder="0"] .founder-role,.founders-portrait[data-active="1"] [data-founder="1"] .founder-role,.founders-portrait[data-active="2"] [data-founder="2"] .founder-role,.founder-hotspot:focus-visible .founder-role{color:#45688b}
+.founders-portrait[data-active="0"] [data-founder="0"] .founder-name-dot,.founders-portrait[data-active="1"] [data-founder="1"] .founder-name-dot,.founders-portrait[data-active="2"] [data-founder="2"] .founder-name-dot,.founder-hotspot:focus-visible .founder-name-dot{background:#376d9f}
+.founders-photo .founders-interaction-caption{justify-content:space-between;flex-wrap:wrap;gap:6px 12px}
+.founders-caption-title,.founders-interaction-hint{display:inline-flex;align-items:center;gap:6px}
+.founders-interaction-hint{font-size:11px;color:#52667b}
+.founders-interaction-hint svg{width:14px;height:14px;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.founders-hint-touch{display:none}
+@media(hover:hover) and (pointer:fine){
+ .founders-portrait:hover .founder-nameplate{opacity:.83;transform:translateY(0) scale(1)}
+ .founders-portrait:hover .founders-shade{opacity:1}
+ .founders-portrait:hover .founder-hotspot:hover .founder-nameplate{opacity:1;transform:translateY(-7px) scale(1.045);background:#f0f5fc;color:#20354b;border-color:#e7eef8;box-shadow:0 7px 22px #1027193d}
+ .founders-portrait:hover .founder-hotspot:hover .founder-role{color:#45688b}
+ .founders-portrait:hover .founder-hotspot:hover .founder-name-dot{background:#376d9f}
+}
+@media(hover:none),(pointer:coarse){
+ .founders-hint-desktop{display:none}
+ .founders-hint-touch{display:inline}
+ .founders-portrait .founder-nameplate{opacity:.9;transform:none}
+ .founders-portrait .founders-shade{opacity:.8}
+ .founders-portrait[data-active="0"] [data-founder="0"] .founder-nameplate,.founders-portrait[data-active="1"] [data-founder="1"] .founder-nameplate,.founders-portrait[data-active="2"] [data-founder="2"] .founder-nameplate{transform:translateY(-5px)}
+}
+@media(max-width:900px) and (min-width:701px){.founder-name{font-size:clamp(21px,3vw,28px)}.founder-nameplate{min-height:46px;width:94%;padding:7px 3px}}
+@media(max-width:700px){.founder-name{font-size:clamp(23px,6vw,34px)}.founder-nameplate{width:94%;min-height:48px}.founder-role{font-size:8px}}
+@media(max-width:350px){.founder-name{font-size:21px}.founder-hotspot{padding-inline:3px}.founder-nameplate{width:100%;min-height:44px}.founder-role{letter-spacing:.08em}}
+@media(prefers-reduced-motion:reduce){.founders-portrait,.founders-spotlight,.founders-shade,.founder-nameplate{transition:none!important}}
+
+/* Keep the interactive names, without decorative dot icons or the redundant caption. */
+.founders-photo .founders-interaction-caption{justify-content:flex-end;padding-top:9px}
