@@ -1,18 +1,21 @@
-/* Open the exact owner-supplied Google Form; Google owns field validation and response confirmation. */
+/* Native Cricket questionnaire. Public Google Forms field IDs only.
+   Google owns the submission confirmation. No personal data is persisted locally. */
 (()=>{'use strict';
-const dialog=document.getElementById('fit-dialog'),frame=document.getElementById('fit-google-frame'),status=document.getElementById('fit-embed-status');
-if(!dialog||!frame)return;
-const close=dialog.querySelector('[data-fit-close]'),original="https://docs.google.com/forms/d/e/1FAIpQLSf2H8sLnyLbSavScFd45JRPBV7QX1mZG1m-_YGoCE34IURbkw/viewform";
-let opener=null,loaded=false,timer;
-frame.addEventListener('load',()=>{if(!frame.hasAttribute('src'))return;clearTimeout(timer);status.textContent='';});
-function open(trigger){
- if(typeof dialog.showModal!=='function'){window.location.assign(original);return;}
- if(dialog.open)return;
- const plan=document.getElementById('plan-dialog');if(plan?.open)plan.close();
- opener=trigger;dialog.showModal();document.documentElement.classList.add('fit-modal-open');close.focus({preventScroll:true});
- if(!loaded){loaded=true;status.textContent='Loading questionnaire…';frame.src=frame.dataset.src;timer=setTimeout(()=>{status.textContent='If the form does not appear, open the original form below.';},12000);}
-}
+const $=id=>document.getElementById(id),dialog=$('fit-dialog'),form=$('fit-native-form');if(!dialog||!form)return;
+const pages=[...form.querySelectorAll('[data-fit-page]')],nav=[...form.querySelectorAll('[data-fit-jump]')],questions=[...form.querySelectorAll('[data-fit-question]')],scroll=$('fit-form-scroll'),back=$('fit-back'),next=$('fit-next'),submit=$('fit-submit'),status=$('fit-submit-status'),retry=$('fit-retry'),review=$('fit-review-list'),close=dialog.querySelector('[data-fit-close]'),original="https://docs.google.com/forms/d/e/1FAIpQLSf2H8sLnyLbSavScFd45JRPBV7QX1mZG1m-_YGoCE34IURbkw/viewform";
+let page=0,sent=false,opener=null;const last=pages.length-1;
+function answer(q){const radio=q.querySelector('input[type=radio]');return radio?(q.querySelector('input:checked')?.value||''):(q.querySelector('input,textarea')?.value.trim()||'');}
+function progress(){const count=questions.filter(q=>answer(q)).length;$('fit-progress').value=count;$('fit-progress-label').textContent=count+' of '+questions.length+' answered';$('fit-progress-percent').textContent=Math.round(count/questions.length*100)+'%';nav.forEach((b,i)=>{const qs=[...pages[i].querySelectorAll('[data-fit-question]')];b.classList.toggle('is-complete',qs.length>0&&qs.every(q=>answer(q)));if(i===page)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});}
+function renderReview(){review.replaceChildren();pages.slice(0,last).forEach((s,i)=>{const group=document.createElement('section'),head=document.createElement('div'),title=document.createElement('h4'),edit=document.createElement('button'),dl=document.createElement('dl');group.className='fit-review-group';head.className='fit-review-heading';title.textContent=s.querySelector('h3').textContent;edit.type='button';edit.className='fit-quiet';edit.textContent='Edit';edit.dataset.fitEdit=String(i);head.append(title,edit);s.querySelectorAll('[data-fit-question]').forEach(q=>{const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=q.querySelector('[data-fit-label]').textContent;dd.textContent=answer(q)||'Not answered';dl.append(dt,dd);});group.append(head,dl);review.append(group);});}
+function show(index,focus=true){page=Math.max(0,Math.min(last,index));pages.forEach((p,i)=>p.hidden=i!==page);back.disabled=page===0;next.hidden=page===last;next.textContent=page===last-1?'Review answers →':'Continue →';submit.hidden=page!==last;submit.disabled=sent;if(page===last)renderReview();progress();scroll.scrollTop=0;if(focus)pages[page].querySelector('h3').focus({preventScroll:true});nav[page].scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});}
+function open(trigger){if(typeof dialog.showModal!=='function'){window.location.assign(original);return;}if(dialog.open)return;const plan=$('plan-dialog');if(plan?.open){plan.close();const input=$('fit-q-1481270701');if(!sent&&!input.value.trim()&&trigger.dataset.selectedPlan)input.value=trigger.dataset.selectedPlan;}opener=trigger;dialog.showModal();document.documentElement.classList.add('fit-modal-open');show(page);}
+form.addEventListener('input',progress);form.addEventListener('change',progress);
+form.addEventListener('click',e=>{const jump=e.target.closest('[data-fit-jump]'),edit=e.target.closest('[data-fit-edit]'),clear=e.target.closest('[data-fit-clear-choice]');if(jump)show(Number(jump.dataset.fitJump));if(edit)show(Number(edit.dataset.fitEdit));if(clear){clear.closest('[data-fit-question]').querySelectorAll('input[type=radio]').forEach(r=>r.checked=false);progress();}});
+back.onclick=()=>show(page-1);next.onclick=()=>show(page+1);
+form.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input[type=text]')){e.preventDefault();show(page+1);}});
+$('fit-clear').onclick=()=>{if(questions.some(q=>answer(q))&&!confirm('Clear all answers and start again?'))return;form.reset();sent=false;status.hidden=true;retry.hidden=true;show(0);};
+retry.onclick=()=>{if(!confirm('Submit again only if Google Forms did not record the previous response. Continue?'))return;sent=false;status.hidden=true;retry.hidden=true;submit.disabled=false;submit.focus();};
+form.addEventListener('submit',e=>{if(page!==last||sent){e.preventDefault();return;}if(!questions.some(q=>answer(q))&&!confirm('All questions are blank. Submit an empty response?')){e.preventDefault();return;}sent=true;status.textContent='Submission requested. Check the new tab for Google Forms’ confirmation. Your answers remain here if the response was not recorded.';status.hidden=false;retry.hidden=false;setTimeout(()=>submit.disabled=true,0);});
 document.addEventListener('click',e=>{const trigger=e.target.closest('[data-fit-open]');if(!trigger||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();open(trigger);});
-close.addEventListener('click',()=>dialog.close());
-dialog.addEventListener('close',()=>{document.documentElement.classList.remove('fit-modal-open');if(opener?.isConnected&&!opener.closest('dialog:not([open])')&&!opener.closest('[hidden]'))opener.focus({preventScroll:true});else document.querySelector('#fit [data-fit-open]')?.focus({preventScroll:true});});
+close.onclick=()=>dialog.close();dialog.addEventListener('close',()=>{document.documentElement.classList.remove('fit-modal-open');if(opener?.isConnected&&!opener.closest('dialog:not([open])')&&!opener.closest('[hidden]'))opener.focus({preventScroll:true});else document.querySelector('#fit [data-fit-open]')?.focus({preventScroll:true});});progress();
 })();
