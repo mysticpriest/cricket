@@ -1,5 +1,6 @@
 'use strict';
 const {randomUUID}=require('node:crypto');
+const outreach=require('./crm-outreach');
 const STAGES=['New','Contacted','Qualified','Meeting booked','Proposal','Won','Lost'];
 const OUTCOMES=['No answer','Conversation','Qualified','Meeting booked','Not interested','Do not contact'];
 function fail(status,message){throw Object.assign(Error(message),{status});}
@@ -28,6 +29,7 @@ CREATE INDEX IF NOT EXISTS idx_clover_crm_campaigns_office ON clover_crm_campaig
  // Existing records remain unassigned until explicitly linked. Never infer identity from a name.
  for(const table of ['clover_crm_leads','clover_crm_activity'])if(!db.prepare('PRAGMA table_info('+table+')').all().some(c=>c.name==='campaign_id'))db.exec('ALTER TABLE '+table+' ADD COLUMN campaign_id TEXT REFERENCES clover_crm_campaigns(id)');
  db.exec('CREATE INDEX IF NOT EXISTS idx_crm_lead_campaign ON clover_crm_leads(office_id,campaign_id); CREATE INDEX IF NOT EXISTS idx_crm_activity_campaign ON clover_crm_activity(office_id,campaign_id,created_at)');
+ outreach.setup(db);
 }
 function lead(db,office,id){const row=db.prepare('SELECT * FROM clover_crm_leads WHERE office_id=? AND id=?').get(office,id);if(!row)fail(404,'Lead not found');return row;}
 function admin(user){if(user.role!=='admin')fail(403,'CRM administrator access required');}
@@ -45,13 +47,13 @@ function assignment(db,office,b,existing=null){
 }
 function clientRoutes({p,req,res,user,db,send,readBody,audit,office}){
  const verb=req.method;
- if(p==='/api/crm/clients'&&verb==='GET')return send(res,200,{clients:db.prepare('SELECT id,name,created_at FROM clover_crm_clients WHERE office_id=? ORDER BY name,id').all(office),canManage:user.role==='admin'});
+ if(p==='/api/crm/clients'&&verb==='GET')return send(res,200,{clients:db.prepare('SELECT id,name,created_at,industry,website,contact,email,phone,notes FROM clover_crm_clients WHERE office_id=? ORDER BY name,id').all(office),canManage:user.role==='admin'});
  if(p==='/api/crm/campaigns'&&verb==='GET')return send(res,200,{campaigns:db.prepare('SELECT c.id,c.client_id,c.name,c.monthly_target,c.active,c.created_at,k.name AS client_name,(SELECT count(*) FROM clover_crm_leads l WHERE l.office_id=c.office_id AND l.campaign_id=c.id) AS prospect_count FROM clover_crm_campaigns c JOIN clover_crm_clients k ON k.id=c.client_id AND k.office_id=c.office_id WHERE c.office_id=? ORDER BY k.name,c.name,c.id').all(office)});
- if(p==='/api/crm/clients'&&verb==='POST'){admin(user);return readBody(req).then(b=>{const id=randomUUID(),name=str(b?.name,160,true);db.prepare('INSERT INTO clover_crm_clients(id,office_id,name,created_at) VALUES(?,?,?,?)').run(id,office,name,new Date().toISOString());audit(null,user.id,'crm_client_created','Client '+id);return send(res,201,{client:client(db,office,id)});});}
+ if(p==='/api/crm/clients'&&verb==='POST'){admin(user);return readBody(req).then(b=>{const id=randomUUID(),name=str(b?.name,160,true),v=outreach.clientDetails(b);db.prepare('INSERT INTO clover_crm_clients(id,office_id,name,created_at,industry,website,contact,email,phone,notes) VALUES(?,?,?,?,?,?,?,?,?,?)').run(id,office,name,new Date().toISOString(),v.industry,v.website,v.contact,v.email,v.phone,v.notes);audit(null,user.id,'crm_client_created','Client '+id);return send(res,201,{client:client(db,office,id)});});}
  if(p==='/api/crm/campaigns'&&verb==='POST'){admin(user);return readBody(req).then(b=>{const c=client(db,office,str(b?.client_id,36,true)),id=randomUUID(),name=str(b?.name,120,true),t=target(b?.monthly_target);if(b.active!==undefined&&typeof b.active!=='boolean')fail(400,'Invalid active state');db.prepare('INSERT INTO clover_crm_campaigns(id,office_id,client_id,name,monthly_target,active,created_at) VALUES(?,?,?,?,?,?,?)').run(id,office,c.id,name,t,Number(b.active!==false),new Date().toISOString());audit(null,user.id,'crm_campaign_created','Campaign '+id);return send(res,201,{campaign:campaign(db,office,id)});});}
  const m=p.match(/^\/api\/crm\/(clients|campaigns)\/([a-f0-9-]{36})$/i);
  if(m&&verb==='PATCH'){admin(user);return readBody(req).then(b=>{
-  if(m[1]==='clients'){const c=client(db,office,m[2]);db.prepare('UPDATE clover_crm_clients SET name=? WHERE office_id=? AND id=?').run(str(b?.name,160,true),office,c.id);audit(null,user.id,'crm_client_updated','Client '+c.id);return send(res,200,{client:client(db,office,c.id)});}
+  if(m[1]==='clients'){const c=client(db,office,m[2]),v=outreach.clientDetails(b,c);db.prepare('UPDATE clover_crm_clients SET name=?,industry=?,website=?,contact=?,email=?,phone=?,notes=? WHERE office_id=? AND id=?').run(str(b?.name,160,true),v.industry,v.website,v.contact,v.email,v.phone,v.notes,office,c.id);audit(null,user.id,'crm_client_updated','Client '+c.id);return send(res,200,{client:client(db,office,c.id)});}
   const c=campaign(db,office,m[2]);if(b?.client_id!==undefined&&b.client_id!==c.client_id)fail(409,'Campaign client cannot be changed');if(typeof b?.active!=='boolean')fail(400,'Invalid active state');const name=str(b.name,120,true),t=target(b.monthly_target);
   db.exec('BEGIN IMMEDIATE');try{db.prepare('UPDATE clover_crm_campaigns SET name=?,monthly_target=?,active=? WHERE office_id=? AND id=?').run(name,t,Number(b.active),office,c.id);db.prepare('UPDATE clover_crm_leads SET campaign=? WHERE office_id=? AND campaign_id=?').run(name,office,c.id);db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
   audit(null,user.id,'crm_campaign_updated','Campaign '+c.id);return send(res,200,{campaign:campaign(db,office,c.id)});
@@ -60,14 +62,32 @@ function clientRoutes({p,req,res,user,db,send,readBody,audit,office}){
 }
 function route({p,req,res,url,user,db,send,readBody,audit}){
  const office=staff(user),verb=req.method;
+ if(['/api/crm/team','/api/crm/profile','/api/crm/report','/api/crm/outreach','/api/crm/followups'].includes(p))return outreach.route({p,req,res,url,user,office,db,send,readBody,audit});
  if(/^\/api\/crm\/(clients|campaigns)(?:\/|$)/.test(p))return clientRoutes({p,req,res,user,db,send,readBody,audit,office});
  if(p==='/api/crm/leads'&&verb==='GET'){const rows=db.prepare('SELECT * FROM clover_crm_leads WHERE office_id=? ORDER BY updated_at DESC LIMIT 1000').all(office);const counts=db.prepare('SELECT stage,COUNT(*) AS count FROM clover_crm_leads WHERE office_id=? GROUP BY stage').all(office);return send(res,200,{leads:rows,counts,stages:STAGES});}
- if(p==='/api/crm/leads'&&verb==='POST')return readBody(req).then(b=>{const v=payload(b),c=assignment(db,office,b),id=randomUUID(),now=new Date().toISOString();db.prepare('INSERT INTO clover_crm_leads(id,office_id,company,contact,email,phone,campaign,stage,notes,created_by,created_at,updated_at,campaign_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,office,v.company,v.contact,v.email,v.phone,c?.name||v.campaign,v.stage,v.notes,user.id,now,now,c?.id||null);audit(null,user.id,'crm_lead_created','CRM record '+id);return send(res,201,{lead:lead(db,office,id)});});
+ if(p==='/api/crm/leads'&&verb==='POST')return readBody(req).then(b=>{const v=payload(b),d=outreach.leadDetails(db,office,b),c=assignment(db,office,b),id=randomUUID(),now=new Date().toISOString();db.prepare('INSERT INTO clover_crm_leads(id,office_id,company,contact,email,phone,campaign,stage,notes,created_by,created_at,updated_at,campaign_id,job_title,industry,website,region,tags,follow_up,owner_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,office,v.company,v.contact,v.email,v.phone,c?.name||v.campaign,v.stage,v.notes,user.id,now,now,c?.id||null,d.job_title,d.industry,d.website,d.region,d.tags,d.follow_up,d.owner_id);audit(null,user.id,'crm_lead_created','CRM record '+id);return send(res,201,{lead:lead(db,office,id)});});
  const m=p.match(/^\/api\/crm\/leads\/([a-f0-9-]{36})(?:\/(activity))?$/i);
  if(m){const id=m[1],existing=lead(db,office,id);
-  if(!m[2]&&verb==='PATCH')return readBody(req).then(b=>{const fresh=lead(db,office,id),v=payload(b),c=assignment(db,office,b,fresh);db.prepare('UPDATE clover_crm_leads SET company=?,contact=?,email=?,phone=?,campaign=?,stage=?,notes=?,updated_at=?,campaign_id=? WHERE office_id=? AND id=?').run(v.company,v.contact,v.email,v.phone,c?.name||v.campaign,v.stage,v.notes,new Date().toISOString(),c?.id||null,office,id);audit(null,user.id,'crm_lead_updated','CRM record '+id);return send(res,200,{lead:lead(db,office,id)});});
-  if(m[2]&&verb==='GET')return send(res,200,{activity:db.prepare('SELECT outcome,notes,created_at FROM clover_crm_activity WHERE office_id=? AND lead_id=? ORDER BY created_at DESC LIMIT 100').all(office,id)});
-  if(m[2]&&verb==='POST')return readBody(req).then(b=>{const outcome=str(b?.outcome,30,true),notes=str(b?.notes||'',2000);if(!OUTCOMES.includes(outcome))fail(400,'Invalid outcome');if(existing.do_not_contact&&outcome!=='Do not contact')fail(409,'Lead is marked do not contact');const now=new Date().toISOString();db.exec('BEGIN IMMEDIATE');try{const fresh=lead(db,office,id);if(fresh.do_not_contact&&outcome!=='Do not contact')fail(409,'Lead is marked do not contact');db.prepare('INSERT INTO clover_crm_activity(id,office_id,lead_id,actor_id,outcome,notes,created_at,campaign_id) VALUES(?,?,?,?,?,?,?,?)').run(randomUUID(),office,id,user.id,outcome,notes,now,fresh.campaign_id||null);if(outcome==='Do not contact')db.prepare('UPDATE clover_crm_leads SET do_not_contact=1,updated_at=? WHERE office_id=? AND id=?').run(now,office,id);else db.prepare('UPDATE clover_crm_leads SET updated_at=? WHERE office_id=? AND id=?').run(now,office,id);db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}audit(null,user.id,'crm_activity_logged','CRM record '+id);return send(res,201,{lead:lead(db,office,id)});});
+  if(!m[2]&&verb==='PATCH')return readBody(req).then(b=>{const fresh=lead(db,office,id),v=payload(b),d=outreach.leadDetails(db,office,b,fresh),c=assignment(db,office,b,fresh);db.prepare('UPDATE clover_crm_leads SET company=?,contact=?,email=?,phone=?,campaign=?,stage=?,notes=?,updated_at=?,campaign_id=?,job_title=?,industry=?,website=?,region=?,tags=?,follow_up=?,owner_id=? WHERE office_id=? AND id=?').run(v.company,v.contact,v.email,v.phone,c?.name||v.campaign,v.stage,v.notes,new Date().toISOString(),c?.id||null,d.job_title,d.industry,d.website,d.region,d.tags,d.follow_up,d.owner_id,office,id);audit(null,user.id,'crm_lead_updated','CRM record '+id);return send(res,200,{lead:lead(db,office,id)});});
+  if(m[2]&&verb==='GET')return send(res,200,{activity:db.prepare('SELECT outcome,notes,created_at,channel,direction,duration_seconds,source,actor_id FROM clover_crm_activity WHERE office_id=? AND lead_id=? ORDER BY created_at DESC LIMIT 100').all(office,id)});
+  if(m[2]&&verb==='POST')return readBody(req).then(body=>{
+   const v=outreach.activity(body),now=new Date().toISOString();let replay=false;
+   db.exec('BEGIN IMMEDIATE');try{
+    const fresh=lead(db,office,id);
+    const prior=v.request_id?db.prepare('SELECT lead_id,channel,direction,outcome,duration_seconds,notes FROM clover_crm_activity WHERE office_id=? AND actor_id=? AND request_id=?').get(office,user.id,v.request_id):null;
+    if(prior){if(prior.lead_id!==id||['channel','direction','outcome','duration_seconds','notes'].some(k=>prior[k]!==v[k]))fail(409,'Request ID already used for different activity');replay=true;}
+    else{
+     if(fresh.do_not_contact&&v.outcome!=='Do not contact')fail(409,'Lead is marked do not contact');
+     db.prepare('INSERT INTO clover_crm_activity(id,office_id,lead_id,actor_id,outcome,notes,created_at,campaign_id,channel,direction,duration_seconds,source,request_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(randomUUID(),office,id,user.id,v.outcome,v.notes,now,fresh.campaign_id||null,v.channel,v.direction,v.duration_seconds,'manual',v.request_id);
+     const stages={Conversation:'Contacted',Qualified:'Qualified','Meeting booked':'Meeting booked'};
+     const next=stages[v.outcome],stage=next&&STAGES.indexOf(next)>STAGES.indexOf(fresh.stage)?next:fresh.stage;
+     db.prepare('UPDATE clover_crm_leads SET do_not_contact=?,stage=?,updated_at=? WHERE office_id=? AND id=?').run(Number(Boolean(fresh.do_not_contact||v.outcome==='Do not contact')),stage,now,office,id);
+    }
+    db.exec('COMMIT');
+   }catch(e){db.exec('ROLLBACK');throw e;}
+   if(!replay)audit(null,user.id,'crm_activity_logged','CRM record '+id+' / '+v.channel);
+   return send(res,replay?200:201,{lead:lead(db,office,id),replay});
+  });
  }
  fail(404,'CRM route not found');
 }
