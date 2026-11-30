@@ -5,7 +5,7 @@ const get=id=>document.getElementById(id);
 const launch=get('cricket-chat-launch'),panel=get('cricket-chat-panel'),messages=get('cc-messages'),form=get('cc-form'),input=get('cc-input'),send=get('cc-send'),mode=get('cc-mode'),disclaimer=get('cc-disclaimer');
 const suggestions=[...root.querySelectorAll('[data-cc-question]')];
 const endpoint=(()=>{try{const u=new URL(window.CRICKET_LANDING_CONFIG?.chatEndpoint||'');return u.protocol==='https:'?u.href:'';}catch{return '';}})();
-const links={pricing:{label:'View pricing',href:'#pricing'},fit:{label:'Workspace questionnaire',href:'#fit'},book:{label:'Explore product preview',href:'../demo/'},how:{label:'How it works',href:'#how'},apps:{label:'Explore applications',href:'#features'}};
+const links={pricing:{label:'View pricing',href:'#pricing'},fit:{label:'Workspace questionnaire',href:"https://docs.google.com/forms/d/e/1FAIpQLSf2H8sLnyLbSavScFd45JRPBV7QX1mZG1m-_YGoCE34IURbkw/viewform"},book:{label:'Explore product preview',href:'../demo/'},how:{label:'How it works',href:'#how'},apps:{label:'Explore applications',href:'#features'}};
 let history=[],busy=false,controller=null,generation=0;
 const avatarSrc='https://cloverb2b.online/assets/images/steven-avatar.webp';
 const teaser=get('cc-teaser');
@@ -51,8 +51,8 @@ function guide(text){
  if(/connect|chat|video|communication/.test(q))return ['Cricket Connect brings employee messaging and calls into the workspace. It exists in staging; production hosting and availability need confirmation.',['apps','book']];
  if(/crm|lead|sales|prospect/.test(q))return ['The CRM staging module supports prospect records, pipeline stages, internal notes and activity logging. It is not yet a live production integration.',['apps','book']];
  if(/security|privacy|encrypt|compliance|sso/.test(q))return ['Cricket’s staging platform includes employee authentication and office-specific access controls. Production security and compliance commitments are not finalized.',['fit']];
- if(/sign up|subscribe|purchase|buy|trial|login|sign in|start|contact|demo/.test(q))return ['You can explore Cricket’s interactive product preview without an account. Online checkout and new client sign-up are not enabled yet. The workspace questionnaire lets you outline your needs.',['book','fit']];
- if(/questionnaire|onboard|custom|fit|team size|requirements/.test(q))return ['The workspace questionnaire asks about your company, team, desired applications and onboarding requirements. You can review and download your answers; online delivery is not yet connected.',['fit']];
+ if(/sign up|subscribe|purchase|buy|trial|login|sign in|start|contact|demo/.test(q))return ['You can explore Cricket’s interactive product preview without an account. Online checkout and new client sign-up are not enabled yet. The workspace questionnaire is available through our Google Form.',['book','fit']];
+ if(/questionnaire|onboard|custom|fit|team size|requirements/.test(q))return ['You can open Cricket’s original Google Form directly here. Complete the form and check Google Forms’ submission confirmation.',['fit']];
  if(/apps|applications|available|features|tools|how|work|team/.test(q))return ['Cricket brings business applications and configurable workspaces together. Connect, Workflows, Analytics and CRM exist in staging; Cloud, Lists, To-Do and Communities are in development.',['apps','how']];
  return ['I’m Steven Bot, Cricket’s automated website guide. I can explain the planned prices, applications and workspace questionnaire. I don’t have access to private accounts or live customer data.',['pricing','apps','fit']];
 }
