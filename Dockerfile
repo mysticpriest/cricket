@@ -7,6 +7,7 @@ ENV NODE_ENV=production \
     CRICKET_DATA_DIR=/var/lib/cricket
 WORKDIR /srv/cricket
 COPY --chown=node:node . .
+RUN npm install --omit=dev --no-audit --no-fund
 RUN mkdir -p /var/lib/cricket && chown -R node:node /var/lib/cricket
 USER node
 EXPOSE 3001

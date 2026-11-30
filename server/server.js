@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const crypto = require('node:crypto');
-const { DatabaseSync } = require('node:sqlite');
+const { openDatabase } = require('./database');
 const { workbookXlsx } = require('./xlsx');
 const { analyticsAgents, analyticsQc } = require('./analytics');
 const {setup:setupPersonalWorkspace,route:personalWorkspaceRoute} = require('./personal-workspace');
@@ -24,6 +24,10 @@ const DATA = path.resolve(process.env.CRICKET_DATA_DIR || path.join(ROOT, 'data'
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 3000);
 const SECURE = process.env.NODE_ENV === 'production';
+// Render supplies its HTTPS URL. Explicit PUBLIC_ORIGIN overrides it for a custom app domain.
+const PUBLIC_ORIGIN=process.env.PUBLIC_ORIGIN||process.env.RENDER_EXTERNAL_URL||'';
+const POSTGRES=Boolean(process.env.DATABASE_URL);
+if(process.env.RENDER==='true'&&!POSTGRES)throw Error('Render requires DATABASE_URL; refusing ephemeral SQLite storage');
 const TLS_PFX = process.env.CRICKET_TLS_PFX || '';
 const TLS_ENABLED = Boolean(TLS_PFX);
 const COOKIE_SECURE = SECURE || TLS_ENABLED;
@@ -48,11 +52,13 @@ if(PLATFORM_OFFICE_KEY&&!validKey(PLATFORM_OFFICE_KEY))
   throw Error('CRICKET_PLATFORM_OFFICE_KEY must be a high-entropy key of at least 16 characters');
 
 if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) throw Error('Invalid PORT');
-if (SECURE && (!process.env.PUBLIC_ORIGIN || !process.env.PUBLIC_ORIGIN.startsWith('https://'))) {
+if (SECURE && (!PUBLIC_ORIGIN || !PUBLIC_ORIGIN.startsWith('https://'))) {
   throw Error('Production requires PUBLIC_ORIGIN with an HTTPS URL');
 }
 fs.mkdirSync(DATA, { recursive: true, mode: 0o700 });
-const db = new DatabaseSync(path.join(DATA, 'cricket.db'));
+const db = openDatabase(path.join(DATA, 'cricket.db'));
+// Serialize additive schema initialization and first-account provisioning in PostgreSQL.
+if(POSTGRES)db.exec('BEGIN IMMEDIATE');
 db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
 db.exec(`
 CREATE TABLE IF NOT EXISTS users (
@@ -316,7 +322,7 @@ function requireRole(user, ...allowed) {
 }
 function requireOrigin(req) {
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return;
-  const expected = process.env.PUBLIC_ORIGIN ||
+  const expected = PUBLIC_ORIGIN ||
     `${req.socket.encrypted ? 'https' : 'http'}://${req.headers.host}`;
   const origin = req.headers.origin;
   if (origin && origin !== expected) err(403, 'Invalid request origin');
@@ -749,7 +755,7 @@ function processAPI(req, res, url) {
           branding:{...brand}},officeKey:key});
       }catch(error){
         db.exec('ROLLBACK');
-        if(error.code==='ERR_SQLITE_ERROR')err(409,'Office slug or employee email already exists');
+        if(error.code==='ERR_SQLITE_ERROR'||error.code==='23505')err(409,'Office slug or employee email already exists');
         throw error;
       }
     });
@@ -881,7 +887,7 @@ function processAPI(req, res, url) {
           .run(email, displayName, role, hashPassword(password), now(), color,user.office.id);
         const newId=Number(result.lastInsertRowid); audit(null,user.id,'staff_created',`Account #${newId} · role=${role}`); return send(res, 201, { user: { id: newId, email, displayName, role, themeColor:color } });
       }
-      catch (e) { if (e.code === 'ERR_SQLITE_ERROR') err(409, 'Account already exists'); throw e; }
+      catch (e) { if (e.code === 'ERR_SQLITE_ERROR'||e.code==='23505') err(409, 'Account already exists'); throw e; }
     });
   }
   const employeeMatch = p.match(/^\/api\/users\/(\d+)$/);
@@ -1194,7 +1200,7 @@ function serveStatic(req, res, pathname) {
   if (decoded === '/') decoded = '/index.html';
   if (decoded.includes('\\') || decoded.includes('\0') || decoded !== path.posix.normalize(decoded) || decoded.split('/').includes('..')) return send(res, 403, { error: 'Forbidden' });
   const filename = path.resolve(ROOT, '.' + decoded);
-  if (!filename.startsWith(ROOT + path.sep) || filename.startsWith(path.join(ROOT, 'server') + path.sep) || filename.startsWith(path.join(ROOT, 'tests') + path.sep) || filename.startsWith(path.join(ROOT, 'data') + path.sep) || path.basename(filename).startsWith('.')) return send(res, 404, { error: 'Not found' });
+  if (!filename.startsWith(ROOT + path.sep) || filename.startsWith(path.join(ROOT, 'server') + path.sep) || filename.startsWith(path.join(ROOT, 'tests') + path.sep) || filename.startsWith(path.join(ROOT, 'data') + path.sep) || filename.startsWith(path.join(ROOT, 'node_modules') + path.sep) || filename.startsWith(path.join(ROOT, 'deploy') + path.sep) || path.basename(filename).startsWith('.')) return send(res, 404, { error: 'Not found' });
   const type = FILE_TYPES[path.extname(filename)];
   if (!type) return send(res, 404, { error: 'Not found' });
   if (denyWorkspaceAccess(req, res, decoded)) return;
@@ -1233,6 +1239,7 @@ if(platformConfig.some(Boolean)){
     process.stdout.write('Cricket platform administrator initialized.\n');
   }
 }
+if(POSTGRES)db.exec('COMMIT');
 // Opt-in, development-only client fixture. No shared or hardcoded login secrets.
 // The key and temporary password are generated randomly and shown ONCE at creation.
 if(process.env.CRICKET_SEED_DEMO_OFFICE==='1'){

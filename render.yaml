@@ -1,0 +1,33 @@
+# Free Render staging service; Neon stores the durable relational data.
+# No paid disk, database or worker is provisioned by this Blueprint.
+services:
+  - type: web
+    name: cricket-app
+    runtime: node
+    plan: free
+    region: ohio
+    branch: main
+    buildCommand: npm install --omit=dev --no-audit --no-fund
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22.16.0"
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: "0.0.0.0"
+      - key: DATABASE_URL
+        sync: false
+      - key: CRICKET_ADMIN_EMAIL
+        sync: false
+      - key: CRICKET_ADMIN_PASSWORD
+        sync: false
+      - key: CRICKET_PLATFORM_ADMIN_EMAIL
+        sync: false
+      - key: CRICKET_PLATFORM_ADMIN_PASSWORD
+        sync: false
+      - key: CRICKET_PLATFORM_OFFICE_KEY
+        sync: false
+      - key: CRICKET_NEUTRAUMA_OFFICE_KEY
+        sync: false

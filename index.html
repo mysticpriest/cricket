@@ -5,7 +5,7 @@
        redirect visitors into the API-dependent employee login. This branch
        does not change navigation on a real Cricket server or custom domain. -->
   <script>
-    if (location.hostname === 'mysticpriest.github.io') {
+    if (['mysticpriest.github.io','getcricketapp.online','www.getcricketapp.online'].includes(location.hostname)) {
       location.replace(new URL('./landing/', location.href));
     }
   </script>
