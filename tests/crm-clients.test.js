@@ -12,6 +12,7 @@ test('CRM client identities, tenant scope, immutable assignments and historic ac
  const k=(await req(a,'campaigns','POST',{client_id:c.id,name:'Shared name',monthly_target:20})).campaign;
  const k2=(await req(a,'campaigns','POST',{client_id:c.id,name:'Shared name',monthly_target:30})).campaign;
  assert.equal((await req(b,'campaigns')).campaigns.length,0);
+ const archived=(await req(a,'campaigns','POST',{client_id:c.id,name:'Archived',monthly_target:0,active:false})).campaign;assert.equal(archived.active,0);
  const lead={company:'Example prospect',stage:'New',campaign:'Legacy label'};
  const legacy=(await req(a,'leads','POST',lead)).lead;
  await req(a,'leads/'+legacy.id+'/activity','POST',{outcome:'No answer'});
