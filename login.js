@@ -6,6 +6,7 @@ const emailInput=document.querySelector('#email');
 const passwordInput=document.querySelector('#password');
 const nextAllowed={
   'index.html':['agent','qc','admin'],
+  'crm.html':['agent','admin'],
   'inbound.html':['agent','admin'],
   'outbound.html':['agent','admin'],
   'cases.html':['admin'],

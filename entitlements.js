@@ -2,6 +2,7 @@
 // Visual navigation hints only. Real feature access is always checked by Node.
 (()=>{
   const routeModule={
+    'crm.html':'clover_crm',
     'analytics.html':'analytics','qc.html':'quality_control','cases.html':'case_management',
     'inbound.html':'workflow_builder','outbound.html':'workflow_builder',
     'office-workflow.html':'workflow_builder','workflow-builder.html':'workflow_builder',

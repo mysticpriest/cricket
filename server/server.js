@@ -13,6 +13,7 @@ const { analyticsAgents, analyticsQc } = require('./analytics');
 const {setup:setupPersonalWorkspace,route:personalWorkspaceRoute} = require('./personal-workspace');
 const {setup:setupOpsSuite,route:opsSuiteRoute,notify:opsNotify} = require('./operations-suite');
 const modules=require('./modules');
+const crm=require('./clover-crm');
 const connect=require('./connect');
 const {migrateOffices,hash:officeHash,generateKey,validKey,validateRoutes,safeOffice,
   readOfficeSelection,findOfficeByKey,brandForRow,BRAND_DEFAULTS,DEMO_ROUTES,
@@ -162,6 +163,7 @@ modules.install(db); // Additive: existing offices keep all currently implemente
 // Additive workspace storage; the employee's office controls all reads and writes.
 setupPersonalWorkspace(db);
 setupOpsSuite(db);
+crm.setup(db);
 connect.setup(db);
 db.exec(`
 CREATE TABLE IF NOT EXISTS platform_admins(
@@ -429,6 +431,7 @@ function processAPI(req, res, url) {
       }});
   const requiredModule=modules.moduleForApi(p);
   if(requiredModule)modules.requireModule(db,user,requiredModule);
+  if(p.startsWith('/api/crm/'))return crm.route({p,req,res,url,user,db,send,readBody,audit});
   if(p.startsWith('/api/connect/'))
     return connect.route({p,req,res,user,db,send,readBody,
       hasAccess:officeId=>modules.has(db,officeId,'communications')&&Boolean(currentUser(req,false))});
@@ -1100,6 +1103,9 @@ const PAGE_ROLES = new Map([
   ['/shift-operations.css', ['admin']],
   ['/workspace-personal.js', ['agent','qc','admin']],
   ['/workspace-personal.css', ['agent','qc','admin']],
+  ['/crm.html', ['agent','admin']],
+  ['/crm.js', ['agent','admin']],
+  ['/crm.css', ['agent','admin']],
   ['/analytics.html', ['agent', 'qc', 'admin']],
   ['/analytics.js', ['agent', 'qc', 'admin']],
   ['/analytics.css', ['agent', 'qc', 'admin']],

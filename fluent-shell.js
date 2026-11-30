@@ -42,6 +42,7 @@
    return node;
  }
  const moduleItems=[
+  {title:'Clover CRM',href:'crm.html',icon:'cases',module:'clover_crm',roles:['agent','admin']},
   {title:'Overview',href:'index.html',icon:'overview'},
   {title:'Analytics',href:'analytics.html',icon:'analytics',module:'analytics'},
   {title:'Inbound',href:'inbound.html',icon:'inbound',module:'workflow_builder',roles:['agent','admin'],template:'neutrauma'},

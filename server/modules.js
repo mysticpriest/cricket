@@ -2,6 +2,7 @@
 // Cricket modular SaaS foundation. Catalog prices are DRAFT USD/month,
 // not charges or subscriptions. No payment processor is connected.
 const CATALOG=Object.freeze([
+  {key:'clover_crm',name:'Clover CRM',description:'Office-scoped sales pipeline and outbound activity (staging preview)',status:'available',priceUsd:null,unit:'office'},
   {key:'workflow_builder',name:'Workflow Builder',description:'Inbound, outbound and guided workflows (requires Case Management)',status:'available',priceUsd:400,unit:'office'},
   {key:'quality_control',name:'Quality Control',description:'Review queues, scorecards and coaching (requires Case Management)',status:'available',priceUsd:300,unit:'office'},
   {key:'case_management',name:'Case Management',description:'Office-scoped case records and archive',status:'available',priceUsd:null,unit:'office'},
@@ -13,6 +14,7 @@ const CATALOG=Object.freeze([
 ]);
 const BY_KEY=new Map(CATALOG.map(m=>[m.key,m]));
 const ACCESS_PATHS=Object.freeze({
+  '/crm.html':'clover_crm','/crm.js':'clover_crm','/crm.css':'clover_crm',
   '/analytics.html':'analytics','/analytics.js':'analytics','/analytics.css':'analytics',
   '/qc.html':'quality_control','/qc.js':'quality_control','/qc-insights.js':'quality_control',
   '/qc.css':'quality_control','/cases.html':'case_management','/cases.js':'case_management',
@@ -26,6 +28,7 @@ const ACCESS_PATHS=Object.freeze({
   '/connect-alerts.js':'communications','/connect-alerts.css':'communications'
 });
 function moduleForApi(p){
+  if(p.startsWith('/api/crm/'))return 'clover_crm';
   if(p.startsWith('/api/connect/'))return 'communications';
   if(p.startsWith('/api/ops/workflows'))return 'workflow_builder';
   if(p.startsWith('/api/ops/team'))return 'team_hub';
@@ -55,7 +58,7 @@ function ensureOffice(db,officeId){
   const stamp=new Date().toISOString();
   const insert=db.prepare('INSERT OR IGNORE INTO office_modules(office_id,module_key,enabled,updated_at) VALUES(?,?,?,?)');
   for(const module of CATALOG)insert.run(officeId,module.key,
-    module.key==='communications'||module.status==='planned'?0:1,stamp);
+    module.key==='communications'||module.key==='clover_crm'||module.status==='planned'?0:1,stamp);
   db.prepare("INSERT OR IGNORE INTO office_subscription_settings(office_id,seat_limit,billing_state,updated_at) VALUES(?,NULL,'preview',?)").run(officeId,stamp);
 }
 function has(db,officeId,key){
