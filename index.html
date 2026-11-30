@@ -3,9 +3,11 @@
 <head>
   <!-- GitHub Pages is static: show the public marketing landing page, never
        redirect visitors into the API-dependent employee login. This branch
-       does not change navigation on a real Cricket server or custom domain. -->
+       does not change navigation on the separate app subdomain or local server. -->
   <script>
-    if (['mysticpriest.github.io','getcricketapp.online','www.getcricketapp.online'].includes(location.hostname)) {
+    if (location.hostname === 'mysticpriest.github.io' ||
+        location.hostname === 'getcricketapp.online' ||
+        location.hostname === 'www.getcricketapp.online') {
       location.replace(new URL('./landing/', location.href));
     }
   </script>
