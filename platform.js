@@ -218,6 +218,8 @@ byId('platformCreateForm').addEventListener('submit',async event=>{
       routes:parseRoutes(byId('platformRoutes').value)
     }));
     showKey(data.officeKey);announce('platformCreateStatus','Office created. Save the Office Key before leaving this page.');
+    registrationId=null;
+    history.replaceState(null,'',location.pathname);
     byId('platformCreateForm').reset();
     await displayOffices();
   }catch(error){announce('platformCreateStatus',error.message);}

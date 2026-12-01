@@ -27,9 +27,37 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   const report=await request('/api/crm/report','GET',null,ac);assert.equal(report.status,200,JSON.stringify(report.data));assert.equal(report.data.totals.outbound_calls,1);
   assert.equal((await request('/api/crm/leads/'+lead.data.lead.id,'GET',null,bc)).status,404);
   assert.equal((await request('/api/crm/leads','GET',null,bc)).data.leads.length,0);
+
+  const cid=campaign.data.campaign.id;
+  assert.equal((await request('/api/client/report','GET',null,ac)).status,401);
+  assert.equal((await request('/api/crm/client-access','POST',{campaign_id:cid,label:'Foreign',days:7},bc)).status,404);
+  const meet=await request('/api/crm/appointments','POST',{lead_id:lead.data.lead.id,scheduled_at:'2030-01-05T10:00:00.000Z',status:'Booked',internal_notes:'PRIVATE-MEETING-TEST',client_notes:'Approved note'},ac);assert.equal(meet.status,201,JSON.stringify(meet.data));
+  const issue=await request('/api/crm/client-access','POST',{campaign_id:cid,label:'Client test',days:7},ac);assert.equal(issue.status,201,JSON.stringify(issue.data));assert.equal(issue.data.code.length,43);
+  const signed=await request('/api/client/login','POST',{code:issue.data.code});assert.equal(signed.status,200);const cc=signed.cookie;
+  const preview=await request('/api/client/report?campaign=foreign','GET',null,cc);assert.equal(preview.status,200);assert.equal(preview.data.workspace.id,cid);assert.equal(preview.data.appointments.length,0);
+  assert.equal((await request('/api/crm/appointments/'+meet.data.appointment.id,'PATCH',{scheduled_at:'2030-01-05T10:00:00.000Z',status:'Booked',client_notes:'Approved note',internal_notes:'PRIVATE-MEETING-TEST',published:true},ac)).status,200);
+  const published=await request('/api/client/report','GET',null,cc);assert.equal(published.data.appointments.length,1);assert.equal(published.data.appointments[0].notes,'Approved note');assert.doesNotMatch(JSON.stringify(published.data),/PRIVATE-MEETING-TEST/);
+  assert.equal((await request('/api/crm/leads','GET',null,cc)).status,401);
+  assert.equal((await request('/api/platform/offices','GET',null,cc)).status,401);
+  const grants=await request('/api/crm/client-access','GET',null,ac);assert.ok(!JSON.stringify(grants.data).includes(issue.data.code));assert.ok(!JSON.stringify(grants.data).includes('secret_hash'));
+  assert.equal((await request('/api/crm/client-access/'+issue.data.id+'/revoke','POST',null,bc)).status,404);
+  assert.equal((await request('/api/register/request','POST',{company:'Approved business',contact:'Test Owner',email:'owner-new@example.test',plan:'business'})).status,202);
+  assert.equal((await request('/api/register/request','POST',{company:'Approved business',contact:'Test Owner',email:'owner-new@example.test',plan:'business'})).status,202);
+  assert.equal((await request('/api/platform/registration-requests','GET',null,ac)).status,403);
+  const pending=await request('/api/platform/registration-requests','GET',null,platform);assert.equal(pending.data.requests.length,1);
+  const registered=await request('/api/platform/offices','POST',{name:'Approved business',adminName:'Test Owner',adminEmail:'owner-new@example.test',adminPassword:'new-office-password',registrationId:pending.data.requests[0].id},platform);assert.equal(registered.status,201,JSON.stringify(registered.data));
+  const newAdmin=await login(registered.data.officeKey,'owner-new@example.test','new-office-password');
+  const selectedPlan=await request('/api/subscription/plan','GET',null,newAdmin);assert.equal(selectedPlan.data.plan,'business');assert.equal(selectedPlan.data.billingEnabled,false);
+  assert.equal((await request('/api/platform/offices/'+registered.data.office.id+'/plan','PATCH',{plan:'enterprise',status:'manual_active'},newAdmin)).status,403);
+  assert.equal((await request('/api/platform/offices/'+registered.data.office.id+'/plan','PATCH',{plan:'enterprise',status:'manual_active'},platform)).status,200);
+
   await stop();await start();
   const again=await login(a.officeKey,'a@example.test','office-test-password');
   assert.equal((await request('/api/crm/report','GET',null,again)).data.totals.outbound_calls,1);
   assert.equal((await request('/api/crm/leads','GET',null,again)).data.leads.length,1);
+  assert.equal((await request('/api/client/report','GET',null,cc)).status,200);
+  assert.equal((await request('/api/crm/client-access/'+issue.data.id+'/revoke','POST',null,again)).status,200);
+  assert.equal((await request('/api/client/report','GET',null,cc)).status,401);
+  assert.equal((await request('/api/client/login','POST',{code:issue.data.code})).status,401);
  }finally{await stop();}
 });
