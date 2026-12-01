@@ -17,7 +17,7 @@ out="${BACKUP_OUTPUT_DIR:-backup-output}/cricket-$(date -u +%Y%m%dT%H%M%SZ).dump
 export PGDATABASE="$BACKUP_DATABASE_URL"
 if [[ "${BACKUP_TEST_MODE:-0}" != 1 ]]; then
  # URI parameters override libpq variables; normalize TLS to full verification.
- PGDATABASE="$(node -e 'const u=new URL(process.env.BACKUP_DATABASE_URL);u.searchParams.set("sslmode","verify-full");u.searchParams.delete("channel_binding");console.log(u.toString())')"
+ PGDATABASE="$(node -e 'const u=new URL(process.env.BACKUP_DATABASE_URL);u.searchParams.set("sslmode","verify-full");u.searchParams.set("sslrootcert","system");u.searchParams.delete("channel_binding");console.log(u.toString())')"
  export PGDATABASE
 fi
 docker run --rm --network host -e PGDATABASE postgres:18 pg_dump --format=custom --schema=public --no-owner --no-acl > "$tmp/db.dump" 2>"$tmp/dump.log" || { echo 'pg_dump failed (check backup role and connection settings privately)' >&2; exit 1; }
