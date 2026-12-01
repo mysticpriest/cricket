@@ -20,6 +20,8 @@
      const response=await fetch('/api/modules/me',{credentials:'same-origin'});
      if(!response.ok)throw Error('Could not load module details.');
      const data=await response.json();
+     const planResponse=await fetch('/api/subscription/plan',{credentials:'same-origin'});
+     if(planResponse.ok){const plan=await planResponse.json();$('selectedPlan').textContent=plan.plan?'Recorded plan: '+plan.plan+' · '+plan.status+' · $'+plan.monthlyUsd+'/month (no automatic charges)':'No monthly plan recorded. Module and seat settings remain active.';}
      $('subOfficeName').textContent=data.office.name+' · Subscription and enabled features';
      $('subSeatsUsed').textContent=String(data.seats.used);
      $('subSeatsLimit').textContent=data.seats.limit==null?'Unlimited':String(data.seats.limit);

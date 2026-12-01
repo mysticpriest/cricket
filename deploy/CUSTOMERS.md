@@ -1,0 +1,11 @@
+# Customer onboarding and portal
+## Office admins
+Go to CRM > Manage private client access. Create a client and campaign first; publish only approved appointment data. Generate one code per recipient/campaign, copy once and deliver privately. Codes are random 256-bit bearer credentials, 1/7/30-day expiry, stored only as SHA-256 hashes; sessions expire after eight hours or grant expiry. Revoke codes and all their sessions immediately. No URL query credentials, no cross-origin API, no raw staff records.
+Portal URL: https://app.getcricketapp.online/client.html
+Clients see a campaign-specific report, published appointments and updates. Activity figures are staff-recorded, not verified delivery. Access is granted by possession of the code, not proof of email identity; don't share codes publicly. A production launch requires full identity/MFA, abuse protection, audit/privacy review and user acceptance testing.
+## Platform
+Customers request a workspace at /register.html. Platform Console > Manage customers shows requests; verify contact out-of-band before creating office. Provision workspace prefills data; the existing platform-admin creation form generates office key. No payment or password at public registration. Send credentials securely. Proposed $10/$15/$35 monthly plan records and manual status do not change entitlements or automatically charge. Existing module and seat controls remain authoritative. No processor or tax handling.
+## Marketing deployment
+Render static site from main, build command node scripts/build-public.js, publish path public-site. Only allowlisted landing and demo HTML/CSS/JS/media are copied; no database, environment, or backend source. Link /portal/ redirects to private app. Add root domain separately in Render and Cloudflare; keep app CNAME unchanged. Review free domain quota before adding additional aliases.
+## Operations
+Existing local SQLite and cloud PostgreSQL schema updates are additive. Test against isolated CI Postgres and SQLite. Do not run CI against live database. Neon snapshots and restore window are not an off-provider backup. Export encrypted pg_dump archives to separate private storage and test restoration into an isolated database; never commit backups.
