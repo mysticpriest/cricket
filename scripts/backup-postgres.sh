@@ -13,14 +13,16 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "${BACKUP_OUTPUT_DIR:-backup-output}"
 out="${BACKUP_OUTPUT_DIR:-backup-output}/cricket-$(date -u +%Y%m%dT%H%M%SZ).dump.gpg"
-# Pin major version to Neon PostgreSQL 18. Avoid putting the URL in the process arguments.
-export PGDATABASE="$BACKUP_DATABASE_URL"
+# Pin client major version to Neon PostgreSQL 18. Pass the URI inside the isolated
+# disposable container; never interpolate it into a workflow command or print it.
+export BACKUP_DATABASE_URL
 if [[ "${BACKUP_TEST_MODE:-0}" != 1 ]]; then
- # URI parameters override libpq variables; normalize TLS to full verification.
- PGDATABASE="$(node -e 'const u=new URL(process.env.BACKUP_DATABASE_URL);u.searchParams.set("sslmode","verify-full");u.searchParams.set("sslrootcert","system");u.searchParams.delete("channel_binding");console.log(u.toString())')"
- export PGDATABASE
+ BACKUP_DATABASE_URL="$(node -e 'const u=new URL(process.env.BACKUP_DATABASE_URL);u.searchParams.set("sslmode","verify-full");u.searchParams.set("sslrootcert","system");u.searchParams.delete("channel_binding");console.log(u.toString())')"
 fi
-docker run --rm --network host -e PGDATABASE postgres:18 pg_dump --format=custom --schema=public --no-owner --no-acl > "$tmp/db.dump" 2>"$tmp/dump.log" || { echo 'pg_dump failed (check backup role and connection settings privately)' >&2; exit 1; }
+docker run --rm --network host -e BACKUP_DATABASE_URL postgres:18 sh -c 'exec pg_dump --dbname="$BACKUP_DATABASE_URL" --format=custom --schema=public --no-owner --no-acl' > "$tmp/db.dump" 2>"$tmp/dump.log" || {
+ if [[ "${BACKUP_TEST_MODE:-0}" == 1 ]]; then cat "$tmp/dump.log" >&2; fi
+ echo 'pg_dump failed (check backup role and connection settings privately)' >&2; exit 1;
+}
 # Validate archive before encrypting; no object names or raw records in job logs.
 docker run --rm -i postgres:18 pg_restore --list < "$tmp/db.dump" > "$tmp/toc" 2>/dev/null
 grep -q 'TABLE DATA' "$tmp/toc" || { echo 'Backup is missing table data entries' >&2; exit 1; }
