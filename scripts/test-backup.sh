@@ -15,6 +15,8 @@ bash scripts/backup-postgres.sh
 printf '%s' "$BACKUP_PASSPHRASE" > "$tmp/pass"
 gpg --batch --yes --pinentry-mode loopback --passphrase-file "$tmp/pass" --decrypt "$tmp"/out/*.dump.gpg > "$tmp/restore.dump" 2>/dev/null
 docker exec "$container" createdb -U postgres cricket_restore
+# The isolated fixture database is empty. Remove its default schema so the archive can recreate it.
+docker exec "$container" psql -v ON_ERROR_STOP=1 -U postgres -d cricket_restore -c "DROP SCHEMA public;" >/dev/null
 docker exec -i "$container" pg_restore -U postgres -d cricket_restore --no-owner --no-acl --exit-on-error < "$tmp/restore.dump"
 count="$(docker exec "$container" psql -U postgres -d cricket_restore -Atc "SELECT count(*) FROM records WHERE value='synthetic-test-only'")"
 test "$count" = 1
