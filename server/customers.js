@@ -1,0 +1,107 @@
+'use strict';
+// Separate campaign-scoped client identities. Never use a staff session as a client credential.
+const {randomBytes,randomUUID,createHash}=require('node:crypto');
+const {snapshot}=require('./crm-appointments');
+const modules=require('./modules');
+const PLANS={standard:10,business:15,enterprise:35};
+const DAY=86400000,COOKIE='cricket_client_session';
+const hash=s=>createHash('sha256').update(s).digest('hex');
+const secret=()=>randomBytes(32).toString('base64url');
+const stamp=()=>new Date().toISOString();
+const fail=(status,message)=>{throw Object.assign(Error(message),{status});};
+const validId=s=>typeof s==='string'&&/^[a-f0-9-]{36}$/i.test(s);
+const validEmail=s=>typeof s==='string'&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+function field(v,max,min=1){if(typeof v!=='string'||v.trim().length<min||v.trim().length>max)fail(400,'Invalid or missing field');return v.trim();}
+function setup(db){
+ db.exec("CREATE TABLE IF NOT EXISTS client_access_grants(id TEXT PRIMARY KEY,office_id INTEGER NOT NULL REFERENCES offices(id),campaign_id TEXT NOT NULL,label TEXT NOT NULL,secret_hash TEXT NOT NULL UNIQUE,created_by INTEGER NOT NULL REFERENCES users(id),created_at TEXT NOT NULL,expires_at INTEGER NOT NULL,revoked_at TEXT,FOREIGN KEY(office_id,campaign_id) REFERENCES clover_crm_campaigns(office_id,id));"+
+ "CREATE INDEX IF NOT EXISTS idx_client_grants_office ON client_access_grants(office_id,campaign_id);"+
+ "CREATE TABLE IF NOT EXISTS client_access_sessions(token_hash TEXT PRIMARY KEY,grant_id TEXT NOT NULL REFERENCES client_access_grants(id) ON DELETE CASCADE,expires_at INTEGER NOT NULL);"+
+ "CREATE INDEX IF NOT EXISTS idx_client_session_exp ON client_access_sessions(expires_at);"+
+ "CREATE TABLE IF NOT EXISTS signup_requests(id TEXT PRIMARY KEY,company TEXT NOT NULL,contact TEXT NOT NULL,email TEXT NOT NULL,plan TEXT NOT NULL CHECK(plan IN ('standard','business','enterprise')),status TEXT NOT NULL CHECK(status IN ('pending','provisioned','declined')),created_at TEXT NOT NULL,reviewed_at TEXT,office_id INTEGER REFERENCES offices(id));"+
+ "CREATE INDEX IF NOT EXISTS idx_signup_status ON signup_requests(status,created_at);"+
+ "CREATE TABLE IF NOT EXISTS office_plan_selection(office_id INTEGER PRIMARY KEY REFERENCES offices(id) ON DELETE CASCADE,plan TEXT NOT NULL CHECK(plan IN ('standard','business','enterprise')),status TEXT NOT NULL CHECK(status IN ('preview','manual_active','paused')),updated_at TEXT NOT NULL)");
+}
+function cookie(value,secure,clear=false){return COOKIE+'='+value+'; Path=/api/client/; HttpOnly; SameSite=Strict'+(secure?'; Secure':'')+(clear?'; Max-Age=0':'');}
+function token(req){const item=String(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(COOKIE+'='));const value=item?.slice(COOKIE.length+1);return /^[A-Za-z0-9_-]{43}$/.test(value||'')?value:null;}
+function grant(db,id){return db.prepare('SELECT g.id,g.office_id,g.campaign_id,g.label,g.expires_at,g.revoked_at,o.active AS office_active FROM client_access_grants g JOIN offices o ON o.id=g.office_id WHERE g.id=?').get(id);}
+function allowed(db,g){return g&&!g.revoked_at&&g.expires_at>Date.now()&&g.office_active===1&&modules.has(db,g.office_id,'clover_crm');}
+function clientSession(db,req){const t=token(req);if(!t)fail(401,'Client access required');const s=db.prepare('SELECT grant_id FROM client_access_sessions WHERE token_hash=? AND expires_at>?').get(hash(t),Date.now());const g=s&&grant(db,s.grant_id);if(!allowed(db,g))fail(401,'Client access expired or revoked');return g;}
+function officeAdmin(user){if(!user)fail(401,'Sign in required');if(user.role!=='admin'||!user.office?.id)fail(403,'Office administrator required');return user.office.id;}
+function platform(user){if(!user)fail(401,'Sign in required');if(user.role!=='platform_admin')fail(403,'Platform administrator required');}
+const buckets=new Map();
+function rate(name,max,period){const t=Date.now();let b=buckets.get(name);if(!b||t-b.start>=period){b={start:t,count:0};buckets.set(name,b);}if(++b.count>max)fail(429,'Too many requests; try again later');}
+function plan(db,office){const row=db.prepare('SELECT plan,status,updated_at FROM office_plan_selection WHERE office_id=?').get(office);return {...(row||{plan:null,status:'preview',updated_at:null}),monthlyUsd:row?PLANS[row.plan]:null,currency:'USD',billingEnabled:false};}
+function assignPlan(db,office,value,status){if(!Object.hasOwn(PLANS,value)||!['preview','manual_active','paused'].includes(status))fail(400,'Choose a valid plan and status');db.prepare('INSERT INTO office_plan_selection(office_id,plan,status,updated_at) VALUES(?,?,?,?) ON CONFLICT(office_id) DO UPDATE SET plan=excluded.plan,status=excluded.status,updated_at=excluded.updated_at').run(office,value,status,stamp());}
+function requestForOffice(db,id,email){if(!validId(id))fail(400,'Invalid registration request');const r=db.prepare("SELECT * FROM signup_requests WHERE id=? AND status='pending'").get(id);if(!r||r.email!==email)fail(409,'Pending request does not match the administrator email');return r;}
+function finishRequest(db,id,office){const changed=db.prepare("UPDATE signup_requests SET status='provisioned',office_id=?,reviewed_at=? WHERE id=? AND status='pending'").run(office,stamp(),id);if(!changed.changes)fail(409,'Registration already processed');}
+async function route({p,req,res,url,user,db,send,readBody,secure,audit}){
+ const verb=req.method;
+ if(p==='/api/client/login'&&verb==='POST'){
+  rate('client-login',120,60000);
+  const b=await readBody(req),code=b?.code;
+  if(typeof code!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(code))fail(401,'Invalid or expired access code');
+  const row=db.prepare('SELECT id FROM client_access_grants WHERE secret_hash=?').get(hash(code)),g=row&&grant(db,row.id);
+  if(!allowed(db,g))fail(401,'Invalid or expired access code');
+  const t=secret();db.prepare('DELETE FROM client_access_sessions WHERE expires_at<=?').run(Date.now());
+  const prior=token(req);if(prior)db.prepare('DELETE FROM client_access_sessions WHERE token_hash=?').run(hash(prior));
+  db.prepare('INSERT INTO client_access_sessions(token_hash,grant_id,expires_at) VALUES(?,?,?)').run(hash(t),g.id,Math.min(g.expires_at,Date.now()+8*3600000));
+  return send(res,200,{ok:true},{'Set-Cookie':cookie(t,secure)});
+ }
+ if(p==='/api/client/logout'&&verb==='POST'){const t=token(req);if(t)db.prepare('DELETE FROM client_access_sessions WHERE token_hash=?').run(hash(t));return send(res,200,{ok:true},{'Set-Cookie':cookie('',secure,true)});}
+ if(p==='/api/client/report'&&verb==='GET'){rate('client-report',360,60000);const g=clientSession(db,req);return send(res,200,snapshot(db,g.office_id,g.campaign_id,url));}
+ if(p.startsWith('/api/client/'))fail(404,'Unknown client endpoint');
+ if(p==='/api/crm/client-access'&&verb==='GET'){
+  const office=officeAdmin(user);
+  return send(res,200,{grants:db.prepare('SELECT id,campaign_id,label,created_at,expires_at,revoked_at FROM client_access_grants WHERE office_id=? ORDER BY created_at DESC LIMIT 200').all(office)});
+ }
+ if(p==='/api/crm/client-access'&&verb==='POST'){
+  const office=officeAdmin(user),b=await readBody(req);
+  if(!modules.has(db,office,'clover_crm'))fail(403,'CRM disabled');
+  if(!validId(b?.campaign_id)||!db.prepare('SELECT id FROM clover_crm_campaigns WHERE office_id=? AND id=?').get(office,b.campaign_id))fail(404,'Campaign not found');
+  const label=field(b.label,100),days=b.days??30;if(![1,7,30].includes(days))fail(400,'Choose 1, 7 or 30 days');
+  const id=randomUUID(),code=secret(),expires=Date.now()+days*DAY;
+  db.prepare('INSERT INTO client_access_grants(id,office_id,campaign_id,label,secret_hash,created_by,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?)').run(id,office,b.campaign_id,label,hash(code),user.id,stamp(),expires);
+  audit(null,user.id,'client_access_created','Grant '+id);
+  return send(res,201,{id,code,expires_at:expires});
+ }
+ const revoke=p.match(/^\/api\/crm\/client-access\/([a-f0-9-]{36})\/revoke$/i);
+ if(revoke&&verb==='POST'){
+  const office=officeAdmin(user),g=grant(db,revoke[1]);if(!g||g.office_id!==office)fail(404,'Access grant not found');
+  db.exec('BEGIN IMMEDIATE');try{
+   db.prepare('UPDATE client_access_grants SET revoked_at=? WHERE id=? AND office_id=? AND revoked_at IS NULL').run(stamp(),g.id,office);
+   db.prepare('DELETE FROM client_access_sessions WHERE grant_id=?').run(g.id);
+   audit(null,user.id,'client_access_revoked','Grant '+g.id);db.exec('COMMIT');
+  }catch(e){db.exec('ROLLBACK');throw e;}
+  return send(res,200,{ok:true});
+ }
+ if(p==='/api/register/request'&&verb==='POST'){
+  rate('signup',40,3600000);
+  const b=await readBody(req);
+  if(b?.website)return send(res,202,{ok:true});
+  const company=field(b?.company,80,3),contact=field(b?.contact,80,2),email=field(b?.email,254).toLowerCase(),selected=b?.plan;
+  if(!validEmail(email)||!Object.hasOwn(PLANS,selected)||!/^[\p{L}\p{M}][\p{L}\p{M} .'-]*$/u.test(contact))fail(400,'Enter a valid name, email and plan');
+  db.exec('BEGIN IMMEDIATE');try{
+   // Generic acknowledgement prevents account discovery; requests never provision accounts automatically.
+   if(!db.prepare("SELECT id FROM signup_requests WHERE email=? AND status='pending'").get(email))
+    db.prepare("INSERT INTO signup_requests(id,company,contact,email,plan,status,created_at) VALUES(?,?,?,?,?,'pending',?)").run(randomUUID(),company,contact,email,selected,stamp());
+   db.exec('COMMIT');
+  }catch(e){db.exec('ROLLBACK');throw e;}
+  return send(res,202,{ok:true});
+ }
+ if(p==='/api/platform/registration-requests'&&verb==='GET'){
+  platform(user);return send(res,200,{requests:db.prepare('SELECT id,company,contact,email,plan,status,created_at,office_id FROM signup_requests ORDER BY created_at DESC LIMIT 200').all()});
+ }
+ const decline=p.match(/^\/api\/platform\/registration-requests\/([a-f0-9-]{36})\/decline$/i);
+ if(decline&&verb==='POST'){
+  platform(user);const r=db.prepare("UPDATE signup_requests SET status='declined',reviewed_at=? WHERE id=? AND status='pending'").run(stamp(),decline[1]);if(!r.changes)fail(404,'Pending request not found');return send(res,200,{ok:true});
+ }
+ if(p==='/api/subscription/plan'&&verb==='GET'){const office=officeAdmin(user);return send(res,200,plan(db,office));}
+ const selection=p.match(/^\/api\/platform\/offices\/(\d+)\/plan$/);
+ if(selection){
+  platform(user);const office=Number(selection[1]);if(!Number.isSafeInteger(office)||!db.prepare('SELECT id FROM offices WHERE id=?').get(office))fail(404,'Office not found');
+  if(verb==='GET')return send(res,200,plan(db,office));
+  if(verb==='PATCH'){const b=await readBody(req);db.exec('BEGIN IMMEDIATE');try{assignPlan(db,office,b?.plan,b?.status);db.prepare('INSERT INTO platform_audit(admin_id,action,office_id,created_at) VALUES(?,?,?,?)').run(user.id,'plan_selection_updated',office,stamp());db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}return send(res,200,plan(db,office));}
+ }
+ fail(404,'Unknown route');
+}
+module.exports={setup,route,requestForOffice,finishRequest,assignPlan};

@@ -8,6 +8,7 @@ const path = require('node:path');
 const os = require('node:os');
 const crypto = require('node:crypto');
 const { openDatabase } = require('./database');
+const customers=require('./customers');
 const { workbookXlsx } = require('./xlsx');
 const { analyticsAgents, analyticsQc } = require('./analytics');
 const {setup:setupPersonalWorkspace,route:personalWorkspaceRoute} = require('./personal-workspace');
@@ -170,6 +171,7 @@ modules.install(db); // Additive: existing offices keep all currently implemente
 setupPersonalWorkspace(db);
 setupOpsSuite(db);
 crm.setup(db);
+customers.setup(db);
 connect.setup(db);
 db.exec(`
 CREATE TABLE IF NOT EXISTS platform_admins(
@@ -435,8 +437,10 @@ function processAPI(req, res, url) {
       onModuleChange:(officeId,key,enabled)=>{
         if(key==='communications'&&!enabled)connect.disconnectOffice(officeId);
       }});
+  if(p.startsWith('/api/client/')||p==='/api/register/request'||p.startsWith('/api/platform/registration-requests')||p==='/api/subscription/plan'||/^\/api\/platform\/offices\/\d+\/plan$/.test(p))return customers.route({p,req,res,url,user,db,send,readBody,secure:COOKIE_SECURE,audit});
   const requiredModule=modules.moduleForApi(p);
   if(requiredModule)modules.requireModule(db,user,requiredModule);
+  if(p.startsWith('/api/crm/client-access'))return customers.route({p,req,res,url,user,db,send,readBody,secure:COOKIE_SECURE,audit});
   if(p.startsWith('/api/crm/'))return crm.route({p,req,res,url,user,db,send,readBody,audit});
   if(p.startsWith('/api/connect/'))
     return connect.route({p,req,res,user,db,send,readBody,
@@ -738,6 +742,7 @@ function processAPI(req, res, url) {
       const brand=slug==='northstar-support'?BRAND_DEFAULTS.northstar:BRAND_DEFAULTS.generic;
       db.exec('BEGIN IMMEDIATE');
       try{
+        const registration=data.registrationId?customers.requestForOffice(db,data.registrationId,adminEmail):null;
         const result=db.prepare(`INSERT INTO offices(
           name,slug,office_key_hash,workflow_template,routes_json,active,created_at,
           brand_tagline,brand_color,brand_logo_url,brand_welcome
@@ -746,6 +751,7 @@ function processAPI(req, res, url) {
             brand.tagline,brand.color,brand.logoUrl||'',brand.welcome);
         const officeId=Number(result.lastInsertRowid);
         modules.ensureOffice(db,officeId);
+        if(registration){customers.assignPlan(db,officeId,registration.plan,'preview');customers.finishRequest(db,registration.id,officeId);}
         db.prepare(`INSERT INTO users(email,display_name,role,password_hash,created_at,theme_color,office_id)
           VALUES(?,?,?,?,?,?,?)`).run(adminEmail,adminName,'admin',hashPassword(password),timestamp,randomThemeColor(),officeId);
         db.prepare('INSERT INTO platform_audit(admin_id,action,office_id,created_at) VALUES(?,?,?,?)')
@@ -1083,8 +1089,9 @@ function processAPI(req, res, url) {
    Frontend role cards are only visual hints; this is the access boundary. */
 const PUBLIC_FILES = new Set(['/login.html','/login.js','/login.css','/workspace.css','/fluent.css',
   '/office.html','/office.js','/office.css','/assets/neutrauma-logo.webp',
-  '/assets/cricket-support.webp']);
+  '/assets/cricket-support.webp','/client.html','/client.js','/customer.css','/register.html','/register.js']);
 const PAGE_ROLES = new Map([
+  ['/customer-admin.html',['platform_admin']],['/customer-admin.js',['platform_admin']],['/client-access.html',['admin']],['/client-access.js',['admin']],
   ['/platform.html',['platform_admin']],['/platform.js',['platform_admin']],['/platform.css',['platform_admin']],
   ['/subscription.html',['admin']],['/subscription.js',['admin']],['/subscription.css',['admin']],
   ['/connect.html',['agent','qc','admin']],['/connect.js',['agent','qc','admin']],['/connect.css',['agent','qc','admin']],

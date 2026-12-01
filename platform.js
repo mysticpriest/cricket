@@ -1,6 +1,8 @@
 'use strict';
 const byId=id=>document.getElementById(id);
 let lastKey='';
+let registrationId=null;
+(async()=>{const id=new URLSearchParams(location.search).get('registration');if(!id)return;try{const d=await api('/api/platform/registration-requests');const r=d.requests.find(x=>x.id===id&&x.status==='pending');if(!r)throw Error('Registration is no longer pending');registrationId=r.id;byId('platformOfficeName').value=r.company;byId('platformAdminName').value=r.contact;byId('platformAdminEmail').value=r.email;announce('platformCreateStatus','Review registration; choose a strong temporary password and create the office. Share credentials privately.');}catch(e){announce('platformCreateStatus',e.message);}})();
 const announce=(id,text)=>{byId(id).textContent=text;};
 async function api(path,opts={}){
   const response=await fetch(path,{credentials:'same-origin',...opts});
@@ -212,7 +214,7 @@ byId('platformCreateForm').addEventListener('submit',async event=>{
       name:byId('platformOfficeName').value.trim(),
       adminName:byId('platformAdminName').value.trim(),
       adminEmail:byId('platformAdminEmail').value.trim(),
-      adminPassword:byId('platformAdminPassword').value,
+      adminPassword:byId('platformAdminPassword').value,...(registrationId?{registrationId}:{}),
       routes:parseRoutes(byId('platformRoutes').value)
     }));
     showKey(data.officeKey);announce('platformCreateStatus','Office created. Save the Office Key before leaving this page.');
