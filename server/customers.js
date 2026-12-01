@@ -23,7 +23,7 @@ function setup(db){
 }
 function cookie(value,secure,clear=false){return COOKIE+'='+value+'; Path=/api/client/; HttpOnly; SameSite=Strict'+(secure?'; Secure':'')+(clear?'; Max-Age=0':'');}
 function token(req){const item=String(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(COOKIE+'='));const value=item?.slice(COOKIE.length+1);return /^[A-Za-z0-9_-]{43}$/.test(value||'')?value:null;}
-function grant(db,id){return db.prepare('SELECT g.id,g.office_id,g.campaign_id,g.label,g.expires_at,g.revoked_at,o.active AS office_active FROM client_access_grants g JOIN offices o ON o.id=g.office_id WHERE g.id=?').get(id);}
+function grant(db,id){return db.prepare('SELECT g.id,g.office_id,g.campaign_id,g.label,g.expires_at,g.revoked_at,o.active AS office_active,o.name AS office_name,o.slug AS office_slug FROM client_access_grants g JOIN offices o ON o.id=g.office_id WHERE g.id=?').get(id);}
 function allowed(db,g){return g&&!g.revoked_at&&g.expires_at>Date.now()&&g.office_active===1&&modules.has(db,g.office_id,'clover_crm');}
 function clientSession(db,req){const t=token(req);if(!t)fail(401,'Client access required');const s=db.prepare('SELECT grant_id FROM client_access_sessions WHERE token_hash=? AND expires_at>?').get(hash(t),Date.now());const g=s&&grant(db,s.grant_id);if(!allowed(db,g))fail(401,'Client access expired or revoked');return g;}
 function officeAdmin(user){if(!user)fail(401,'Sign in required');if(user.role!=='admin'||!user.office?.id)fail(403,'Office administrator required');return user.office.id;}
@@ -48,7 +48,7 @@ async function route({p,req,res,url,user,db,send,readBody,secure,audit}){
   return send(res,200,{ok:true},{'Set-Cookie':cookie(t,secure)});
  }
  if(p==='/api/client/logout'&&verb==='POST'){const t=token(req);if(t)db.prepare('DELETE FROM client_access_sessions WHERE token_hash=?').run(hash(t));return send(res,200,{ok:true},{'Set-Cookie':cookie('',secure,true)});}
- if(p==='/api/client/report'&&verb==='GET'){rate('client-report',360,60000);const g=clientSession(db,req);return send(res,200,snapshot(db,g.office_id,g.campaign_id,url));}
+ if(p==='/api/client/report'&&verb==='GET'){rate('client-report',360,60000);const g=clientSession(db,req);return send(res,200,{...snapshot(db,g.office_id,g.campaign_id,url),provider:{name:g.office_name,brand:g.office_slug==='clover'?'clover':'cricket'}});}
  if(p.startsWith('/api/client/'))fail(404,'Unknown client endpoint');
  if(p==='/api/crm/client-access'&&verb==='GET'){
   const office=officeAdmin(user);

@@ -6,8 +6,9 @@ async function api(path,method='GET',body){const r=await fetch(path,{method,cred
 const safe=fn=>async e=>{e?.preventDefault?.();try{status('');await fn(e);}catch(err){status(err.message);}};
 function option(text,value){return new Option(text,value);}
 
-function hide(){ $('login').hidden=false;$('report').hidden=true;$('heading').textContent='Your campaign, in focus.';for(const id of ['metrics','daily','appointments','updates'])$(id).replaceChildren(); }
+function hide(){document.documentElement.dataset.brand='cricket';$('provider-brand').textContent='cricket.';$('provider-link').href='https://getcricketapp.online';$('provider-link').textContent='Cricket website'; $('login').hidden=false;$('report').hidden=true;$('heading').textContent='Your campaign, in focus.';for(const id of ['metrics','daily','appointments','updates'])$(id).replaceChildren(); }
 function draw(d){
+ const clover=d.provider?.brand==='clover';document.documentElement.dataset.brand=clover?'clover':'cricket';$('provider-brand').textContent=clover?'clover.':'cricket.';$('provider-link').href=clover?'https://cloverb2b.online':'https://getcricketapp.online';$('provider-link').textContent=clover?'Clover website':'Cricket website';
  $('login').hidden=true;$('report').hidden=false;$('heading').textContent=d.workspace.company+' · '+d.workspace.campaign;
  $('period').textContent=d.from+' through '+d.to+' · UTC';
  const totals=d.daily.reduce((a,x)=>({calls:a.calls+x.calls,conversations:a.conversations+x.conversations,booked:a.booked+x.booked,emails:a.emails+x.emails,messages:a.messages+x.messages}),{calls:0,conversations:0,booked:0,emails:0,messages:0});

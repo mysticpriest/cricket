@@ -38,3 +38,9 @@ jobs:
           node-version: "22"
       - run: npm install --no-audit --no-fund
       - run: npm run test:postgres
+  backup-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/test-backup.sh

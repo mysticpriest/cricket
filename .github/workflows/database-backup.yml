@@ -1,0 +1,29 @@
+name: Encrypted Cricket database backup
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 2 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: cricket-database-backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create and validate encrypted backup
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: bash scripts/backup-postgres.sh
+      - name: Retain encrypted backup for seven days
+        uses: actions/upload-artifact@v4
+        with:
+          name: cricket-encrypted-backup-${{ github.run_id }}
+          path: backup-output/*.dump.gpg
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
