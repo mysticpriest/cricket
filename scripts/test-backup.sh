@@ -6,7 +6,8 @@ container="cricket-backup-ci-${GITHUB_RUN_ID:-local}"
 tmp="$(mktemp -d)"
 trap 'docker rm -f "$container" >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
 docker run -d --name "$container" -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=test-password -e POSTGRES_DB=cricket_source postgres:18 >/dev/null
-for i in $(seq 1 60); do if docker exec "$container" pg_isready -U postgres -d cricket_source >/dev/null 2>&1; then break; fi; sleep 1; done
+for i in $(seq 1 60); do if docker exec "$container" pg_isready -h 127.0.0.1 -U postgres -d cricket_source >/dev/null 2>&1; then break; fi; sleep 1; done
+docker exec "$container" pg_isready -h 127.0.0.1 -U postgres -d cricket_source >/dev/null
 docker exec "$container" psql -v ON_ERROR_STOP=1 -U postgres -d cricket_source -c "CREATE TABLE records(id bigserial primary key, value text NOT NULL); INSERT INTO records(value) VALUES ('synthetic-test-only'); CREATE ROLE backup_reader LOGIN PASSWORD 'read-only-test-password'; GRANT CONNECT ON DATABASE cricket_source TO backup_reader; GRANT USAGE ON SCHEMA public TO backup_reader; GRANT SELECT ON ALL TABLES IN SCHEMA public TO backup_reader; GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO backup_reader;" >/dev/null
 port="$(docker port "$container" 5432/tcp | head -n 1 | cut -d: -f2)"
 export BACKUP_DATABASE_URL="postgresql://backup_reader:read-only-test-password@127.0.0.1:$port/cricket_source" BACKUP_TEST_MODE=1 BACKUP_PASSPHRASE="synthetic-ci-passphrase-not-a-real-secret-12345" BACKUP_OUTPUT_DIR="$tmp/out"
