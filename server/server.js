@@ -16,6 +16,7 @@ const {setup:setupOpsSuite,route:opsSuiteRoute,notify:opsNotify} = require('./op
 const modules=require('./modules');
 const crm=require('./clover-crm');
 const quo=require('./crm-quo');
+const quoHooks=require('./crm-quo-webhooks');
 const connect=require('./connect');
 const {migrateOffices,hash:officeHash,generateKey,validKey,validateRoutes,safeOffice,
   readOfficeSelection,findOfficeByKey,brandForRow,BRAND_DEFAULTS,DEMO_ROUTES,
@@ -1285,7 +1286,9 @@ if(process.env.CRICKET_SEED_DEMO_OFFICE==='1'){
 const requestHandler = async (req, res) => {
   try {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-    if (url.pathname.startsWith('/api/')) await processAPI(req, res, url);
+    const webhookPath=url.pathname.match(/^\/api\/webhooks\/quo\/([a-f0-9]{48})$/);
+    if(webhookPath)await quoHooks.receive({req,res,db,send,callback:webhookPath[1]});
+    else if (url.pathname.startsWith('/api/')) await processAPI(req, res, url);
     else serveStatic(req, res, url.pathname);
   } catch (error) {
     if (!res.headersSent && !res.destroyed) send(res, error.status || 500, { error: error.status ? error.message : 'Internal server error' });
@@ -1302,6 +1305,7 @@ const server = TLS_ENABLED
 server.listen(PORT, HOST, () => process.stdout.write(
   `Cricket QC available at ${TLS_ENABLED ? 'https' : 'http'}://${HOST}:${PORT}\n`));
 quo.probe();
+quoHooks.bootstrap(db);
 process.on('SIGTERM', () => {
   // Active EventSource connections would otherwise prevent the HTTP server
   // from closing during a service restart or Azure container deployment.
