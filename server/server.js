@@ -15,6 +15,7 @@ const {setup:setupPersonalWorkspace,route:personalWorkspaceRoute} = require('./p
 const {setup:setupOpsSuite,route:opsSuiteRoute,notify:opsNotify} = require('./operations-suite');
 const modules=require('./modules');
 const crm=require('./clover-crm');
+const quo=require('./crm-quo');
 const connect=require('./connect');
 const {migrateOffices,hash:officeHash,generateKey,validKey,validateRoutes,safeOffice,
   readOfficeSelection,findOfficeByKey,brandForRow,BRAND_DEFAULTS,DEMO_ROUTES,
@@ -1298,6 +1299,7 @@ const server = TLS_ENABLED
   : http.createServer(requestHandler);
 server.listen(PORT, HOST, () => process.stdout.write(
   `Cricket QC available at ${TLS_ENABLED ? 'https' : 'http'}://${HOST}:${PORT}\n`));
+quo.probe();
 process.on('SIGTERM', () => {
   // Active EventSource connections would otherwise prevent the HTTP server
   // from closing during a service restart or Azure container deployment.
