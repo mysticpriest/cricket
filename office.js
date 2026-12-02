@@ -4,7 +4,7 @@ const keyInput=document.querySelector('#officeKey');
 const message=document.querySelector('#officeKeyMessage');
 const submit=document.querySelector('#officeKeySubmit');
 const next=new URLSearchParams(location.search).get('next');
-const allowed=new Set(['crm.html','index.html','inbound.html','outbound.html','qc.html','analytics.html','staff.html','cases.html','operations.html','office-workflow.html']);
+const allowed=new Set(['client-access.html','crm.html','index.html','inbound.html','outbound.html','qc.html','analytics.html','staff.html','cases.html','operations.html','office-workflow.html']);
 const dest=allowed.has(next)?next:'index.html';
 const brandColor=color=>/^#[0-9a-f]{6}$/i.test(color||'')?color:'#215d90';
 document.querySelector('#officeToggle').addEventListener('click',()=>{

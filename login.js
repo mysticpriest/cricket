@@ -7,6 +7,7 @@ const passwordInput=document.querySelector('#password');
 const nextAllowed={
   'index.html':['agent','qc','admin'],
   'crm.html':['agent','admin'],
+  'client-access.html':['admin'],
   'inbound.html':['agent','admin'],
   'outbound.html':['agent','admin'],
   'cases.html':['admin'],

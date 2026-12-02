@@ -7,3 +7,5 @@
 @media(prefers-reduced-motion:reduce){.crm-bar-fill{transition:none}}
 
 .crm-spaced{margin-top:14px}#publication-preview{margin-top:16px}#publication-preview h3{margin:18px 0 8px}#publication-campaign{max-width:100%}#appointment-list{margin-top:14px}#meeting-form .crm-check{line-height:1.5}
+
+.crm-access-actions{margin:12px 0}.crm-main .crm-access-button{display:inline-flex;gap:18px;align-items:center;background:var(--crm-forest);color:#fff;text-decoration:none;font-weight:600;padding:11px 15px;border:1px solid var(--crm-forest);border-radius:7px}.crm-main .crm-access-button:hover{filter:brightness(1.12)}.crm-main .crm-access-button:focus-visible{outline:3px solid #78a184;outline-offset:3px}
