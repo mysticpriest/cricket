@@ -13,16 +13,49 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "${BACKUP_OUTPUT_DIR:-backup-output}"
 out="${BACKUP_OUTPUT_DIR:-backup-output}/cricket-$(date -u +%Y%m%dT%H%M%SZ).dump.gpg"
-# Pin client major version to Neon PostgreSQL 18. Pass the URI inside the isolated
-# disposable container; never interpolate it into a workflow command or print it.
-export BACKUP_DATABASE_URL
-if [[ "${BACKUP_TEST_MODE:-0}" != 1 ]]; then
- BACKUP_DATABASE_URL="$(node -e 'const u=new URL(process.env.BACKUP_DATABASE_URL);u.searchParams.set("sslmode","verify-full");u.searchParams.set("sslrootcert","system");u.searchParams.delete("channel_binding");console.log(u.toString())')"
-fi
-docker run --rm --network host -e BACKUP_DATABASE_URL postgres:18 sh -c 'exec pg_dump --dbname="$BACKUP_DATABASE_URL" --format=custom --schema=public --no-owner --no-acl' > "$tmp/db.dump" 2>"$tmp/dump.log" || {
- if [[ "${BACKUP_TEST_MODE:-0}" == 1 ]]; then cat "$tmp/dump.log" >&2; fi
- echo 'pg_dump failed (check backup role and connection settings privately)' >&2; exit 1;
+# Never output connection strings or raw production error messages. Print only a
+# known diagnostic category; fixture errors can be shown because they are synthetic.
+diagnose() {
+  local log="$1"
+  if [[ "${BACKUP_TEST_MODE:-0}" == 1 ]]; then cat "$log" >&2; fi
+  if grep -Eqi 'password authentication failed|no password supplied|authentication failed|SASL authentication' "$log"; then
+    echo 'Backup authentication failed: verify the password in BACKUP_DATABASE_URL.' >&2
+  elif grep -Eqi 'certificate|sslrootcert|SSL error|TLS error|SSL connection|channel binding' "$log"; then
+    echo 'Backup TLS verification failed: check the certificate trust store and Neon connection settings.' >&2
+  elif grep -Eqi 'permission denied|must be owner|row.level security|insufficient privilege' "$log"; then
+    echo 'Backup database permission check failed: review SELECT privileges for the backup role.' >&2
+  elif grep -Eqi 'could not translate host|name or service not known|timeout|timed out|connection refused|network is unreachable|failed to connect|could not connect|connection reset|server closed' "$log"; then
+    echo 'Backup network connection failed: check the direct Neon endpoint and retry.' >&2
+  elif grep -Eqi 'does not exist|invalid connection|invalid URI|invalid percent|invalid value' "$log"; then
+    echo 'Backup connection configuration invalid: verify the database, role and URL in Neon.' >&2
+  elif grep -Eqi 'version mismatch|server version' "$log"; then
+    echo 'Backup client/server PostgreSQL version mismatch.' >&2
+  else
+    echo 'Backup failed for an unclassified reason; production diagnostics remain redacted.' >&2
+  fi
 }
+export BACKUP_DATABASE_URL
+docker_opts=(--rm --network host -e BACKUP_DATABASE_URL)
+if [[ "${BACKUP_TEST_MODE:-0}" != 1 ]]; then
+  # Check the intended role and database without printing the URL. Use the runner's
+  # maintained public CA bundle, not the container image's optional system trust.
+  if ! node -e 'const u=new URL(process.env.BACKUP_DATABASE_URL);if(decodeURIComponent(u.username)!=="cricket_backup_reader"||u.pathname!=="/neondb"||!u.password)process.exit(1)'; then
+    echo 'BACKUP_DATABASE_URL must be the direct Neon URI for cricket_backup_reader and neondb, including its password.' >&2; exit 1
+  fi
+  test -s /etc/ssl/certs/ca-certificates.crt || { echo 'Runner CA bundle unavailable' >&2; exit 1; }
+  BACKUP_DATABASE_URL="$(node -e 'const u=new URL(process.env.BACKUP_DATABASE_URL);u.searchParams.set("sslmode","verify-full");u.searchParams.set("sslrootcert","/cricket-ca.pem");u.searchParams.delete("sslcert");u.searchParams.delete("sslkey");u.searchParams.delete("channel_binding");u.searchParams.set("connect_timeout","25");console.log(u.toString())')"
+  docker_opts+=(-v /etc/ssl/certs/ca-certificates.crt:/cricket-ca.pem:ro)
+fi
+# Isolate connection failure from dump failure and avoid Docker entrypoint
+# argument rewriting. The readonly role must be able to read public schema.
+if ! docker run "${docker_opts[@]}" --entrypoint sh postgres:18 -c 'exec psql --no-psqlrc --dbname="$BACKUP_DATABASE_URL" --set=ON_ERROR_STOP=1 --tuples-only --no-align --command="SELECT 1"' > "$tmp/probe" 2>"$tmp/probe.log"; then
+  echo 'Database connection preflight failed.' >&2; diagnose "$tmp/probe.log"; exit 1
+fi
+grep -qx 1 "$tmp/probe" || { echo 'Unexpected database preflight response' >&2; exit 1; }
+echo 'Database connection preflight passed.'
+if ! docker run "${docker_opts[@]}" --entrypoint sh postgres:18 -c 'exec pg_dump --dbname="$BACKUP_DATABASE_URL" --format=custom --schema=public --no-owner --no-acl' > "$tmp/db.dump" 2>"$tmp/dump.log"; then
+  echo 'Database export failed after successful connection.' >&2; diagnose "$tmp/dump.log"; exit 1
+fi
 # Validate archive before encrypting; no object names or raw records in job logs.
 docker run --rm -i postgres:18 pg_restore --list < "$tmp/db.dump" > "$tmp/toc" 2>/dev/null
 grep -q 'TABLE DATA' "$tmp/toc" || { echo 'Backup is missing table data entries' >&2; exit 1; }

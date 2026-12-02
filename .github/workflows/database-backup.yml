@@ -1,6 +1,11 @@
 name: Encrypted Cricket database backup
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/backup-postgres.sh'
+      - '.github/workflows/database-backup.yml'
   schedule:
     - cron: '23 2 * * *'
 permissions:
