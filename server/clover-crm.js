@@ -2,6 +2,7 @@
 const {randomUUID}=require('node:crypto');
 const outreach=require('./crm-outreach');
 const appointments=require('./crm-appointments');
+const salesLists=require('./crm-sales-lists');
 const STAGES=['New','Contacted','Qualified','Meeting booked','Proposal','Won','Lost'];
 const OUTCOMES=['No answer','Conversation','Qualified','Meeting booked','Not interested','Do not contact'];
 function fail(status,message){throw Object.assign(Error(message),{status});}
@@ -30,7 +31,7 @@ CREATE INDEX IF NOT EXISTS idx_clover_crm_campaigns_office ON clover_crm_campaig
  // Existing records remain unassigned until explicitly linked. Never infer identity from a name.
  for(const table of ['clover_crm_leads','clover_crm_activity'])if(!db.prepare('PRAGMA table_info('+table+')').all().some(c=>c.name==='campaign_id'))db.exec('ALTER TABLE '+table+' ADD COLUMN campaign_id TEXT REFERENCES clover_crm_campaigns(id)');
  db.exec('CREATE INDEX IF NOT EXISTS idx_crm_lead_campaign ON clover_crm_leads(office_id,campaign_id); CREATE INDEX IF NOT EXISTS idx_crm_activity_campaign ON clover_crm_activity(office_id,campaign_id,created_at)');
- outreach.setup(db);appointments.setup(db);
+ outreach.setup(db);appointments.setup(db);salesLists.setup(db);
 }
 function lead(db,office,id){const row=db.prepare('SELECT * FROM clover_crm_leads WHERE office_id=? AND id=?').get(office,id);if(!row)fail(404,'Lead not found');return row;}
 function admin(user){if(user.role!=='admin')fail(403,'CRM administrator access required');}
@@ -63,6 +64,7 @@ function clientRoutes({p,req,res,user,db,send,readBody,audit,office}){
 }
 function route({p,req,res,url,user,db,send,readBody,audit}){
  const office=staff(user),verb=req.method;
+ if(p==='/api/crm/lists'||p.startsWith('/api/crm/lists/'))return salesLists.route({p,req,res,url,user,office,db,send,readBody,audit});
  if(p==='/api/crm/appointments'||p.startsWith('/api/crm/appointments/')||p==='/api/crm/client-report'||p==='/api/crm/client-updates')return appointments.route({p,req,res,url,user,office,db,send,readBody,audit});
  if(['/api/crm/team','/api/crm/profile','/api/crm/report','/api/crm/outreach','/api/crm/followups'].includes(p))return outreach.route({p,req,res,url,user,office,db,send,readBody,audit});
  if(/^\/api\/crm\/(clients|campaigns)(?:\/|$)/.test(p))return clientRoutes({p,req,res,user,db,send,readBody,audit,office});

@@ -1118,6 +1118,7 @@ const PAGE_ROLES = new Map([
   ['/workspace-personal.css', ['agent','qc','admin']],
   ['/crm.html', ['agent','admin']],
   ['/crm.js', ['agent','admin']],
+  ['/crm-import.js', ['agent','admin']],
   ['/crm.css', ['agent','admin']],
   ['/analytics.html', ['agent', 'qc', 'admin']],
   ['/analytics.js', ['agent', 'qc', 'admin']],
