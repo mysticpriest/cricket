@@ -1,12 +1,13 @@
 'use strict';
 const {randomUUID}=require('node:crypto');
 const outreach=require('./crm-outreach');
+const settings=require('./crm-quo-settings');
 const BASE='https://api.quo.com/v1/';
 const fail=(status,message)=>{throw Object.assign(Error(message),{status});};
 const validId=(s,prefix)=>typeof s==='string'&&new RegExp('^'+prefix+'[A-Za-z0-9_-]{1,160}$').test(s);
 const date=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))?new Date(v).toISOString():null;
 function normalizePhone(v){const s=String(v||'').trim();if(!/^[+\d().\s-]+$/.test(s))return '';const d=s.replace(/\D/g,'');if(s.startsWith('+'))return /^[1-9]\d{6,14}$/.test(d)?'+'+d:'';if(d.length===10)return '+1'+d;if(d.length===11&&d.startsWith('1'))return '+'+d;return '';}
-function setup(db){db.exec("CREATE TABLE IF NOT EXISTS crm_quo_calls(provider_id TEXT PRIMARY KEY,office_id INTEGER NOT NULL REFERENCES offices(id),lead_id TEXT NOT NULL REFERENCES clover_crm_leads(id),activity_id TEXT NOT NULL UNIQUE REFERENCES clover_crm_activity(id),actor_id INTEGER NOT NULL REFERENCES users(id),phone_number_id TEXT NOT NULL,provider_status TEXT NOT NULL,answered INTEGER NOT NULL,completed_at TEXT NOT NULL); CREATE INDEX IF NOT EXISTS idx_crm_quo_calls_office ON crm_quo_calls(office_id,lead_id)");}
+function setup(db){settings.setup(db);db.exec("CREATE TABLE IF NOT EXISTS crm_quo_calls(provider_id TEXT PRIMARY KEY,office_id INTEGER NOT NULL REFERENCES offices(id),lead_id TEXT NOT NULL REFERENCES clover_crm_leads(id),activity_id TEXT NOT NULL UNIQUE REFERENCES clover_crm_activity(id),actor_id INTEGER NOT NULL REFERENCES users(id),phone_number_id TEXT NOT NULL,provider_status TEXT NOT NULL,answered INTEGER NOT NULL,completed_at TEXT NOT NULL); CREATE INDEX IF NOT EXISTS idx_crm_quo_calls_office ON crm_quo_calls(office_id,lead_id)");}
 function integration({env=process.env,fetchImpl=(...args)=>fetch(...args)}={}){
  const configured=()=>Boolean(env.CRICKET_QUO_API_KEY&&env.CRICKET_QUO_OFFICE_SLUG);
  const scoped=(db,office)=>configured()&&Boolean(db.prepare('SELECT id FROM offices WHERE id=? AND slug=? AND active=1').get(office,env.CRICKET_QUO_OFFICE_SLUG));
@@ -45,5 +46,6 @@ function integration({env=process.env,fetchImpl=(...args)=>fetch(...args)}={}){
  }
  return {route,probe};
 }
-const live=integration();
-module.exports={setup,normalizePhone,integration,route:live.route,probe:live.probe};
+const legacy=integration();
+async function liveRoute(ctx){if(ctx.p==='/api/crm/quo/settings'||ctx.p==='/api/crm/quo/settings/test')return settings.officeRoute(ctx);const c=settings.read(ctx.db,ctx.office);if(!c.enabled){if(ctx.p==='/api/crm/quo/status'&&ctx.req.method==='GET')return ctx.send(ctx.res,200,{enabled:false,lines:[]});fail(403,'Quo is not enabled for this office');}const q=integration({env:{CRICKET_QUO_API_KEY:c.key,CRICKET_QUO_OFFICE_SLUG:c.slug,CRICKET_QUO_EMAIL_MAP:JSON.stringify(c.mapping)}});return q.route(ctx);}
+module.exports={setup,normalizePhone,integration,route:liveRoute,probe:legacy.probe,platformRoute:settings.platformRoute};

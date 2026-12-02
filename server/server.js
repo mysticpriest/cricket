@@ -441,6 +441,7 @@ function processAPI(req, res, url) {
   if(p.startsWith('/api/client/')||p==='/api/register/request'||p.startsWith('/api/platform/registration-requests')||p==='/api/subscription/plan'||/^\/api\/platform\/offices\/\d+\/plan$/.test(p))return customers.route({p,req,res,url,user,db,send,readBody,secure:COOKIE_SECURE,audit});
   const requiredModule=modules.moduleForApi(p);
   if(requiredModule)modules.requireModule(db,user,requiredModule);
+  if(p==='/api/platform/quo')return quo.platformRoute({req,res,user,db,send,readBody});
   if(p.startsWith('/api/crm/client-access'))return customers.route({p,req,res,url,user,db,send,readBody,secure:COOKIE_SECURE,audit});
   if(p.startsWith('/api/crm/'))return crm.route({p,req,res,url,user,db,send,readBody,audit});
   if(p.startsWith('/api/connect/'))
@@ -1093,6 +1094,7 @@ const PUBLIC_FILES = new Set(['/login.html','/login.js','/login.css','/workspace
   '/assets/cricket-support.webp','/client.html','/client.js','/customer.css','/register.html','/register.js']);
 const PAGE_ROLES = new Map([
   ['/customer-admin.html',['platform_admin']],['/customer-admin.js',['platform_admin']],['/client-access.html',['admin']],['/client-access.js',['admin']],
+  ['/integrations.html',['admin','platform_admin']],['/integrations.js',['admin','platform_admin']],['/integrations.css',['admin','platform_admin']],
   ['/platform.html',['platform_admin']],['/platform.js',['platform_admin']],['/platform.css',['platform_admin']],
   ['/subscription.html',['admin']],['/subscription.js',['admin']],['/subscription.css',['admin']],
   ['/connect.html',['agent','qc','admin']],['/connect.js',['agent','qc','admin']],['/connect.css',['agent','qc','admin']],
