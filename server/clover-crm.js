@@ -68,6 +68,19 @@ function route({p,req,res,url,user,db,send,readBody,audit}){
  if(/^\/api\/crm\/(clients|campaigns)(?:\/|$)/.test(p))return clientRoutes({p,req,res,user,db,send,readBody,audit,office});
  if(p==='/api/crm/leads'&&verb==='GET'){const rows=db.prepare('SELECT * FROM clover_crm_leads WHERE office_id=? ORDER BY updated_at DESC LIMIT 1000').all(office);const counts=db.prepare('SELECT stage,COUNT(*) AS count FROM clover_crm_leads WHERE office_id=? GROUP BY stage').all(office);return send(res,200,{leads:rows,counts,stages:STAGES});}
  if(p==='/api/crm/leads'&&verb==='POST')return readBody(req).then(b=>{const v=payload(b),d=outreach.leadDetails(db,office,b),c=assignment(db,office,b),id=randomUUID(),now=new Date().toISOString();db.prepare('INSERT INTO clover_crm_leads(id,office_id,company,contact,email,phone,campaign,stage,notes,created_by,created_at,updated_at,campaign_id,job_title,industry,website,region,tags,follow_up,owner_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,office,v.company,v.contact,v.email,v.phone,c?.name||v.campaign,v.stage,v.notes,user.id,now,now,c?.id||null,d.job_title,d.industry,d.website,d.region,d.tags,d.follow_up,d.owner_id);audit(null,user.id,'crm_lead_created','CRM record '+id);return send(res,201,{lead:lead(db,office,id)});});
+ const stageRoute=p.match(/^\/api\/crm\/leads\/([a-f0-9-]{36})\/stage$/i);
+ if(stageRoute&&verb==='PATCH')return readBody(req).then(b=>{
+  if(!STAGES.includes(b?.stage)||!STAGES.includes(b?.expected_stage))fail(400,'Invalid pipeline stage');
+  const id=stageRoute[1];let changed=false;
+  db.exec('BEGIN IMMEDIATE');try{
+   const fresh=lead(db,office,id);
+   if(fresh.stage!==b.expected_stage)fail(409,'Pipeline changed elsewhere. Refresh and try again.');
+   if(fresh.stage!==b.stage){db.prepare('UPDATE clover_crm_leads SET stage=?,updated_at=? WHERE office_id=? AND id=?').run(b.stage,new Date().toISOString(),office,id);changed=true;}
+   db.exec('COMMIT');
+  }catch(e){db.exec('ROLLBACK');throw e;}
+  if(changed)audit(null,user.id,'crm_pipeline_stage_changed','CRM record '+id+' / '+b.expected_stage+' → '+b.stage);
+  return send(res,200,{lead:lead(db,office,id)});
+ });
  const m=p.match(/^\/api\/crm\/leads\/([a-f0-9-]{36})(?:\/(activity))?$/i);
  if(m){const id=m[1],existing=lead(db,office,id);
   if(!m[2]&&verb==='GET')return send(res,200,{lead:existing});

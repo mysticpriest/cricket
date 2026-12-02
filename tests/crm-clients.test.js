@@ -29,5 +29,11 @@ test('CRM client identities, tenant scope, immutable assignments and historic ac
  assert.equal((await req(a,'campaigns')).campaigns.find(x=>x.id===k.id).prospect_count,1);
  await req(a,'leads/'+legacy.id+'/activity','POST',{outcome:'Do not contact'});
  await reject(()=>req(a,'leads/'+legacy.id+'/activity','POST',{outcome:'Conversation'}),409);
+ const moved=await req(a,'leads/'+legacy.id+'/stage','PATCH',{expected_stage:'Contacted',stage:'Lost'});
+ assert.equal(moved.lead.stage,'Lost');assert.equal(moved.lead.do_not_contact,1);assert.equal(moved.lead.campaign_id,k.id);
+ await reject(()=>req(a,'leads/'+legacy.id+'/stage','PATCH',{expected_stage:'Contacted',stage:'Won'}),409);
+ await reject(()=>req(b,'leads/'+legacy.id+'/stage','PATCH',{expected_stage:'Lost',stage:'Won'}),404);
+ await reject(()=>req(a,'leads/'+legacy.id+'/stage','PATCH',{expected_stage:'Lost',stage:'bogus'}),400);
+ assert.equal((await req(a,'leads/'+legacy.id)).lead.stage,'Lost');
  db.close();
 });
