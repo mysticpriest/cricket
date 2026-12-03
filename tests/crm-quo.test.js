@@ -22,3 +22,18 @@ test('Quo logs only verified own completed calls, preserves tenant boundaries, a
  assert.equal(quo.normalizePhone('+442079460123'),'+442079460123');assert.equal(quo.normalizePhone('02079460123'),'');
  db.close();
 });
+
+test('signed completion remains loggable when Quo call lookup is unavailable, only for its own prospect and employee',async()=>{
+ const db=new DatabaseSync(':memory:');db.exec("PRAGMA foreign_keys=ON;CREATE TABLE offices(id INTEGER PRIMARY KEY,slug TEXT,active INTEGER);CREATE TABLE users(id INTEGER PRIMARY KEY,office_id INTEGER,display_name TEXT);INSERT INTO offices VALUES(1,'clover',1),(2,'other',1);INSERT INTO users VALUES(1,1,'Rep'),(2,1,'Other'),(3,2,'Outside');");crm.setup(db);
+ const hooks=require('../server/crm-quo-webhooks'),crypto=require('node:crypto'),key='mock-secret',a={id:1,email:'rep@example.test',role:'admin',office:{id:1}},b={id:2,email:'other@example.test',role:'admin',office:{id:1}},outside={id:3,email:'rep@example.test',role:'admin',office:{id:2}};
+ const mock=async(url)=>url.pathname.endsWith('/phone-numbers')?{ok:true,json:async()=>({data:[{id:'PNtest',name:'Line',number:'+13125550199',users:[{id:'USrep',email:a.email},{id:'USother',email:b.email}]}]})}:{ok:false,status:503};
+ const q=quo.integration({env:{CRICKET_QUO_API_KEY:key,CRICKET_QUO_OFFICE_SLUG:'clover'},fetchImpl:mock}),send=(_,status,data)=>({status,...data}),audit=()=>{};
+ const req=async(user,path,method='GET',body={})=>{const url=new URL('https://test.local/api/crm/'+path),args={p:url.pathname,url,req:{method},res:{},user,office:user.office.id,db,send,readBody:async()=>body,audit};return path.startsWith('quo/')?q.route(args):crm.route(args);};
+ const l=(await req(a,'leads','POST',{company:'Test',phone:'3125550100',stage:'New'})).lead,other=(await req(a,'leads','POST',{company:'Other',phone:'3125550100',stage:'New'})).lead;
+ const p=await req(a,'quo/leads/'+l.id+'/dial','POST',{line_id:'PNtest'}),stamp=new Date().toISOString();
+ hooks.applyEvent(db,{office_id:1,org_id:'ORtest',key_hash:crypto.createHash('sha256').update(key).digest('hex')},{apiVersion:'2026-03-30',type:'call.completed',createdAt:stamp,data:{resource:{id:'ACsigned',direction:'outgoing',createdAt:stamp,updatedAt:stamp,duration:21,status:'answered'},context:{orgId:'ORtest',phoneNumberId:'PNtest',userId:'USrep',participants:{resolution:'available',external:['+13125550100']}}}});
+ const d=await req(a,'quo/leads/'+l.id+'/calls?line=PNtest');assert.equal(d.calls[0].verification,'signed_webhook');assert.equal(d.calls[0].attempt_id,p.attempt_id);assert.equal(d.calls[0].duration_seconds,21);
+ const payload={call_id:'ACsigned',line_id:'PNtest',outcome:'Conversation',notes:'test'};
+ await assert.rejects(()=>req(b,'quo/leads/'+l.id+'/log','POST',payload));await assert.rejects(()=>req(a,'quo/leads/'+other.id+'/log','POST',payload));await assert.rejects(()=>req(outside,'quo/leads/'+l.id+'/log','POST',payload));
+ await req(a,'quo/leads/'+l.id+'/log','POST',payload);assert.equal((await req(a,'quo/leads/'+l.id+'/log','POST',payload)).replay,true);assert.equal((await req(a,'leads/'+l.id+'/activity')).activity[0].duration_seconds,21);db.close();
+});
