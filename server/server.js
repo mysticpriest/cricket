@@ -1120,6 +1120,7 @@ const PAGE_ROLES = new Map([
   ['/shift-operations.css', ['admin']],
   ['/workspace-personal.js', ['agent','qc','admin']],
   ['/workspace-personal.css', ['agent','qc','admin']],
+  ['/call-assist.js',['agent','admin']],
   ['/flow.html',['agent','admin']],['/flow.js',['agent','admin']],['/flow.css',['agent','admin']],
   ['/crm.html', ['agent','admin']],
   ['/crm.js', ['agent','admin']],
