@@ -37,6 +37,7 @@ const TLS_ENABLED = Boolean(TLS_PFX);
 const COOKIE_SECURE = SECURE || TLS_ENABLED;
 const COOKIE = 'cricket_session';
 const SESSION_AGE_MS = 8 * 60 * 60 * 1000;
+const EMPLOYEE_SESSION_MS = 24 * 60 * 60 * 1000;
 const SESSION_IDLE_MS = 20 * 60 * 1000;
 const PRESENCE_FRESH_MS = 50 * 1000;
 const ROLES = new Set(['agent', 'qc', 'admin']);
@@ -308,7 +309,7 @@ function currentUser(req, touch = true) {
     LEFT JOIN offices o ON o.id=u.office_id
     WHERE s.token_hash=? AND s.expires_at>? AND s.last_active_at>?
       AND (p.user_id IS NULL OR (p.enabled=1 AND u.role='agent')) AND (u.role='platform_admin' OR (o.id IS NOT NULL AND o.active=1))`)
-    .get(hash, timestamp, timestamp - SESSION_IDLE_MS);
+    .get(hash, timestamp, timestamp - EMPLOYEE_SESSION_MS);
   if (row && touch) db.prepare('UPDATE sessions SET last_active_at=? WHERE token_hash=?').run(timestamp, hash);
   return row ? publicUser(row) : null;
 }
@@ -691,10 +692,10 @@ function processAPI(req, res, url) {
     const found=auth.found;if(!found)err(401,'Incorrect office or employee credentials');
     loginAttempts.delete(email);
     db.prepare('DELETE FROM sessions WHERE expires_at<? OR last_active_at<?')
-      .run(Date.now(),Date.now()-SESSION_IDLE_MS);
+      .run(Date.now(),Date.now()-EMPLOYEE_SESSION_MS);
     const token=sessionToken();
     db.prepare('INSERT INTO sessions(token_hash,user_id,expires_at,last_active_at) VALUES(?,?,?,?)')
-      .run(tokenHash(token),found.id,Date.now()+SESSION_AGE_MS,Date.now());
+      .run(tokenHash(token),found.id,Date.now()+EMPLOYEE_SESSION_MS,Date.now());
     audit(null,found.id,'signed_in','Employee began an office session');
     const selectedToken=String(req.headers.cookie||'').split(';').map(x=>x.trim())
       .find(x=>x.startsWith(OFFICE_COOKIE+'='));
@@ -1120,6 +1121,7 @@ const PAGE_ROLES = new Map([
   ['/shift-operations.css', ['admin']],
   ['/workspace-personal.js', ['agent','qc','admin']],
   ['/workspace-personal.css', ['agent','qc','admin']],
+  ['/shift-tracker.html',['agent','admin']],['/shift-tracker.js',['agent','admin']],
   ['/call-assist.js',['agent','admin']],
   ['/flow.html',['agent','admin']],['/flow.js',['agent','admin']],['/flow.css',['agent','admin']],
   ['/crm.html', ['agent','admin']],

@@ -9,6 +9,8 @@ function resetProfile(){profileField.hidden=true;profileInput.replaceChildren();
 const nextAllowed={
   'index.html':['agent','qc','admin'],
   'crm.html':['agent','admin'],
+  'flow.html':['agent','admin'],
+  'shift-tracker.html':['agent','admin'],
   'client-access.html':['admin'],
   'inbound.html':['agent','admin'],
   'outbound.html':['agent','admin'],
@@ -85,7 +87,7 @@ const sessionInitialization=(async()=>{
     }
     const tabActive=sessionStorage.getItem(TAB_KEY)==='1';
     const previous=Number(sessionStorage.getItem(ACTIVITY_KEY))||0;
-    if(tabActive&&previous>0&&Date.now()-previous<20*60*1000){
+    if(tabActive&&previous>0&&Date.now()-previous<24*60*60*1000){
       goToAuthorizedDestination(user);return;
     }
     sessionStorage.removeItem(TAB_KEY);

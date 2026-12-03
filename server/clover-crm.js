@@ -65,6 +65,7 @@ function clientRoutes({p,req,res,user,db,send,readBody,audit,office}){
 }
 function route({p,req,res,url,user,db,send,readBody,audit}){
  const office=staff(user),verb=req.method;
+ if(p==='/api/crm/shifts')return require('./crm-staff-shifts').route({p,req,res,user,office,db,send,readBody,audit});
  if(p.startsWith('/api/crm/quo/'))return quo.route({p,req,res,url,user,office,db,send,readBody,audit});
  if(p==='/api/crm/lists'||p.startsWith('/api/crm/lists/'))return salesLists.route({p,req,res,url,user,office,db,send,readBody,audit});
  if(p==='/api/crm/appointments'||p.startsWith('/api/crm/appointments/')||p==='/api/crm/client-report'||p==='/api/crm/client-updates')return appointments.route({p,req,res,url,user,office,db,send,readBody,audit});

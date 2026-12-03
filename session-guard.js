@@ -3,7 +3,7 @@
 (() => {
   const OPEN_KEY='cricket_tab_open';
   const ACTIVITY_KEY='cricket_last_activity';
-  const IDLE_MS=20*60*1000;
+  const IDLE_MS=location.pathname==='/platform.html'?20*60*1000:24*60*60*1000;
   let signedOut=false;
   let lastHeartbeat=0;
   const tabOpen=()=>{try{return sessionStorage.getItem(OPEN_KEY)==='1';}catch(_){return false;}};
