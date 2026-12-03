@@ -27,7 +27,7 @@
     expire('idle');
     return;
   }
-  if(!['/login.html','/office.html','/platform.html'].includes(location.pathname)){const script=document.createElement('script');script.src='/call-assist.js?v=1';script.defer=true;document.head.appendChild(script);}
+  if(!['/login.html','/office.html','/platform.html'].includes(location.pathname)){const script=document.createElement('script');script.src='/call-assist.js?v=2';script.defer=true;document.head.appendChild(script);}
   let lastEvent=0;
   function onUserActivity(){
     if(signedOut || document.visibilityState==='hidden')return;
