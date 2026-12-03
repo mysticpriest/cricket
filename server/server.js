@@ -307,7 +307,7 @@ function currentUser(req, touch = true) {
     FROM sessions s JOIN users u ON u.id=s.user_id
     LEFT JOIN staff_login_profiles p ON p.user_id=u.id AND p.office_id=u.office_id
     LEFT JOIN offices o ON o.id=u.office_id
-    WHERE s.token_hash=? AND s.expires_at>? AND s.last_active_at>CASE WHEN o.slug='clover-official' THEN ? ELSE ? END
+    WHERE s.token_hash=? AND s.expires_at>? AND s.last_active_at>CASE WHEN o.slug='clover-official' THEN CAST(? AS BIGINT) ELSE CAST(? AS BIGINT) END
       AND (p.user_id IS NULL OR (p.enabled=1 AND u.role='agent')) AND (u.role='platform_admin' OR (o.id IS NOT NULL AND o.active=1))`)
     .get(hash, timestamp, timestamp - EMPLOYEE_SESSION_MS,timestamp - SESSION_IDLE_MS);
   if (row && touch) db.prepare('UPDATE sessions SET last_active_at=? WHERE token_hash=?').run(timestamp, hash);
