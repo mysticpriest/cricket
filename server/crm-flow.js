@@ -10,4 +10,5 @@ function route({db,office,url,send,res}){
  const rows=db.prepare("SELECT l.*, (SELECT a.outcome FROM clover_crm_activity a WHERE a.office_id=l.office_id AND a.lead_id=l.id ORDER BY a.created_at DESC,a.id DESC LIMIT 1) AS last_outcome FROM clover_crm_leads l WHERE "+clause+" ORDER BY "+order+" LIMIT 100 OFFSET ?").all(...args,offset);
  return send(res,200,{rows,total,offset,limit:100});
 }
-module.exports={route};
+function followup({db,office,lead,body,user,send,res,audit}){const d=body?.follow_up;if(typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Number.isFinite(Date.parse(d))||new Date(d+'T00:00:00Z').toISOString().slice(0,10)!==d)fail(400,'Invalid follow-up date');db.prepare('UPDATE clover_crm_leads SET follow_up=?,updated_at=? WHERE office_id=? AND id=? AND do_not_contact=0').run(d,new Date().toISOString(),office,lead.id);audit(null,user.id,'crm_flow_followup','CRM record '+lead.id);return send(res,200,{ok:true});}
+module.exports={route,followup};
