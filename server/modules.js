@@ -14,6 +14,7 @@ const CATALOG=Object.freeze([
 ]);
 const BY_KEY=new Map(CATALOG.map(m=>[m.key,m]));
 const ACCESS_PATHS=Object.freeze({
+  '/flow.html':'clover_crm','/flow.js':'clover_crm','/flow.css':'clover_crm',
   '/crm.html':'clover_crm','/crm.js':'clover_crm','/crm.css':'clover_crm','/crm-import.js':'clover_crm','/client-access.html':'clover_crm','/client-access.js':'clover_crm',
   '/analytics.html':'analytics','/analytics.js':'analytics','/analytics.css':'analytics',
   '/qc.html':'quality_control','/qc.js':'quality_control','/qc-insights.js':'quality_control',
