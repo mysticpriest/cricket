@@ -4,6 +4,7 @@ const form = document.querySelector('#staffForm');
 const list = document.querySelector('#staffList');
 const message = document.querySelector('#staffMessage');
 const create = document.querySelector('#createStaff');
+const shared=document.querySelector('#sharedLogin'),roleInput=document.querySelector('#newRole');shared.onchange=()=>{if(shared.checked)roleInput.value='agent';roleInput.disabled=shared.checked;};
 
 async function request(url, options = {}) {
   const response = await fetch(url, { credentials: 'same-origin', ...options });
@@ -38,7 +39,7 @@ function showEmployee(user) {
   const top = node('div', undefined, 'display:flex;align-items:center;justify-content:space-between;gap:12px;');
   const left = node('div', undefined, 'min-width:0;flex:1;');
   const name = node('strong', user.displayName || 'Name not set', 'display:block;font-size:13px;color:#1f2937;overflow-wrap:anywhere;');
-  const email = node('span', user.email, 'display:block;margin-top:5px;font-size:11px;color:#64748b;overflow-wrap:anywhere;');
+  const email = node('span', (user.loginEmail||user.email)+(user.sharedEnabled!=null?' · Shared profile '+(Number(user.sharedEnabled)?'enabled':'disabled'):''), 'display:block;margin-top:5px;font-size:11px;color:#64748b;overflow-wrap:anywhere;');
   left.append(name, email);
   const badge = node('span', user.role.toUpperCase(), 'background:#eff6ff;color:#1d4ed8;border-radius:15px;padding:7px 10px;font-weight:800;font-size:10px;white-space:nowrap;');
   const assigned=STAFF_COLORS[user.themeColor]||STAFF_COLORS.ocean;
@@ -93,7 +94,7 @@ function showEmployee(user) {
     field.focus();
     field.select();
   });
-  container.append(top, edit);
+  container.append(top, edit);if(user.sharedEnabled!=null){const toggle=node('button',Number(user.sharedEnabled)?'Disable shared profile':'Enable shared profile','display:inline-flex;margin:10px;padding:6px;border:1px solid #cbd5e1;border-radius:6px;background:white;cursor:pointer');toggle.type='button';toggle.onclick=async()=>{toggle.disabled=true;try{await request('/api/users/'+user.id+'/shared-login',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:!Number(user.sharedEnabled)})});await reload();}catch(e){showMessage(e.message,false);toggle.disabled=false;}};container.append(toggle);}
   return container;
 }
 
@@ -112,14 +113,14 @@ form.addEventListener('submit', async event => {
       displayName: document.querySelector('#newName').value,
       email: document.querySelector('#newEmail').value,
       password: document.querySelector('#newPassword').value,
-      role: document.querySelector('#newRole').value
+      role: document.querySelector('#newRole').value,sharedLogin:shared.checked
     };
     await request('/api/users', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    form.reset();
+    form.reset();roleInput.disabled=false;
     showMessage('Employee account created successfully.', true);
     await reload();
   } catch (error) {

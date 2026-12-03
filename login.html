@@ -7,7 +7,7 @@
   <title>Cricket | Employee Sign In</title>
   <link rel="stylesheet" href="workspace.css">
   <link rel="stylesheet" href="login.css">
-  <script defer src="login.js"></script>
+  <script defer src="login.js?v=2"></script>
 
 <link rel="stylesheet" href="fluent.css">
 </head>
@@ -66,7 +66,7 @@
               <button id="togglePassword" type="button" aria-label="Show password">Show</button>
             </div>
           </div>
-          <p id="loginMessage" class="client-login-error" role="alert" aria-live="polite"></p>
+          <div class="client-field" id="profileField" hidden><label for="profileId">Who is working this shift?</label><select id="profileId" style="width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;background:white;color:#172033"></select><small>Select your own name. Calls and documentation will be recorded under this profile.</small></div><p id="loginMessage" class="client-login-error" role="alert" aria-live="polite"></p>
           <button id="loginButton" class="client-login-button" type="submit">
             Sign in <span aria-hidden="true">→</span>
           </button>

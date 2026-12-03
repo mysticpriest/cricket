@@ -15,6 +15,7 @@ const {setup:setupPersonalWorkspace,route:personalWorkspaceRoute} = require('./p
 const {setup:setupOpsSuite,route:opsSuiteRoute,notify:opsNotify} = require('./operations-suite');
 const modules=require('./modules');
 const crm=require('./clover-crm');
+const staffProfiles=require('./staff-login-profiles');
 const quo=require('./crm-quo');
 const quoHooks=require('./crm-quo-webhooks');
 const connect=require('./connect');
@@ -173,6 +174,7 @@ modules.install(db); // Additive: existing offices keep all currently implemente
 setupPersonalWorkspace(db);
 setupOpsSuite(db);
 crm.setup(db);
+staffProfiles.setup(db);
 customers.setup(db);
 connect.setup(db);
 db.exec(`
@@ -235,7 +237,7 @@ function safePreferences(row) {
 }
 function publicUser(row) {
   return {
-    id:row.id,email:row.email,role:row.role,
+    id:row.id,email:row.email,loginEmail:row.login_email||row.email,sharedLogin:Boolean(row.login_email),role:row.role,
     displayName:row.displayName ?? row.display_name ?? '',
     preferences:safePreferences(row),
     office:row.office_id ? {
@@ -299,12 +301,13 @@ function currentUser(req, touch = true) {
   const timestamp = Date.now();
   const hash = tokenHash(token);
   const row = db.prepare(`SELECT u.id, u.email, u.role, u.office_id,
-      u.display_name AS displayName,u.theme_color,u.theme_mode,u.ui_density,u.text_size,u.reduce_motion,
+      u.display_name AS displayName,u.theme_color,u.theme_mode,u.ui_density,u.text_size,u.reduce_motion,p.login_email,
       o.name AS officeName,o.workflow_template AS workflowTemplate
     FROM sessions s JOIN users u ON u.id=s.user_id
+    LEFT JOIN staff_login_profiles p ON p.user_id=u.id AND p.office_id=u.office_id
     LEFT JOIN offices o ON o.id=u.office_id
     WHERE s.token_hash=? AND s.expires_at>? AND s.last_active_at>?
-      AND (u.role='platform_admin' OR (o.id IS NOT NULL AND o.active=1))`)
+      AND (p.user_id IS NULL OR (p.enabled=1 AND u.role='agent')) AND (u.role='platform_admin' OR (o.id IS NOT NULL AND o.active=1))`)
     .get(hash, timestamp, timestamp - SESSION_IDLE_MS);
   if (row && touch) db.prepare('UPDATE sessions SET last_active_at=? WHERE token_hash=?').run(timestamp, hash);
   return row ? publicUser(row) : null;
@@ -683,9 +686,9 @@ function processAPI(req, res, url) {
     }
     const office=db.prepare('SELECT * FROM offices WHERE id=? AND active=1').get(officeId);
     if(!office)err(401,'Invalid or inactive office key');
-    const found=db.prepare('SELECT * FROM users WHERE email=? AND office_id=?').get(email,office.id);
-    if(typeof password!=='string'||!found||!verifyPassword(password,found.password_hash))
-      err(401,'Incorrect office or employee credentials');
+    const auth=staffProfiles.authenticate(db,office.id,email,password,data.profileId,verifyPassword);
+    if(auth.profiles){loginAttempts.delete(email);return send(res,200,{profileRequired:true,profiles:auth.profiles});}
+    const found=auth.found;if(!found)err(401,'Incorrect office or employee credentials');
     loginAttempts.delete(email);
     db.prepare('DELETE FROM sessions WHERE expires_at<? OR last_active_at<?')
       .run(Date.now(),Date.now()-SESSION_IDLE_MS);
@@ -876,7 +879,7 @@ function processAPI(req, res, url) {
   if (p === '/api/users' && req.method === 'GET') {
     requireRole(user, 'admin');
     return send(res,200,{users:db.prepare(
-      'SELECT id,email,display_name AS displayName,role,theme_color AS themeColor,created_at FROM users WHERE office_id=? ORDER BY id')
+      'SELECT u.id,u.email,COALESCE(p.login_email,u.email) AS loginEmail,p.enabled AS sharedEnabled,u.display_name AS displayName,u.role,u.theme_color AS themeColor,u.created_at FROM users u LEFT JOIN staff_login_profiles p ON p.user_id=u.id AND p.office_id=u.office_id WHERE u.office_id=? ORDER BY u.id')
       .all(user.office.id)});
   }
   if (p === '/api/users' && req.method === 'POST') {
@@ -890,15 +893,12 @@ function processAPI(req, res, url) {
         err(400, 'Enter an employee name, valid email, role, and password of at least 12 characters');
       }
       try {
-        modules.requireSeat(db,user.office.id);
-        const color=randomThemeColor();
-        const result = db.prepare('INSERT INTO users(email,display_name,role,password_hash,created_at,theme_color,office_id) VALUES(?,?,?,?,?,?,?)')
-          .run(email, displayName, role, hashPassword(password), now(), color,user.office.id);
-        const newId=Number(result.lastInsertRowid); audit(null,user.id,'staff_created',`Account #${newId} · role=${role}`); return send(res, 201, { user: { id: newId, email, displayName, role, themeColor:color } });
+        const created=staffProfiles.create(db,{office:user.office.id,actor:user.id,email,name:displayName,password,role,shared:data.sharedLogin===true,hashPassword,verifyPassword,color:randomThemeColor(),stamp:now(),requireSeat:()=>modules.requireSeat(db,user.office.id)});audit(null,user.id,'staff_created',`Account #${created.id} · role=${role} · shared login=${created.sharedLogin}`);return send(res,201,{user:created});
       }
       catch (e) { if (e.code === 'ERR_SQLITE_ERROR'||e.code==='23505') err(409, 'Account already exists'); throw e; }
     });
   }
+  const profileMatch=p.match(/^\/api\/users\/(\d+)\/shared-login$/);if(profileMatch&&req.method==='PATCH'){requireRole(user,'admin');return readBody(req).then(data=>{if(typeof data.enabled!=='boolean')err(400,'Choose enabled or disabled');const id=Number(profileMatch[1]),office=user.office.id;db.exec('BEGIN IMMEDIATE');try{const result=db.prepare('UPDATE staff_login_profiles SET enabled=? WHERE user_id=? AND office_id=?').run(Number(data.enabled),id,office);if(!result.changes)err(404,'Shared profile not found');if(!data.enabled)db.prepare('DELETE FROM sessions WHERE user_id=?').run(id);db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}audit(null,user.id,'staff_shared_login_status',`Account #${id} · enabled=${data.enabled}`);return send(res,200,{ok:true});});}
   const employeeMatch = p.match(/^\/api\/users\/(\d+)$/);
   if (employeeMatch && req.method === 'PATCH') {
     requireRole(user, 'admin');

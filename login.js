@@ -4,6 +4,8 @@ const message=document.querySelector('#loginMessage');
 const submit=document.querySelector('#loginButton');
 const emailInput=document.querySelector('#email');
 const passwordInput=document.querySelector('#password');
+const profileField=document.querySelector('#profileField'),profileInput=document.querySelector('#profileId');
+function resetProfile(){profileField.hidden=true;profileInput.replaceChildren();}emailInput.addEventListener('input',resetProfile);passwordInput.addEventListener('input',resetProfile);
 const nextAllowed={
   'index.html':['agent','qc','admin'],
   'crm.html':['agent','admin'],
@@ -101,12 +103,14 @@ form.addEventListener('submit',async event=>{
   if(!emailInput.validity.valid||!passwordInput.value){
     message.textContent='Enter a valid work email and password.';return;
   }
+  if(!profileField.hidden&&!profileInput.value){message.textContent='Select your own name.';return;}
   submit.disabled=true;submit.textContent='Signing in…';
   try{
-    const {user}=await api('/api/auth/login',{
+    const result=await api('/api/auth/login',{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({email:emailInput.value.trim(),password:passwordInput.value})
+      body:JSON.stringify({email:emailInput.value.trim(),password:passwordInput.value,...(!profileField.hidden&&profileInput.value?{profileId:Number(profileInput.value)}:{})})
     });
+    if(result.profileRequired){profileInput.replaceChildren(new Option('Select your name',''),...result.profiles.map(p=>new Option(p.name+' · #'+p.id,String(p.id))));profileField.hidden=false;profileInput.focus();message.textContent='Choose your staff profile, then sign in.';submit.disabled=false;submit.textContent='Continue';return;}const user=result.user;
     sessionStorage.setItem(TAB_KEY,'1');
     sessionStorage.setItem(ACTIVITY_KEY,String(Date.now()));
     goToAuthorizedDestination(user);

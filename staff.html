@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f7f9fc"><title>Cricket | Staff Accounts</title><link rel="stylesheet" href="qc.css"><script src="staff.js" defer></script>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f7f9fc"><title>Cricket | Staff Accounts</title><link rel="stylesheet" href="qc.css"><script src="staff.js?v=2" defer></script>
   <script src="session-guard.js"></script>
   <script src="presence-client.js"></script>  <link rel="stylesheet" href="settings.css">
   <script defer src="settings.js"></script>
@@ -18,7 +18,7 @@
 <section class="qc-panel" style="padding:24px"><h2>Create account</h2><form class="qc-form" id="staffForm">
 <label for="newName">Employee name</label><input id="newName" type="text" minlength="2" maxlength="80" required autocomplete="off" placeholder="e.g. Samantha Stewart">
 <label for="newEmail">Employee email</label><input id="newEmail" type="email" required autocomplete="off" placeholder="agent@company.com">
-<label for="newRole">Access role</label><select id="newRole" required><option value="agent">Agent</option><option value="qc">QC Reviewer</option><option value="admin">Administrator</option></select>
+<label style="display:flex;align-items:center;gap:8px"><input id="sharedLogin" type="checkbox" style="width:auto"> Create shared sign-in profile</label><p class="qc-fineprint">Multiple staff can use the same email and password, then select their own name at sign-in. Shared profiles use the Agent role; admin and QC passwords remain separate.</p><label for="newRole">Access role</label><select id="newRole" required><option value="agent">Agent</option><option value="qc">QC Reviewer</option><option value="admin">Administrator</option></select>
 <label for="newPassword">Temporary password</label><input id="newPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required placeholder="Minimum 12 characters">
 <button id="createStaff" type="submit" class="qc-btn qc-btn-primary">Create employee account</button><p id="staffMessage" class="qc-message" role="status"></p>
 </form><p class="qc-fineprint">Share passwords through an approved secure channel. A production version should use Microsoft Entra ID rather than local passwords.</p></section>
