@@ -1,5 +1,5 @@
 'use strict';
-const {randomUUID}=require('node:crypto');
+const {randomUUID,createHash}=require('node:crypto');
 const outreach=require('./crm-outreach');
 const settings=require('./crm-quo-settings');
 const hooks=require('./crm-quo-webhooks');
@@ -14,7 +14,7 @@ function integration({env=process.env,fetchImpl=(...args)=>fetch(...args)}={}){
  const scoped=(db,office)=>configured()&&Boolean(db.prepare('SELECT id FROM offices WHERE id=? AND slug=? AND active=1').get(office,env.CRICKET_QUO_OFFICE_SLUG));
  let cache=null,cacheAt=0,inflight=null;
  async function request(path,params){const u=new URL(path,BASE);if(u.origin!=='https://api.quo.com'||!u.pathname.startsWith('/v1/'))fail(500,'Invalid Quo route');if(params)for(const [k,v] of Object.entries(params))u.searchParams.set(k,v);let r;try{r=await fetchImpl(u,{method:'GET',headers:{Authorization:env.CRICKET_QUO_API_KEY,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(8000)});}catch(_){fail(502,'Unable to reach Quo. Try again.');}if(!r.ok)fail(r.status===429?429:502,'Quo API returned HTTP '+r.status+'. Check the connection and permissions.');try{return await r.json();}catch(_){fail(502,'Quo returned an invalid response');}}
- async function numbers(){if(cache&&Date.now()-cacheAt<60000)return cache;if(inflight)return inflight;inflight=(async()=>{const r=await request('phone-numbers');if(!Array.isArray(r.data))fail(502,'Quo phone number data unavailable');cache=r.data;cacheAt=Date.now();return cache;})();try{return await inflight;}finally{inflight=null;}}
+ async function numbers(){if(cache&&Date.now()-cacheAt<20000)return cache;if(inflight)return inflight;inflight=(async()=>{const r=await request('phone-numbers');if(!Array.isArray(r.data))fail(502,'Quo phone number data unavailable');cache=r.data;cacheAt=Date.now();return cache;})();try{return await inflight;}finally{inflight=null;}}
  function identityEmail(user){const email=String(user.email||'').toLowerCase();let mapping={};try{mapping=JSON.parse(env.CRICKET_QUO_EMAIL_MAP||'{}');}catch(_){fail(503,'Invalid Quo employee mapping configuration');}return String(Object.hasOwn(mapping,email)?mapping[email]:email).trim().toLowerCase();}
  async function lines(user){const email=identityEmail(user);if(!email)return [];const ns=await numbers(),out=[];for(const n of ns){if(!validId(n.id,'PN')||!Array.isArray(n.users))continue;const users=n.users.filter(x=>String(x.email||'').toLowerCase()===email&&validId(x.id,'US'));if(users.length!==1)continue;out.push({id:n.id,userId:users[0].id,label:String(n.name||'Quo line').slice(0,100),number:String(n.number||n.formattedNumber||'').slice(0,40)});}return out;}
  async function probe(){if(!configured())return;try{const ns=await numbers();console.info('[Quo] Read-only API connection verified; '+ns.length+' phone line(s) available.');}catch(e){console.warn('[Quo] Connection check failed: '+(e.status===429?'rate limited':e.status===502?'API unavailable or credentials rejected':'configuration error'));}}
@@ -26,6 +26,7 @@ function integration({env=process.env,fetchImpl=(...args)=>fetch(...args)}={}){
   const verb=req.method;
   if(p==='/api/crm/quo/status'&&verb==='GET'){if(!scoped(db,office))return send(res,200,{enabled:false,lines:[]});const own=await lines(user);return send(res,200,{enabled:true,lines:own.map(({id,label,number})=>({id,label,number}))});}
   if(!scoped(db,office))fail(403,'Quo is not enabled for this office');
+  if(p==='/api/crm/quo/pending'&&verb==='GET'){const own=await lines(user);return send(res,200,{calls:hooks.pending(db,office,user.id,own,normalizePhone,env.CRICKET_QUO_API_KEY)});}
   const m=p.match(/^\/api\/crm\/quo\/leads\/([a-f0-9-]{36})\/(dial|calls|log|signal)$/i);if(!m)fail(404,'Quo route not found');
   const l=lead(db,office,m[1]),n=phone(l);
   if(m[2]==='signal'&&verb==='GET')return send(res,200,hooks.signal(db,office,l.id,user.id,url.searchParams.get('attempt'),env.CRICKET_QUO_API_KEY));
@@ -49,5 +50,8 @@ function integration({env=process.env,fetchImpl=(...args)=>fetch(...args)}={}){
  return {route,probe};
 }
 const legacy=integration();
-async function liveRoute(ctx){if(ctx.p==='/api/crm/quo/webhooks'||ctx.p==='/api/crm/quo/webhooks/test')return hooks.admin(ctx);if(ctx.p==='/api/crm/quo/settings'||ctx.p==='/api/crm/quo/settings/test')return settings.officeRoute(ctx);const c=settings.read(ctx.db,ctx.office);if(!c.enabled){if(ctx.p==='/api/crm/quo/status'&&ctx.req.method==='GET')return ctx.send(ctx.res,200,{enabled:false,lines:[]});fail(403,'Quo is not enabled for this office');}const q=integration({env:{CRICKET_QUO_API_KEY:c.key,CRICKET_QUO_OFFICE_SLUG:c.slug,CRICKET_QUO_EMAIL_MAP:JSON.stringify(c.mapping)}});return q.route(ctx);}
+// Cache only within an exact office and credential/mapping configuration.
+const liveIntegrations=new Map();
+function forOffice(office,c){const fingerprint=createHash('sha256').update(JSON.stringify([c.slug,c.key,c.mapping])).digest('hex'),id=String(office);const cached=liveIntegrations.get(id);if(cached?.fingerprint===fingerprint){liveIntegrations.delete(id);liveIntegrations.set(id,cached);return cached.q;}const q=integration({env:{CRICKET_QUO_API_KEY:c.key,CRICKET_QUO_OFFICE_SLUG:c.slug,CRICKET_QUO_EMAIL_MAP:JSON.stringify(c.mapping)}});liveIntegrations.set(id,{fingerprint,q});while(liveIntegrations.size>32)liveIntegrations.delete(liveIntegrations.keys().next().value);return q;}
+async function liveRoute(ctx){if(ctx.p==='/api/crm/quo/webhooks'||ctx.p==='/api/crm/quo/webhooks/test')return hooks.admin(ctx);if(ctx.p==='/api/crm/quo/settings'||ctx.p==='/api/crm/quo/settings/test')return settings.officeRoute(ctx);const c=settings.read(ctx.db,ctx.office);if(!c.enabled){liveIntegrations.delete(String(ctx.office));if(ctx.p==='/api/crm/quo/status'&&ctx.req.method==='GET')return ctx.send(ctx.res,200,{enabled:false,lines:[]});fail(403,'Quo is not enabled for this office');}return forOffice(ctx.office,c).route(ctx);}
 module.exports={setup,normalizePhone,integration,route:liveRoute,probe:legacy.probe,platformRoute:settings.platformRoute};
