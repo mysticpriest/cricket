@@ -87,8 +87,8 @@ const sessionInitialization=(async()=>{
     }
     const tabActive=sessionStorage.getItem(TAB_KEY)==='1';
     const previous=Number(sessionStorage.getItem(ACTIVITY_KEY))||0;
-    if(tabActive&&previous>0&&Date.now()-previous<24*60*60*1000){
-      goToAuthorizedDestination(user);return;
+    if(tabActive&&previous>0&&Date.now()-previous<(user.office?.idleMs||20*60*1000)){
+      sessionStorage.setItem('cricket_idle_policy',user.office?.idleMs===86400000?'extended':'standard');goToAuthorizedDestination(user);return;
     }
     sessionStorage.removeItem(TAB_KEY);
     sessionStorage.removeItem(ACTIVITY_KEY);
@@ -113,7 +113,7 @@ form.addEventListener('submit',async event=>{
       body:JSON.stringify({email:emailInput.value.trim(),password:passwordInput.value,...(!profileField.hidden&&profileInput.value?{profileId:Number(profileInput.value)}:{})})
     });
     if(result.profileRequired){profileInput.replaceChildren(new Option('Select your name',''),...result.profiles.map(p=>new Option(p.name+' · #'+p.id,String(p.id))));profileField.hidden=false;profileInput.focus();message.textContent='Choose your staff profile, then sign in.';submit.disabled=false;submit.textContent='Continue';return;}const user=result.user;
-    sessionStorage.setItem(TAB_KEY,'1');
+    sessionStorage.setItem('cricket_idle_policy',user.office?.idleMs===86400000?'extended':'standard');sessionStorage.setItem(TAB_KEY,'1');
     sessionStorage.setItem(ACTIVITY_KEY,String(Date.now()));
     goToAuthorizedDestination(user);
   }catch(error){

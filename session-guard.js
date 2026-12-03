@@ -3,12 +3,12 @@
 (() => {
   const OPEN_KEY='cricket_tab_open';
   const ACTIVITY_KEY='cricket_last_activity';
-  const IDLE_MS=location.pathname==='/platform.html'?20*60*1000:24*60*60*1000;
+  const IDLE_MS=location.pathname!=='/platform.html'&&sessionStorage.getItem('cricket_idle_policy')==='extended'?24*60*60*1000:20*60*1000;
   let signedOut=false;
   let lastHeartbeat=0;
   const tabOpen=()=>{try{return sessionStorage.getItem(OPEN_KEY)==='1';}catch(_){return false;}};
   const lastActivity=()=>{try{return Number(sessionStorage.getItem(ACTIVITY_KEY))||0;}catch(_){return 0;}};
-  const clear=()=>{try{sessionStorage.removeItem(OPEN_KEY);sessionStorage.removeItem(ACTIVITY_KEY);}catch(_){}};
+  const clear=()=>{try{sessionStorage.removeItem(OPEN_KEY);sessionStorage.removeItem(ACTIVITY_KEY);sessionStorage.removeItem('cricket_idle_policy');}catch(_){}};
   function expire(reason='expired'){
     if(signedOut)return;
     signedOut=true;
