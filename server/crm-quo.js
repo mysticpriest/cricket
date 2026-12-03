@@ -4,6 +4,7 @@ const outreach=require('./crm-outreach');
 const settings=require('./crm-quo-settings');
 const hooks=require('./crm-quo-webhooks');
 const queue=require('./crm-phone-queue');
+const inbound=require('./crm-inbound');
 const BASE='https://api.quo.com/v1/';
 const fail=(status,message)=>{throw Object.assign(Error(message),{status});};
 const validId=(s,prefix)=>typeof s==='string'&&new RegExp('^'+prefix+'[A-Za-z0-9_-]{1,160}$').test(s);
@@ -28,6 +29,7 @@ function integration({env=process.env,fetchImpl=(...args)=>fetch(...args)}={}){
   const verb=req.method;
   if(p==='/api/crm/quo/status'&&verb==='GET'){if(!scoped(db,office))return send(res,200,{enabled:false,lines:[]});const own=await lines(user);return send(res,200,{enabled:true,lines:own.map(({id,label,number})=>({id,label,number}))});}
   if(!scoped(db,office))fail(403,'Quo is not enabled for this office');
+  if(p==='/api/crm/quo/incoming'&&verb==='GET'){const own=await lines(user);return send(res,200,{calls:inbound.recent(db,office,own,env.CRICKET_QUO_API_KEY)});}
   if(p==='/api/crm/quo/pending'&&verb==='GET'){const own=await lines(user);return send(res,200,{calls:hooks.pending(db,office,user.id,own,normalizePhone,env.CRICKET_QUO_API_KEY)});}
   const m=p.match(/^\/api\/crm\/quo\/leads\/([a-f0-9-]{36})\/(dial|calls|log|signal|release)$/i);if(!m)fail(404,'Quo route not found');
   const l=lead(db,office,m[1]);if(m[2]==='release'&&verb==='POST'){const b=await readBody(req);return send(res,200,hooks.release(db,office,l.id,user.id,b?.attempt_id,env.CRICKET_QUO_API_KEY));}const n=phone(l);
