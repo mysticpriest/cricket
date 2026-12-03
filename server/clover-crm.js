@@ -102,7 +102,7 @@ function route({p,req,res,url,user,db,send,readBody,audit}){
     else{
      if(fresh.do_not_contact&&v.outcome!=='Do not contact')fail(409,'Lead is marked do not contact');
      if(fresh.campaign_id&&v.direction==='outbound'&&v.outcome!=='Do not contact'&&!campaign(db,office,fresh.campaign_id).active)fail(409,'Campaign is archived');
-     db.prepare('INSERT INTO clover_crm_activity(id,office_id,lead_id,actor_id,outcome,notes,created_at,campaign_id,channel,direction,duration_seconds,source,request_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(randomUUID(),office,id,user.id,v.outcome,v.notes,now,fresh.campaign_id||null,v.channel,v.direction,v.duration_seconds,'manual',v.request_id);
+     const activityId=randomUUID();db.prepare('INSERT INTO clover_crm_activity(id,office_id,lead_id,actor_id,outcome,notes,created_at,campaign_id,channel,direction,duration_seconds,source,request_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(activityId,office,id,user.id,v.outcome,v.notes,now,fresh.campaign_id||null,v.channel,v.direction,v.duration_seconds,'manual',v.request_id);require('./crm-staff-shifts').attachActivity(db,office,user.id,activityId);
      const stages={Conversation:'Contacted',Qualified:'Qualified','Meeting booked':'Meeting booked'};
      const next=stages[v.outcome],stage=next&&STAGES.indexOf(next)>STAGES.indexOf(fresh.stage)?next:fresh.stage;
      db.prepare('UPDATE clover_crm_leads SET do_not_contact=?,stage=?,updated_at=? WHERE office_id=? AND id=?').run(Number(Boolean(fresh.do_not_contact||v.outcome==='Do not contact')),stage,now,office,id);

@@ -1,5 +1,6 @@
 'use strict';
 const {randomUUID}=require('node:crypto');
+const staffShifts=require('./crm-staff-shifts');
 const CHANNELS={
  call:['No answer','Conversation','Qualified','Meeting booked','Not interested','Do not contact','Busy','Voicemail','Wrong number','Callback requested','Gatekeeper','Hang-up','Failed'],
  email:['Sent','Reply received','Qualified','Meeting booked','Not interested','Do not contact','Bounced','Failed'],
@@ -38,27 +39,33 @@ function activity(b){
  if(request!==null&&(typeof request!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(request)))fail(400,'Invalid request ID');
  return {channel,direction,outcome:b.outcome,notes:text(b.notes??'',2000),duration_seconds:duration,request_id:request};
 }
+const WORKER="COALESCE(ss.worker,'Unassigned')";
+const SHIFT_JOINS=" LEFT JOIN crm_quo_calls qc ON qc.activity_id=a.id AND qc.office_id=a.office_id AND qc.actor_id=a.actor_id LEFT JOIN crm_staff_shift_calls sc ON sc.provider_id=qc.provider_id LEFT JOIN crm_staff_shift_activity sa ON sa.activity_id=a.id LEFT JOIN crm_staff_shifts ss ON ss.id=COALESCE(sc.shift_id,sa.shift_id) AND ss.office_id=a.office_id AND ss.actor_id=a.actor_id ";
 function filters(url,db,office){
  const q=url?.searchParams||new URLSearchParams(),end=new Date().toISOString().slice(0,10),start=new Date(Date.parse(end+'T00:00:00Z')-29*86400000).toISOString().slice(0,10);
  const from=q.get('from')||start,to=q.get('to')||end;
  if(!dateOnly(from)||!dateOnly(to)||to<from||Date.parse(to)-Date.parse(from)>365*86400000)fail(400,'Choose a valid date range of at most 366 days');
  const until=new Date(Date.parse(to+'T00:00:00Z')+86400000).toISOString();
  const where=['a.office_id=?','a.created_at>=?','a.created_at<?'],args=[office,from+'T00:00:00.000Z',until];
- const campaign=q.get('campaign')||'',agent=q.get('agent')||'',channel=q.get('channel')||'';
+ const campaign=q.get('campaign')||'',agent=q.get('agent')||'',channel=q.get('channel')||'',worker=q.get('worker')||'',named=staffShifts.allowed(db,office);
+ if(worker){if(!named||![...staffShifts.ROSTER,'Unassigned'].includes(worker))fail(400,'Invalid shift worker');where.push(WORKER+'=?');args.push(worker);}
  if(campaign==='unassigned')where.push('a.campaign_id IS NULL');else if(campaign){if(!db.prepare('SELECT id FROM clover_crm_campaigns WHERE office_id=? AND id=?').get(office,campaign))fail(404,'Campaign not found');where.push('a.campaign_id=?');args.push(campaign);}
  if(agent){if(!/^[1-9]\d*$/.test(agent)||!Number.isSafeInteger(Number(agent))||!db.prepare('SELECT id FROM users WHERE office_id=? AND id=?').get(office,Number(agent)))fail(404,'Employee not found');where.push('a.actor_id=?');args.push(Number(agent));}
  if(channel){if(!Object.hasOwn(CHANNELS,channel))fail(400,'Invalid channel');where.push('a.channel=?');args.push(channel);}
- return {from,to,where:where.join(' AND '),args};
+ return {from,to,where:where.join(' AND '),args,named,worker,joins:named?SHIFT_JOINS:''};
 }
 const METRIC_SQL="COUNT(*) AS events, SUM(CASE WHEN a.channel='call' AND a.direction='outbound' THEN 1 ELSE 0 END) AS outbound_calls, SUM(CASE WHEN a.channel='call' AND a.direction='inbound' THEN 1 ELSE 0 END) AS inbound_calls, SUM(CASE WHEN a.channel='call' AND a.direction='outbound' AND a.outcome IN ("+CONNECTED.map(x=>"'"+x+"'").join(',')+") THEN 1 ELSE 0 END) AS connected_calls, SUM(CASE WHEN a.channel='call' THEN a.duration_seconds ELSE 0 END) AS call_seconds, SUM(CASE WHEN a.channel='call' AND a.duration_seconds>0 THEN 1 ELSE 0 END) AS timed_calls, SUM(CASE WHEN a.channel='email' AND a.direction='outbound' THEN 1 ELSE 0 END) AS email_attempts, SUM(CASE WHEN a.channel='email' AND a.outcome='Bounced' THEN 1 ELSE 0 END) AS email_bounces, SUM(CASE WHEN a.channel='email' AND a.direction='outbound' AND a.outcome='Sent' THEN 1 ELSE 0 END) AS emails_sent, SUM(CASE WHEN a.channel='email' AND a.direction='inbound' AND a.outcome='Reply received' THEN 1 ELSE 0 END) AS email_replies, SUM(CASE WHEN a.channel='message' AND a.direction='outbound' THEN 1 ELSE 0 END) AS message_attempts, SUM(CASE WHEN a.channel='message' AND a.outcome='Delivery failed' THEN 1 ELSE 0 END) AS message_delivery_failures, SUM(CASE WHEN a.channel='message' AND a.direction='outbound' AND a.outcome='Sent' THEN 1 ELSE 0 END) AS messages_sent, SUM(CASE WHEN a.channel='message' AND a.direction='inbound' AND a.outcome='Reply received' THEN 1 ELSE 0 END) AS message_replies, SUM(CASE WHEN a.outcome='Qualified' THEN 1 ELSE 0 END) AS qualified_outcomes, SUM(CASE WHEN a.outcome='Meeting booked' THEN 1 ELSE 0 END) AS meeting_outcomes, COUNT(DISTINCT CASE WHEN a.outcome='Meeting booked' THEN a.lead_id END) AS unique_meeting_leads, SUM(CASE WHEN a.outcome='Do not contact' THEN 1 ELSE 0 END) AS opt_outs, SUM(CASE WHEN a.channel='call' AND a.direction='outbound' AND a.outcome IN ('Conversation','Qualified','Meeting booked','Not interested','Callback requested') THEN 1 ELSE 0 END) AS conversations, SUM(CASE WHEN a.channel='call' AND a.direction='outbound' AND a.outcome IN ('Qualified','Meeting booked') THEN 1 ELSE 0 END) AS positive_calls, SUM(CASE WHEN a.channel='call' AND a.direction='outbound' AND a.outcome='Meeting booked' THEN 1 ELSE 0 END) AS call_meetings, SUM(CASE WHEN a.channel='call' AND a.direction='outbound' AND a.outcome='Callback requested' THEN 1 ELSE 0 END) AS callbacks, SUM(CASE WHEN a.channel='call' AND a.direction='outbound' AND a.outcome='Voicemail' THEN 1 ELSE 0 END) AS voicemails";
 function numeric(row){return Object.fromEntries(Object.entries(row||{}).map(([k,v])=>[k,v===null?0:v]));}
 function report(db,office,url){
- const f=filters(url,db,office),where=f.where,args=f.args;
- const totals=numeric(db.prepare('SELECT '+METRIC_SQL+' FROM clover_crm_activity a WHERE '+where).get(...args));
- const group=(field)=>db.prepare('SELECT '+field+' AS key,'+METRIC_SQL+' FROM clover_crm_activity a WHERE '+where+' GROUP BY '+field+' ORDER BY '+field).all(...args).map(numeric);
- const outcomes=db.prepare('SELECT a.channel,a.direction,a.outcome,count(*) AS count FROM clover_crm_activity a WHERE '+where+' GROUP BY a.channel,a.direction,a.outcome ORDER BY a.channel,a.direction,a.outcome').all(...args);
- const sources=db.prepare('SELECT source,count(*) AS count FROM clover_crm_activity a WHERE '+where+' GROUP BY source').all(...args);
- return {from:f.from,to:f.to,totals,daily:group("substr(a.created_at,1,10)"),agents:group('a.actor_id'),campaigns:group("COALESCE(a.campaign_id,'unassigned')"),outcomes,sources,timezone:'UTC'};
+ const f=filters(url,db,office),where=f.where,args=f.args,base=' FROM clover_crm_activity a '+f.joins+' WHERE '+where;
+ const totals=numeric(db.prepare('SELECT '+METRIC_SQL+base).get(...args));
+ const group=(field)=>db.prepare('SELECT '+field+' AS key,'+METRIC_SQL+base+' GROUP BY '+field+' ORDER BY '+field).all(...args).map(numeric);
+ const outcomes=db.prepare('SELECT a.channel,a.direction,a.outcome,count(*) AS count'+base+' GROUP BY a.channel,a.direction,a.outcome ORDER BY a.channel,a.direction,a.outcome').all(...args);
+ const sources=db.prepare('SELECT a.source,count(*) AS count'+base+' GROUP BY a.source').all(...args);
+ const workers=f.named?group(WORKER):null;
+ const namedRows=workers?(f.worker?[f.worker]:staffShifts.ROSTER).map(name=>workers.find(x=>x.key===name)||{key:name,...Object.fromEntries(Object.keys(totals).map(k=>[k,0]))}):null;
+ if(workers&&!f.worker){const unknown=workers.find(x=>x.key==='Unassigned');if(unknown&&Number(unknown.events)>0)namedRows.push(unknown);}
+ return {from:f.from,to:f.to,totals,daily:group("substr(a.created_at,1,10)"),agents:group('a.actor_id'),campaigns:group("COALESCE(a.campaign_id,'unassigned')"),outcomes,sources,timezone:'UTC',...(f.named?{worker_roster:staffShifts.ROSTER,workers:namedRows}: {})};
 }
 function route({p,req,res,url,user,office,db,send,readBody,audit}){
  const verb=req.method;
@@ -71,7 +78,7 @@ function route({p,req,res,url,user,office,db,send,readBody,audit}){
  if(p==='/api/crm/report'&&verb==='GET')return send(res,200,report(db,office,url));
  if(p==='/api/crm/outreach'&&verb==='GET'){
   const f=filters(url,db,office);
-  const rows=db.prepare('SELECT a.id,a.lead_id,a.actor_id,a.campaign_id,a.channel,a.direction,a.outcome,a.duration_seconds,a.source,a.notes,a.created_at,l.company,l.contact FROM clover_crm_activity a JOIN clover_crm_leads l ON l.id=a.lead_id AND l.office_id=a.office_id WHERE '+f.where+' ORDER BY a.created_at DESC,a.id DESC LIMIT 500').all(...f.args);
+  const rows=db.prepare('SELECT a.id,a.lead_id,a.actor_id,a.campaign_id,a.channel,a.direction,a.outcome,a.duration_seconds,a.source,a.notes,a.created_at,l.company,l.contact'+(f.named?','+WORKER+' AS worker':'')+' FROM clover_crm_activity a JOIN clover_crm_leads l ON l.id=a.lead_id AND l.office_id=a.office_id '+f.joins+' WHERE '+f.where+' ORDER BY a.created_at DESC,a.id DESC LIMIT 500').all(...f.args);
   return send(res,200,{events:rows,limit:500});
  }
  if(p==='/api/crm/followups'&&verb==='GET'){
