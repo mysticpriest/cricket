@@ -11,6 +11,7 @@ const nextAllowed={
   'crm.html':['agent','admin'],
   'flow.html':['agent','admin'],
   'shift-tracker.html':['agent','admin'],
+  'call-operations.html':['admin'],
   'client-access.html':['admin'],
   'inbound.html':['agent','admin'],
   'outbound.html':['agent','admin'],
@@ -35,6 +36,7 @@ function applyClientBrand(result){
   const office=result.office||{};
   const branding=office.branding||{};
   const platform=result.scope==='platform';
+  document.querySelector('#rememberField').hidden=platform||office.slug!=='clover-official';
   const name=platform?'Cricket Platform':office.name||'Your office';
   const color=/^#[0-9a-f]{6}$/i.test(branding.color||'')?branding.color:'#24679f';
   document.body.style.setProperty('--client-accent',color);
@@ -75,6 +77,7 @@ document.querySelector('#togglePassword').addEventListener('click',event=>{
 });
 const TAB_KEY='cricket_tab_open';
 const ACTIVITY_KEY='cricket_last_activity';
+function initializeTab(user){sessionStorage.setItem('cricket_idle_policy',user.remembered?'remembered':user.office?.idleMs===86400000?'extended':'standard');sessionStorage.setItem(TAB_KEY,'1');sessionStorage.setItem(ACTIVITY_KEY,String(Date.now()));}
 const sessionInitialization=(async()=>{
   try{
     const {user}=await api('/api/auth/me');
@@ -87,8 +90,8 @@ const sessionInitialization=(async()=>{
     }
     const tabActive=sessionStorage.getItem(TAB_KEY)==='1';
     const previous=Number(sessionStorage.getItem(ACTIVITY_KEY))||0;
-    if(tabActive&&previous>0&&Date.now()-previous<(user.office?.idleMs||20*60*1000)){
-      sessionStorage.setItem('cricket_idle_policy',user.office?.idleMs===86400000?'extended':'standard');goToAuthorizedDestination(user);return;
+    if(user.remembered===true||(tabActive&&previous>0&&Date.now()-previous<(user.office?.idleMs||20*60*1000))){
+      initializeTab(user);goToAuthorizedDestination(user);return;
     }
     sessionStorage.removeItem(TAB_KEY);
     sessionStorage.removeItem(ACTIVITY_KEY);
@@ -110,11 +113,10 @@ form.addEventListener('submit',async event=>{
   try{
     const result=await api('/api/auth/login',{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({email:emailInput.value.trim(),password:passwordInput.value,...(!profileField.hidden&&profileInput.value?{profileId:Number(profileInput.value)}:{})})
+      body:JSON.stringify({email:emailInput.value.trim(),password:passwordInput.value,rememberMe:!document.querySelector('#rememberField').hidden&&document.querySelector('#rememberMe').checked,...(!profileField.hidden&&profileInput.value?{profileId:Number(profileInput.value)}:{})})
     });
     if(result.profileRequired){profileInput.replaceChildren(new Option('Select your name',''),...result.profiles.map(p=>new Option(p.name+' · #'+p.id,String(p.id))));profileField.hidden=false;profileInput.focus();message.textContent='Choose your staff profile, then sign in.';submit.disabled=false;submit.textContent='Continue';return;}const user=result.user;
-    sessionStorage.setItem('cricket_idle_policy',user.office?.idleMs===86400000?'extended':'standard');sessionStorage.setItem(TAB_KEY,'1');
-    sessionStorage.setItem(ACTIVITY_KEY,String(Date.now()));
+    initializeTab(user);
     goToAuthorizedDestination(user);
   }catch(error){
     message.textContent=error.message==='Failed to fetch'?'Cannot reach the Cricket server.':error.message;

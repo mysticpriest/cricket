@@ -38,6 +38,7 @@ const COOKIE_SECURE = SECURE || TLS_ENABLED;
 const COOKIE = 'cricket_session';
 const SESSION_AGE_MS = 8 * 60 * 60 * 1000;
 const EMPLOYEE_SESSION_MS = 24 * 60 * 60 * 1000;
+const REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
 const SESSION_IDLE_MS = 20 * 60 * 1000;
 const PRESENCE_FRESH_MS = 50 * 1000;
 const ROLES = new Set(['agent', 'qc', 'admin']);
@@ -131,7 +132,8 @@ for (const [table, column, definition] of [
   ['cases', 'call_started_at', "TEXT"],
   ['cases', 'deleted_at', 'TEXT'],
   ['cases', 'deleted_by', 'INTEGER'],
-  ['sessions', 'last_active_at', 'INTEGER NOT NULL DEFAULT 0']
+  ['sessions', 'last_active_at', 'INTEGER NOT NULL DEFAULT 0'],
+  ['sessions', 'remembered', 'INTEGER NOT NULL DEFAULT 0']
 ]) {
   const columns = db.prepare(`PRAGMA table_info(${table})`).all();
   if (!columns.some(entry => entry.name === column)) {
@@ -240,7 +242,7 @@ function publicUser(row) {
   return {
     id:row.id,email:row.email,loginEmail:row.login_email||row.email,sharedLogin:Boolean(row.login_email),role:row.role,
     displayName:row.displayName ?? row.display_name ?? '',
-    preferences:safePreferences(row),
+    preferences:safePreferences(row),remembered:row.officeSlug==='clover-official'&&Number(row.remembered)===1,
     office:row.office_id ? {
       id:row.office_id,name:row.officeName||'Office',
       workflowTemplate:row.workflowTemplate||'starter',idleMs:row.officeSlug==='clover-official'?EMPLOYEE_SESSION_MS:SESSION_IDLE_MS
@@ -292,8 +294,8 @@ function parseCookie(req) {
 }
 function sessionToken() { return crypto.randomBytes(32).toString('base64url'); }
 function tokenHash(raw) { return crypto.createHash('sha256').update(raw).digest('hex'); }
-function setCookie(token) {
-  return `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/${COOKIE_SECURE ? '; Secure' : ''}`; // browser-session cookie, no persistent Max-Age
+function setCookie(token,remember=false) {
+  return `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/${COOKIE_SECURE ? '; Secure' : ''}${remember?'; Max-Age='+Math.floor(REMEMBER_MS/1000):''}`;
 }
 function clearCookie() { return `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${COOKIE_SECURE ? '; Secure' : ''}`; }
 function currentUser(req, touch = true) {
@@ -303,11 +305,11 @@ function currentUser(req, touch = true) {
   const hash = tokenHash(token);
   const row = db.prepare(`SELECT u.id, u.email, u.role, u.office_id,
       u.display_name AS displayName,u.theme_color,u.theme_mode,u.ui_density,u.text_size,u.reduce_motion,p.login_email,
-      o.name AS officeName,o.slug AS officeSlug,o.workflow_template AS workflowTemplate
+      o.name AS officeName,o.slug AS officeSlug,o.workflow_template AS workflowTemplate,s.remembered
     FROM sessions s JOIN users u ON u.id=s.user_id
     LEFT JOIN staff_login_profiles p ON p.user_id=u.id AND p.office_id=u.office_id
     LEFT JOIN offices o ON o.id=u.office_id
-    WHERE s.token_hash=? AND s.expires_at>? AND s.last_active_at>CASE WHEN o.slug='clover-official' THEN CAST(? AS BIGINT) ELSE CAST(? AS BIGINT) END
+    WHERE s.token_hash=? AND s.expires_at>? AND ((o.slug='clover-official' AND s.remembered=1) OR s.last_active_at>CASE WHEN o.slug='clover-official' THEN CAST(? AS BIGINT) ELSE CAST(? AS BIGINT) END)
       AND (p.user_id IS NULL OR (p.enabled=1 AND u.role='agent')) AND (u.role='platform_admin' OR (o.id IS NOT NULL AND o.active=1))`)
     .get(hash, timestamp, timestamp - EMPLOYEE_SESSION_MS,timestamp - SESSION_IDLE_MS);
   if (row && touch) db.prepare('UPDATE sessions SET last_active_at=? WHERE token_hash=?').run(timestamp, hash);
@@ -694,15 +696,17 @@ function processAPI(req, res, url) {
     db.prepare("DELETE FROM sessions WHERE expires_at<? OR (last_active_at<? AND user_id IN (SELECT u.id FROM users u JOIN offices o ON o.id=u.office_id WHERE o.slug<>'clover-official'))")
       .run(Date.now(),Date.now()-SESSION_IDLE_MS);
     const token=sessionToken();
-    db.prepare('INSERT INTO sessions(token_hash,user_id,expires_at,last_active_at) VALUES(?,?,?,?)')
-      .run(tokenHash(token),found.id,Date.now()+(office.slug==='clover-official'?EMPLOYEE_SESSION_MS:SESSION_AGE_MS),Date.now());
+    const remember=data.rememberMe===true&&office.slug==='clover-official'&&(COOKIE_SECURE||(/^127\.0\.0\.1(?::\d+)?$/.test(req.headers.host||'')&&req.socket.remoteAddress==='127.0.0.1'));
+    const oldToken=parseCookie(req);if(oldToken&&/^[A-Za-z0-9_-]{43}$/.test(oldToken))db.prepare('DELETE FROM sessions WHERE token_hash=?').run(tokenHash(oldToken));
+    const issued=Date.now();db.prepare('INSERT INTO sessions(token_hash,user_id,expires_at,last_active_at,remembered) VALUES(?,?,?,?,?)')
+      .run(tokenHash(token),found.id,issued+(remember?REMEMBER_MS:office.slug==='clover-official'?EMPLOYEE_SESSION_MS:SESSION_AGE_MS),issued,Number(remember));
     audit(null,found.id,'signed_in','Employee began an office session');
     const selectedToken=String(req.headers.cookie||'').split(';').map(x=>x.trim())
       .find(x=>x.startsWith(OFFICE_COOKIE+'='));
     if(selectedToken)db.prepare('DELETE FROM office_selections WHERE token_hash=?')
       .run(tokenHash(selectedToken.slice(OFFICE_COOKIE.length+1)));
-    return send(res,200,{user:publicUser({...found,officeName:office.name,officeSlug:office.slug,workflowTemplate:office.workflow_template})},
-      {'Set-Cookie':[setCookie(token),clearOfficeCookie(),clearPlatformCookie()]});
+    return send(res,200,{user:publicUser({...found,officeName:office.name,officeSlug:office.slug,workflowTemplate:office.workflow_template,remembered:Number(remember)})},
+      {'Set-Cookie':[setCookie(token,remember),clearOfficeCookie(),clearPlatformCookie()]});
   });
   if (p === '/api/auth/activity' && req.method === 'POST') {
     requireRole(user,'agent','qc','admin','platform_admin');

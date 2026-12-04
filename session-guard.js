@@ -3,7 +3,8 @@
 (() => {
   const OPEN_KEY='cricket_tab_open';
   const ACTIVITY_KEY='cricket_last_activity';
-  const IDLE_MS=location.pathname!=='/platform.html'&&sessionStorage.getItem('cricket_idle_policy')==='extended'?24*60*60*1000:20*60*1000;
+  const policy=location.pathname==='/platform.html'?'standard':sessionStorage.getItem('cricket_idle_policy');
+  const IDLE_MS=policy==='remembered'?30*24*60*60*1000:policy==='extended'?24*60*60*1000:20*60*1000;
   let signedOut=false;
   let lastHeartbeat=0;
   const tabOpen=()=>{try{return sessionStorage.getItem(OPEN_KEY)==='1';}catch(_){return false;}};
@@ -20,7 +21,8 @@
   }
   window.CricketSession={clear,expire};
   if(!tabOpen()){
-    expire('closed');
+    document.documentElement.style.visibility='hidden';
+    location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').pop()||'index.html'));
     return;
   }
   if(Date.now()-lastActivity()>=IDLE_MS){

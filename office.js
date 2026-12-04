@@ -4,8 +4,11 @@ const keyInput=document.querySelector('#officeKey');
 const message=document.querySelector('#officeKeyMessage');
 const submit=document.querySelector('#officeKeySubmit');
 const next=new URLSearchParams(location.search).get('next');
-const allowed=new Set(['client-access.html','crm.html','index.html','inbound.html','outbound.html','qc.html','analytics.html','staff.html','cases.html','operations.html','office-workflow.html']);
+const allowed=new Set(['client-access.html','crm.html','index.html','inbound.html','outbound.html','qc.html','analytics.html','flow.html','shift-tracker.html','call-operations.html','staff.html','cases.html','operations.html','office-workflow.html']);
 const dest=allowed.has(next)?next:'index.html';
+// A remembered session is verified by the server, never by stored credentials.
+let selecting=false;
+if(new URLSearchParams(location.search).get('change')!=='1')fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(!selecting&&d?.user?.remembered===true)location.replace('login.html?next='+encodeURIComponent(dest));}).catch(()=>{});
 const brandColor=color=>/^#[0-9a-f]{6}$/i.test(color||'')?color:'#215d90';
 document.querySelector('#officeToggle').addEventListener('click',()=>{
   const show=keyInput.type==='password';keyInput.type=show?'text':'password';
@@ -30,7 +33,7 @@ function showOfficeHandoff(result){
   requestAnimationFrame(()=>overlay.classList.add('is-visible'));
 }
 keyForm.addEventListener('submit',async event=>{
-  event.preventDefault();
+  event.preventDefault();selecting=true;
   const key=keyInput.value.trim();
   if(key.length<16){message.textContent='Enter the office key issued by your organization.';return;}
   submit.disabled=true;submit.textContent='Checking key…';message.textContent='';

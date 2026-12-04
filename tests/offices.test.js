@@ -191,6 +191,23 @@ test('Office Keys isolate clients, protect NeuTrauma workflows, and enable platf
     assert.ok(db.prepare('SELECT COUNT(*) AS n FROM audit_events WHERE office_id=?').get(office.id).n>=0);
     assert.ok(db.prepare('SELECT COUNT(*) AS n FROM platform_audit').get().n>=3);
     db.close();
+    const clover=await req(url,'/api/platform/offices',payload('POST',{name:'Clover Official',adminName:'Clover Admin',adminEmail:'clover-admin@example.test',adminPassword:'clover-admin-password',routes:[]},platform.cookie));assert.equal(clover.status,201,JSON.stringify(clover.data));
+    const creds={officeKey:clover.data.officeKey,email:'clover-admin@example.test',password:'clover-admin-password'};
+    const remembered=await req(url,'/api/auth/login',payload('POST',{...creds,rememberMe:true}));
+    assert.equal(remembered.status,200);assert.equal(remembered.data.user.remembered,true);
+    const persistent=remembered.headers.getSetCookie().find(x=>x.startsWith('cricket_session='));assert.match(persistent,/Max-Age=2592000/);assert.match(persistent,/HttpOnly/);assert.match(persistent,/SameSite=Strict/);
+    const persistedCookie=cookie(remembered);
+    assert.equal((await req(url,'/api/auth/me',{headers:identity(persistedCookie)})).data.user.remembered,true);
+    assert.equal((await fetch(url+'/index.html',{headers:identity(persistedCookie),redirect:'manual'})).status,200);
+    const ordinary=await req(url,'/api/auth/login',payload('POST',creds));assert.equal(ordinary.data.user.remembered,false);assert.doesNotMatch(ordinary.headers.getSetCookie().find(x=>x.startsWith('cricket_session=')),/Max-Age/);
+    const disabledRemember=await req(url,'/api/auth/login',payload('POST',{officeKey:NKEY,email:'neutrauma-admin@example.test',password:'neutrauma-admin-password',rememberMe:true}));assert.equal(disabledRemember.data.user.remembered,false);
+    const dbRemember=new DatabaseSync(path.join(dir,'cricket.db'));
+    const hash=require('node:crypto').createHash('sha256').update(persistedCookie.split('=')[1]).digest('hex');
+    dbRemember.prepare('UPDATE sessions SET last_active_at=? WHERE token_hash=?').run(Date.now()-3*86400000,hash);
+    assert.equal((await req(url,'/api/auth/me',{headers:identity(persistedCookie)})).data.user.remembered,true);
+    dbRemember.prepare('UPDATE sessions SET expires_at=? WHERE token_hash=?').run(Date.now()-1000,hash);
+    assert.equal((await req(url,'/api/auth/me',{headers:identity(persistedCookie)})).data.user,null);dbRemember.close();
+    const again=await req(url,'/api/auth/login',payload('POST',{...creds,rememberMe:true}));const againCookie=cookie(again);await req(url,'/api/auth/logout',{method:'POST',headers:identity(againCookie)});assert.equal((await req(url,'/api/auth/me',{headers:identity(againCookie)})).data.user,null);
   }finally{
     child.kill('SIGTERM');
     await new Promise(resolve=>{if(child.exitCode!==null)resolve();else{child.once('exit',resolve);setTimeout(resolve,2500);}});
