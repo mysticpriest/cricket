@@ -1,0 +1,21 @@
+'use strict';
+// Only hand off the trusted user's click on the server-prepared CRM call link.
+// The site's own click handler runs first (including its cancellation checks).
+const {ipcRenderer}=require('electron');
+if(process.isMainFrame)document.addEventListener('click',event=>{
+ if(!event.isTrusted||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey)return;
+ if(location.origin!=='https://app.getcricketapp.online'||!['/crm.html','/flow.html'].includes(location.pathname))return;
+ const a=event.target?.closest?.('a#quo-open');
+ if(!a||a.hidden||a.closest('[hidden]'))return;
+ const href=a.getAttribute('href')||'';
+ if(!/^tel:\+[1-9]\d{6,14}$/.test(href))return;
+ let line=a.dataset.line||'';if(!line&&location.pathname==='/crm.html'){const t=document.getElementById('quo-line')?.selectedOptions?.[0]?.textContent||'';const m=t.match(/\+?\d[\d(). -]{6,20}\d\s*$/);if(m){const d=m[0].replace(/\D/g,'');line=m[0].startsWith('+')?'+'+d:d.length===10?'+1'+d:d.length===11&&d.startsWith('1')?'+'+d:'';}}event.preventDefault();ipcRenderer.send('desktop:crm-tel',href,line);
+});
+
+// Read the authenticated Cricket identity, never the shared email, for local preferences.
+if(process.isMainFrame&&location.origin==='https://app.getcricketapp.online'){
+ let running=false;
+ async function identify(){if(running)return;running=true;try{if(['/login.html','/office.html','/platform.html'].includes(location.pathname)){ipcRenderer.send('desktop:profile',null);return;}const r=await fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'});if(r.status===401||r.status===403){ipcRenderer.send('desktop:profile',null);return;}if(!r.ok)return;const {user}=await r.json();ipcRenderer.send('desktop:profile',user?{id:user.id,office:{id:user.office?.id},role:user.role,displayName:user.displayName}:null);}catch{}finally{running=false;}}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',identify,{once:true});else void identify();
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void identify();});
+}

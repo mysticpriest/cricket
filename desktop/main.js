@@ -1,0 +1,150 @@
+'use strict';
+const {app,BrowserWindow,WebContentsView,session,ipcMain,clipboard,dialog,shell,systemPreferences,screen,nativeImage}=require('electron');
+const path=require('node:path');
+const {execFile}=require('node:child_process');
+const {promisify}=require('node:util');
+async function preserveDownloadWarning(file){if(process.platform==='win32'){await fs.promises.writeFile(file+':Zone.Identifier','[ZoneTransfer]\r\nZoneId=3\r\n');}else if(process.platform==='darwin'){await promisify(execFile)('/usr/bin/xattr',['-w','com.apple.quarantine','0081;'+Math.floor(Date.now()/1000).toString(16)+';Cricket;'+require('node:crypto').randomUUID(),file]);}}
+const fs=require('node:fs');
+const {pathToFileURL}=require('node:url');
+const policy=require('./policy');
+const updates=require('./updates');
+const version=require('./package.json').version;
+let release=null,updateState='Not checked',checking=false,lastCheck=0,downloading=false,installer=null,installerVersion=null;
+async function checkUpdates(manual=false){if(checking||downloading)return;if(manual&&Date.now()-lastCheck<15000)return;checking=true;lastCheck=Date.now();updateState='Checking for updates…';notify();try{const next=await updates.check(version,process.platform,process.arch);if(next?.version!==installerVersion){installer=null;installerVersion=null;}release=next;updateState=installer?'Installer verified · ready to open':release?'Update '+release.version+' available':'No newer published installer found';}catch{release=null;updateState='Could not check updates · try again';}finally{checking=false;notify();}}
+async function openUpdate(){if(!release||checking||downloading)return;if(installer&&installerVersion===release.version){const r=await dialog.showMessageBox(win,{type:'question',title:'Install Cricket update',message:'Open the verified Cricket '+release.version+' installer?',detail:'End all Quo calls, save your notes and clock out if you are finishing your shift. The installer may require Cricket to close. On Mac, drag Cricket to Applications after closing the old app. No automatic restart.',buttons:['Open installer','Not now'],defaultId:1,cancelId:1});if(r.response===0){try{await preserveDownloadWarning(installer);const error=await shell.openPath(installer);if(error)throw Error(error);}catch{updateState='Could not open safely · downloading through your browser instead';notify();await shell.openExternal(release.url);}}return;}const r=await dialog.showMessageBox(win,{type:'info',title:'Cricket update',message:'Cricket '+release.version+' is available',detail:'Download and check the installer against GitHub’s SHA-256 digest? This will not close Cricket or start installation. You can continue working.',buttons:['Download update','Cancel'],defaultId:0,cancelId:1});if(r.response!==0||downloading||checking)return;const candidate=release;downloading=true;updateState='Downloading update…';notify();try{const file=await updates.download(candidate,app.getPath('temp'),(done,total)=>{updateState='Downloading '+Math.floor(100*done/total)+'%';notify();});installer=file;installerVersion=candidate.version;updateState='Installer verified · ready to open';}catch(e){updateState='Download failed · '+String(e.message||'Try again').slice(0,100);}finally{downloading=false;notify();}}
+
+const workspace=require('./workspace');
+const {fieldScript}=require('./dial-assist');
+const {submitScript}=require('./dial-submit');
+let transferId=0, pendingLine='', autoCall=false, transferBusy=false, lastSubmit=0;
+function prefsFile(){return path.join(app.getPath('userData'),'calling-preferences.json');}
+function loadCallingPreferences(){try{const d=JSON.parse(fs.readFileSync(prefsFile(),'utf8'));mic=d.mic===true;autoCall=d.autoCall===true;}catch{}}
+function saveCallingPreferences(){try{fs.writeFileSync(prefsFile(),JSON.stringify({mic,autoCall}),{mode:0o600});}catch{}}
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+let win, views={}, mic=false, pending='', status='Ready. Sign in to both services.';
+const floatingWindows=new Map();let floatingTimer=null;
+const iconPath=path.join(__dirname,'cricket-logo.png');
+const titles={cricket:'Cricket · Workspace',research:'Cricket · BBB research',quo:'Cricket · Quo dialler'};
+let closing=false, researchURL='',profile=null,profileName='',config=workspace.normalize(),editing=false,editorOwner=null,themeRevision=0;
+function profileFile(){return path.join(app.getPath('userData'),'workspaces-v1.json');}
+function readLayouts(){try{const raw=JSON.parse(fs.readFileSync(profileFile(),'utf8'));return raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};}catch{return {};}}
+function persist(){if(!profile)return false;try{const all=readLayouts();all[profile]=workspace.normalize(config);const file=profileFile(),tmp=file+'.tmp';fs.writeFileSync(tmp,JSON.stringify(all,null,2),{mode:0o600});fs.renameSync(tmp,file);return true;}catch{setStatus('Could not save workspace on this device.');return false;}}
+function clearResearch(){researchURL='';const wc=views.research?.webContents;if(wc&&!wc.isDestroyed()){wc.stop();wc.loadURL('about:blank').then(()=>{if(!researchURL&&!wc.isDestroyed())wc.navigationHistory.clear();}).catch(()=>{});}}
+function safeFloatBounds(rect){const displays=screen.getAllDisplays();const area=(displays.find(d=>{const a=d.workArea;return rect.x<a.x+a.width&&rect.x+rect.width>a.x&&rect.y<a.y+a.height&&rect.y+rect.height>a.y;})||screen.getPrimaryDisplay()).workArea;const width=Math.min(area.width,Math.max(320,rect.width)),height=Math.min(area.height,Math.max(240,rect.height));return {x:Math.max(area.x,Math.min(area.x+area.width-width,rect.x)),y:Math.max(area.y,Math.min(area.y+area.height-height,rect.y)),width,height};}
+function rememberFloating(){clearTimeout(floatingTimer);floatingTimer=setTimeout(()=>{if(!profile||closing)return;for(const [k,w] of floatingWindows)if(!w.isDestroyed()&&!w.isMinimized()&&!w.isMaximized())config.floating[k]=w.getBounds();persist();},180);}
+function dock(k,save=true){const w=floatingWindows.get(k);if(!w)return;floatingWindows.delete(k);try{w.contentView.removeChildView(views[k]);if(win&&!win.isDestroyed())win.contentView.addChildView(views[k]);}catch{}if(!w.isDestroyed())w.destroy();delete config.floating[k];if(save){persist();layout();}}
+function dockAll(){clearTimeout(floatingTimer);for(const k of [...floatingWindows.keys()])dock(k,false);}
+function floatPanel(k,rect,show=true){if(!workspace.PANELS.includes(k)||!views[k]||floatingWindows.has(k)||!win||win.isDestroyed())return;const b=win.getBounds(),initial=workspace.floatingRect(rect)||{x:b.x+80,y:b.y+100,width:k==='cricket'?900:k==='research'?750:480,height:700};const bounds=safeFloatBounds(initial);const w=new BrowserWindow({...bounds,title:titles[k],icon:iconPath,minWidth:320,minHeight:240,show:false,backgroundColor:'#172033',autoHideMenuBar:true,webPreferences:{...prefs}});w.setMenuBarVisibility(false);w.webContents.setWindowOpenHandler(()=>({action:'deny'}));w.webContents.on('will-navigate',e=>e.preventDefault());w.webContents.on('will-attach-webview',e=>e.preventDefault());try{win.contentView.removeChildView(views[k]);w.contentView.addChildView(views[k]);}catch(e){w.destroy();win.contentView.addChildView(views[k]);setStatus('Could not detach this panel.');return;}floatingWindows.set(k,w);config.floating[k]=bounds;const resize=()=>{if(w.isDestroyed())return;const [width,height]=w.getContentSize();views[k].setBounds({x:0,y:0,width,height});};w.on('resize',()=>{resize();rememberFloating();});w.on('move',rememberFloating);w.on('close',e=>{if(closing)return;e.preventDefault();dock(k);});resize();views[k].setVisible(true);if(show)w.showInactive();}
+function restoreFloating(){for(const [k,r] of Object.entries(config.floating)){if(k==='research'&&!researchURL)continue;if(k!=='cricket'&&!config.visible[k])continue;floatPanel(k,r);}}
+function selectProfile(user){const key=workspace.profileKey(user);if(key===profile){if(key){profileName=String(user.displayName||'Employee').slice(0,80);notify();}return;}editing=false;editorOwner=null;for(const [k,w] of floatingWindows)if(!w.isDestroyed()&&!w.isMinimized()&&!w.isMaximized())config.floating[k]=w.getBounds();persist();dockAll();clearResearch();pending='';pendingLine='';++transferId;profile=key;profileName=key?String(user.displayName||'Employee').slice(0,80):'';config=workspace.normalize(key?readLayouts()[key]:null);restoreFloating();layout();void applyTheme();}
+async function applyTheme(){const wc=views.cricket?.webContents;if(!wc||wc.isDestroyed())return;let page;try{page=new URL(wc.getURL()).pathname;}catch{return;}if(!policy.allowed('cricket',wc.getURL(),false))return;const css=profile?workspace.themeCSS(config.theme,page):'',rev=++themeRevision;try{await wc.executeJavaScriptInIsolatedWorld(1002,[{code:`(()=>{if(location.origin!==${JSON.stringify(policy.CRICKET)}||location.pathname!==${JSON.stringify(page)})return;const old=document.getElementById('cricket-desktop-palette');if(old)old.remove();const css=${JSON.stringify(css)};if(css){const style=document.createElement('style');style.id='cricket-desktop-palette';style.textContent=css;(document.head||document.documentElement).append(style);}})()`}],false);}catch{}if(rev!==themeRevision)return;}
+function openResearch(url){if(!policy.bbbAllowed(url)||!win||win.isDestroyed())return;researchURL=url;if(config.autoResearch)config.visible.research=true;if(config.visible.research&&config.floating.research)floatPanel('research',config.floating.research);layout();const wc=views.research?.webContents;if(wc&&!wc.isDestroyed()&&wc.getURL()!==url)wc.loadURL(url).catch(()=>setStatus('BBB could not load. Use Open BBB in browser to access the saved page.'));}
+function createResearch(){const ses=session.fromPartition('cricket-bbb-research-v08');ses.setPermissionCheckHandler(()=>false);ses.setPermissionRequestHandler((_wc,_permission,cb)=>cb(false));ses.setDisplayMediaRequestHandler((_request,cb)=>cb({}));ses.on('will-download',e=>e.preventDefault());const v=new WebContentsView({webPreferences:{...prefs,session:ses}}),wc=v.webContents;wc.setWindowOpenHandler(({url})=>{if(policy.bbbAllowed(url))wc.loadURL(url).catch(()=>{});return {action:'deny'};});const restrict=(e,legacy)=>{if(e.isMainFrame!==false&&!policy.bbbAllowed(e.url||legacy))e.preventDefault();};wc.on('will-navigate',restrict);wc.on('will-redirect',restrict);wc.on('will-attach-webview',e=>e.preventDefault());wc.on('did-fail-load',(_e,code,_desc,_url,main)=>{if(main&&code!==-3&&researchURL)setStatus('BBB could not load ('+code+'). Open it in your browser if needed.');});wc.on('did-navigate',notify);wc.on('render-process-gone',()=>setStatus('BBB panel stopped responding. Reload BBB.'));win.contentView.addChildView(v);v.setVisible(false);return v;}
+const diagnostics=[];
+function note(event,url){diagnostics.push(new Date().toISOString()+' '+event+' · '+policy.safeOrigin(url));if(diagnostics.length>80)diagnostics.shift();}
+
+const shellURL=pathToFileURL(path.join(__dirname,'shell.html')).href;
+const prefs={nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,allowRunningInsecureContent:false,webviewTag:false};
+const routes={cricket:policy.CRICKET+'/',quo:policy.QUO+'/'};
+function notify(){if(win&&!win.isDestroyed())win.webContents.send('desktop:state',{panel:config.visible.quo,mic,pending,status,autoCall,transferBusy,workspace:workspace.normalize(config),floated:[...floatingWindows.keys()],palettes:workspace.PALETTES,profile:profileName,profileKey:profile,editing,researchReady:Boolean(researchURL),version,updateState,updateAvailable:Boolean(release),checking,downloading,installerReady:Boolean(installer&&release?.version===installerVersion)});}
+function setStatus(s){status=s;notify();}
+function layout(){if(!win||win.isDestroyed()||!views.cricket||!views.quo||!views.research)return;const [w,h]=win.getContentSize(),effective=workspace.normalize(config);effective.visible.research=effective.visible.research&&Boolean(researchURL);const boxes=workspace.bounds(effective,w,h);for(const k of workspace.PANELS){const v=views[k],box=boxes[k],floating=floatingWindows.get(k);if(floating&&!floating.isDestroyed()){const visible=!editing&&(k==='cricket'||effective.visible[k]);v.setVisible(visible);if(visible){if(!floating.isVisible())floating.showInactive();}else floating.hide();continue;}if(box&&!editing){v.setBounds(box);v.setVisible(true);}else v.setVisible(false);}notify();}
+async function fillQuo(num,id,openShortcut=true,submit=false,line=''){
+ const wc=views.quo?.webContents;
+ const current=()=>id===transferId&&wc&&!wc.isDestroyed()&&policy.allowed('quo',wc.getURL(),false);
+ if(!current()){setStatus('Sign in to Quo first, then click Fill Quo number.');return;}
+ try{
+  wc.focus();
+  const preflight=await wc.executeJavaScriptInIsolatedWorld(1001,[{code:submitScript(num,line,false)}],false);if(!current())return;if(preflight.state==='active-call'){setStatus('A call is already active in Quo. Finish it before dialing another prospect.');return;}
+  if(submit&&autoCall&&mic&&line&&Date.now()-lastSubmit<3500){setStatus('A call was just requested. Check Quo before retrying.');return;}
+  const inspect=async focus=>{if(!current())return {state:'cancelled'};return wc.executeJavaScriptInIsolatedWorld(1001,[{code:fieldScript(focus)}],false);};
+  let r=await inspect(false);
+  if(!current())return;
+  if(r.state==='not-found'&&openShortcut){
+   // Open Quo's new-call interface using the platform-specific shortcut.
+   const modifiers=process.platform==='darwin'?['control']:['control','shift'];
+   wc.sendInputEvent({type:'keyDown',keyCode:'C',modifiers});
+   wc.sendInputEvent({type:'keyUp',keyCode:'C',modifiers});
+   note('Quo new-call shortcut sent',wc.getURL());
+   for(let i=0;i<12&&current();i++){await delay(125);r=await inspect(false);if(r.state!=='not-found')break;}
+  }
+  if(!current())return;
+  if(r.state==='ready'){
+   r=await inspect(true);
+   if(!current())return;
+   if(r.state==='ready'){
+    await wc.insertText(num);
+    if(!current())return;
+    note('Quo dialler number entry attempted',wc.getURL());
+    if(submit&&autoCall&&mic&&line){let result={state:'waiting'};for(let i=0;i<12&&current();i++){await delay(i?125:150);result=await wc.executeJavaScriptInIsolatedWorld(1001,[{code:submitScript(num,line,true)}],false);if(!current())return;if(result.state==='active-call')break;if(result.state==='verified-pointer'){if(!autoCall||!mic||!current()||Date.now()-lastSubmit<3500)return;lastSubmit=Date.now();wc.sendInputEvent({type:'mouseDown',x:result.x,y:result.y,button:'left',clickCount:1});wc.sendInputEvent({type:'mouseUp',x:result.x,y:result.y,button:'left',clickCount:1});note('Quo verified pointer click sent',wc.getURL());setStatus('Call requested in Quo. Waiting for provider confirmation; do not click again.');return;}}if(!current())return;note('Quo automatic submit stopped: '+result.state+' (scopes '+(result.scopes??'-')+', fields '+(result.fields??'-')+', lines '+(result.matches??'-')+', buttons '+(result.buttons??'-')+')',wc.getURL());setStatus('Automatic call stopped: '+result.state+'. Verify the number and line and call in Quo.');return;}if(submit)note('Automatic submission not enabled or microphone/caller ID unavailable',wc.getURL());setStatus('Number sent to Quo. Verify the displayed number and outgoing line, then click Call in the right panel.');return;
+   }
+  }
+  note('Quo dialler field '+r.state,wc.getURL());
+  setStatus(r.state==='occupied'?'Quo already has a number entered. Clear it and click Fill Quo number, or copy and paste manually.':'Open Quo’s new-call interface, then click Fill Quo number. If it cannot detect the field, use Copy prospect number.');
+ }catch(e){if(id===transferId){note('Quo dialler handoff failed',wc?.getURL());setStatus('Could not fill Quo automatically. Open the dialler and use Copy prospect number.');}}
+}
+function receiveTel(url,kind,line='',trustedClick=false){const num=kind==='cricket'&&policy.phoneFromLink(url);if(!num)return false;if(transferBusy){setStatus('A call handoff is already in progress.');return true;}pending=num;pendingLine=/^\+[1-9]\d{6,14}$/.test(line)?line:'';config.visible.quo=true;if(config.floating.quo)floatPanel('quo',config.floating.quo);layout();const id=++transferId;note('CRM call link received',policy.CRICKET);setStatus('Opening Quo’s call interface…');transferBusy=true;notify();void fillQuo(num,id,true,trustedClick,pendingLine).finally(()=>{transferBusy=false;notify();});return true;}
+function protect(wc,kind,isPopup=false){
+ const navigate=(e,legacyUrl)=>{if(e.isMainFrame===false)return;const url=e.url||legacyUrl;if(receiveTel(url,kind)){e.preventDefault();return;}if(isPopup&&kind==='quo'&&url==='about:blank')return;if(!policy.allowed(kind,url)){e.preventDefault();note(kind+' navigation blocked',url);setStatus('Blocked '+kind+' navigation to '+policy.safeOrigin(url)+'. Copy diagnostics if login fails.');}else if(kind==='quo')note('Quo navigation allowed',url);};
+ wc.on('will-navigate',navigate);wc.on('will-redirect',navigate);
+ wc.setWindowOpenHandler(({url})=>{if(kind==='cricket'&&policy.allowed('cricket',wc.getURL(),false)&&policy.bbbAllowed(url)){openResearch(url);return {action:'deny'};}if(kind==='cricket'&&policy.allowed('cricket',wc.getURL(),false)&&policy.resourceAllowed(url)){void shell.openExternal(url);return {action:'deny'};}if(receiveTel(url,kind))return {action:'deny'};if(policy.popupAllowed(kind,url,wc.getURL())){if(kind==='quo'){note('Quo popup allowed',url);setStatus('Quo opened a sign-in or application window. Complete it there.');}return {action:'allow',overrideBrowserWindowOptions:{parent:win,width:800,height:720,show:true,webPreferences:{...prefs,session:wc.session}}};}note(kind+' popup blocked',url);setStatus('Blocked '+kind+' popup to '+policy.safeOrigin(url)+'. Copy diagnostics if login fails.');return {action:'deny'};});
+ wc.on('did-create-window',child=>{protect(child.webContents,kind,true);if(kind==='quo'){child.show();child.focus();child.on('closed',()=>{note('Quo popup closed',policy.QUO);setStatus('Quo window closed. Check the right panel for sign-in status.');});}});
+ wc.on('did-navigate',(_e,url)=>{if(kind==='quo')note('Quo loaded',url);});
+ wc.on('will-attach-webview',e=>e.preventDefault());
+ wc.on('did-fail-load',(_e,code,desc,_url,main)=>{if(main&&code!==-3){note(kind+' load failed '+code,_url);setStatus(kind+' could not load ('+code+'). Copy diagnostics or open the normal browser.');}});
+ wc.on('render-process-gone',()=>setStatus(kind+' stopped responding. Reload that panel.'));
+}
+function createView(kind){const ses=session.fromPartition('persist:cricket-desktop-'+kind);ses.setPermissionCheckHandler((_wc,permission,requestingOrigin,details)=>{
+ if(permission==='media')return policy.microphoneAllowed(kind,requestingOrigin,mic,details?.mediaType==='audio'?['audio']:[]);
+ if(permission==='speaker-selection')return kind==='quo'&&mic&&policy.allowed(kind,requestingOrigin,false);
+ if(permission==='clipboard-sanitized-write')return policy.allowed(kind,requestingOrigin,false);
+ return false;
+ });ses.setPermissionRequestHandler((wc,permission,cb,details)=>{
+ const u=details?.requestingUrl||wc?.getURL()||'';
+ if(permission==='media')return cb(policy.microphoneAllowed(kind,u,mic,details?.mediaTypes));
+ if(permission==='speaker-selection')return cb(kind==='quo'&&mic&&policy.allowed(kind,u,false));
+ if(permission==='clipboard-sanitized-write')return cb(policy.allowed(kind,u,false));
+ cb(false);
+ });
+ ses.setDisplayMediaRequestHandler((_request,callback)=>callback({}));
+ const view=new WebContentsView({webPreferences:{...prefs,session:ses,backgroundThrottling:false,...(kind==='cricket'?{preload:path.join(__dirname,'cricket-preload.js')}:{})}});protect(view.webContents,kind);win.contentView.addChildView(view);view.webContents.loadURL(routes[kind]).catch(()=>setStatus(kind+' failed to load. Try Reload.'));return view;
+}
+ipcMain.on('desktop:crm-tel',(e,href,line)=>{const wc=views.cricket?.webContents;if(!wc||wc.isDestroyed()||e.sender!==wc||e.senderFrame!==wc.mainFrame)return;let u;try{u=new URL(e.senderFrame.url);}catch{return;}if(u.origin!==policy.CRICKET||!['/crm.html','/flow.html'].includes(u.pathname))return;receiveTel(href,'cricket',line,true);});
+ipcMain.on('desktop:profile',(e,user)=>{const wc=views.cricket?.webContents;if(!wc||wc.isDestroyed()||e.sender!==wc||e.senderFrame!==wc.mainFrame||!policy.allowed('cricket',e.senderFrame.url,false))return;selectProfile(user);});
+function trusted(e){return !!win&&!win.isDestroyed()&&e.sender===win.webContents&&e.senderFrame===win.webContents.mainFrame&&e.senderFrame.url===shellURL;}
+ipcMain.handle('desktop:action',async(e,action,value)=>{if(!trusted(e))throw Error('Unauthorized desktop command');switch(action){
+ case 'state':notify();break;
+ case 'check-updates':await checkUpdates(true);break;
+ case 'download-update':await openUpdate();break;
+ case 'release-page':await shell.openExternal(updates.RELEASE_PAGE);break;
+ case 'float-panel':if(!profile||editing||transferBusy||!workspace.PANELS.includes(value))break;if(floatingWindows.has(value)){dock(value);break;}if(value==='research'&&!researchURL){setStatus('Open a prospect BBB page before floating the research panel.');break;}if(value!=='cricket')config.visible[value]=true;floatPanel(value,config.floating[value]);persist();layout();break;
+ case 'dock-all':dockAll();config.floating={};persist();layout();break;
+ case 'shifts':views.cricket.webContents.loadURL(policy.CRICKET+'/shift-tracker.html').catch(()=>{});if(floatingWindows.has('cricket'))floatingWindows.get('cricket').show();break;
+ case 'toggle':config.visible.quo=!config.visible.quo;if(config.visible.quo&&config.floating.quo)floatPanel('quo',config.floating.quo);persist();layout();break;
+ case 'toggle-research':config.visible.research=!config.visible.research;if(config.visible.research&&researchURL&&config.floating.research)floatPanel('research',config.floating.research);persist();layout();break;
+ case 'wider':config.weights.quo=Math.min(95,config.weights.quo+8);config.visible.quo=true;persist();layout();break;
+ case 'narrower':config.weights.quo=Math.max(5,config.weights.quo-8);persist();layout();break;
+ case 'edit-workspace':if(!profile){setStatus('Sign into an employee profile before customizing your workspace.');break;}if(transferBusy){setStatus('Finish the call handoff before editing.');break;}editing=true;editorOwner=profile;layout();win.webContents.focus();break;
+ case 'cancel-workspace':editing=false;editorOwner=null;layout();break;
+ case 'save-workspace':if(!editing||!profile||editorOwner!==profile)throw Error('Workspace profile changed. Reopen the editor.');dockAll();config=workspace.normalize(value);editing=false;editorOwner=null;restoreFloating();persist();layout();void applyTheme();break;
+ case 'research-reload':if(researchURL){const wc=views.research.webContents;if(policy.bbbAllowed(wc.getURL()))wc.reload();else wc.loadURL(researchURL).catch(()=>{});}break;
+ case 'research-back':if(researchURL&&views.research.webContents.navigationHistory.canGoBack())views.research.webContents.navigationHistory.goBack();break;
+ case 'research-forward':if(researchURL&&views.research.webContents.navigationHistory.canGoForward())views.research.webContents.navigationHistory.goForward();break;
+ case 'research-browser':if(policy.bbbAllowed(researchURL))await shell.openExternal(researchURL);break;
+ case 'mic':if(!mic){const r=await dialog.showMessageBox(win,{type:'question',buttons:['Enable Quo microphone','Cancel'],defaultId:1,cancelId:1,title:'Microphone access',message:'Allow the official Quo web application to use your microphone on this device?',detail:'Cricket Desktop does not record or transmit calls itself. Quo controls the call.'});mic=r.response===0;if(mic&&process.platform==='darwin'){try{mic=await systemPreferences.askForMediaAccess('microphone');}catch{mic=false;}if(!mic){saveCallingPreferences();setStatus('macOS microphone access not granted. Open System Settings > Privacy & Security > Microphone, allow the app or Terminal, and restart Cricket.');break;}}saveCallingPreferences();setStatus(mic?'Quo microphone permission enabled. If necessary reload Quo before calling.':'Microphone remains disabled.');}else{mic=false;saveCallingPreferences();setStatus('Microphone permission disabled for new requests. End any ongoing call in Quo; existing streams may remain active.');}break;
+ case 'auto':if(!autoCall){const r=await dialog.showMessageBox(win,{type:'question',buttons:['Enable one-click calling','Cancel'],defaultId:1,cancelId:1,message:'Allow a single automatic Quo Call click after you explicitly select Call prospect?',detail:'Cricket will only submit when the exact destination and outgoing line are visible in a uniquely identified call dialog. It will not start unattended dialing, retry automatically or bypass Quo restrictions.'});autoCall=r.response===0;}else autoCall=false;saveCallingPreferences();setStatus(autoCall?'One-click pilot enabled on this device. Enable microphone and choose the correct caller ID.':'Automatic submission disabled.');break;
+ case 'flow':views.cricket.webContents.loadURL(policy.CRICKET+'/flow.html').catch(()=>{});break;
+ case 'fill':if(pending&&!transferBusy){config.visible.quo=true;if(config.floating.quo)floatPanel('quo',config.floating.quo);layout();transferBusy=true;notify();try{await fillQuo(pending,++transferId,false);}finally{transferBusy=false;notify();}}break;
+ case 'copy':if(pending){clipboard.writeText(pending);setStatus('Number copied. Paste into the actual Quo dialler and click Call.');}break;
+ case 'crm':views.cricket.webContents.loadURL(policy.CRICKET+'/crm.html').catch(()=>{});break;
+ case 'reload-cricket':views.cricket.webContents.reload();break;
+ case 'quo-login':++transferId;views.quo.webContents.loadURL(policy.QUO+'/login').catch(()=>setStatus('Could not open official Quo login. Copy diagnostics.'));config.visible.quo=true;if(config.floating.quo)floatPanel('quo',config.floating.quo);layout();break;
+ case 'diagnostics':clipboard.writeText(['Cricket Desktop '+version,'Platform '+process.platform+' '+process.arch,'Electron '+process.versions.electron,'Current Quo origin: '+policy.safeOrigin(views.quo.webContents.getURL()),...diagnostics].join('\n'));setStatus('Diagnostics copied. Contains only origins and event labels, not passwords, tokens or URL paths.');break;
+ case 'reload-quo':++transferId;views.quo.webContents.reload();break;
+ case 'browser-cricket':await shell.openExternal(routes.cricket);break;
+ case 'browser-quo':await shell.openExternal(routes.quo);break;
+ default:throw Error('Unknown command');
+ }notify();});
+function create(){win=new BrowserWindow({title:'Cricket · Personal workspace',icon:iconPath,autoHideMenuBar:true,width:1600,height:940,minWidth:850,minHeight:550,backgroundColor:'#172033',webPreferences:{...prefs,preload:path.join(__dirname,'preload.js')}});win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());win.webContents.on('will-attach-webview',e=>e.preventDefault());win.loadFile('shell.html');views.cricket=createView('cricket');views.quo=createView('quo');views.research=createResearch();views.cricket.webContents.on('did-finish-load',()=>void applyTheme());views.cricket.webContents.on('did-start-navigation',(_e,url,isInPlace,isMainFrame)=>{if(isMainFrame&&!isInPlace){try{if(['/login.html','/office.html','/platform.html'].includes(new URL(url).pathname))selectProfile(null);}catch{}}});win.on('resize',layout);win.webContents.on('did-finish-load',layout);win.on('close',e=>{if(closing)return;e.preventDefault();dialog.showMessageBox(win,{type:'question',buttons:['Close Cricket Desktop','Keep open'],defaultId:1,cancelId:1,message:'Close both workspaces?',detail:'Closing the app can disconnect an active Quo call. End calls in Quo first.'}).then(r=>{if(r.response===0){for(const [k,w] of floatingWindows)if(!w.isDestroyed()&&!w.isMinimized()&&!w.isMaximized())config.floating[k]=w.getBounds();persist();closing=true;win.close();}});});win.on('closed',()=>{clearTimeout(floatingTimer);for(const w of floatingWindows.values())if(!w.isDestroyed())w.destroy();floatingWindows.clear();for(const v of Object.values(views)){if(!v.webContents.isDestroyed())v.webContents.close();}views={};win=null;});layout();}
+const existingData=path.join(app.getPath('appData'),'cricket-desktop');fs.mkdirSync(existingData,{recursive:true});app.setPath('userData',existingData);
+if(!app.requestSingleInstanceLock())app.quit();else{app.on('second-instance',()=>{if(win){if(win.isMinimized())win.restore();win.focus();}});app.whenReady().then(()=>{app.setName('Cricket');if(process.platform==='darwin'&&app.dock)app.dock.setIcon(nativeImage.createFromPath(iconPath));loadCallingPreferences();if(process.platform==='darwin'&&mic&&systemPreferences.getMediaAccessStatus('microphone')!=='granted')mic=false;create();setTimeout(()=>void checkUpdates(),5000);const updateTimer=setInterval(()=>void checkUpdates(),6*3600000);updateTimer.unref();});app.on('window-all-closed',()=>app.quit());}

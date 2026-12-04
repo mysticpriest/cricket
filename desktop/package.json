@@ -1,0 +1,69 @@
+{
+  "name": "cricket-desktop",
+  "version": "0.10.0",
+  "private": true,
+  "description": "Cricket Desktop calling workspace and release launcher",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test *.test.js",
+    "dist:win": "electron-builder --win nsis --x64 --publish never",
+    "dist:mac": "electron-builder --mac dmg --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.6.0",
+    "electron-builder": "26.18.0"
+  },
+  "productName": "Cricket",
+  "author": "Cricket",
+  "build": {
+    "appId": "online.getcricketapp.desktop",
+    "productName": "Cricket",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "cricket-preload.js",
+      "policy.js",
+      "workspace.js",
+      "dial-assist.js",
+      "dial-submit.js",
+      "updates.js",
+      "shell.html",
+      "shell.js",
+      "shell.css",
+      "cricket-logo.png",
+      "package.json"
+    ],
+    "publish": null,
+    "win": {
+      "target": "nsis",
+      "icon": "cricket-logo.ico",
+      "artifactName": "Cricket-${version}-win-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Cricket"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "cricket-logo.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "artifactName": "Cricket-${version}-mac-${arch}.${ext}",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Cricket uses your microphone for calls in Quo."
+      }
+    },
+    "dmg": {
+      "sign": false
+    }
+  }
+}
