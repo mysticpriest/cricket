@@ -7,3 +7,5 @@
 .priority-same_day{color:#e4ba89;font-weight:650}.priority-exhausted{color:#e99494;font-weight:650}.priority-retry{color:#b6a3ff;font-weight:650}
 
 .priority-suppressed{color:#e99494;font-weight:650}
+
+.resource-actions,.booking-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}.booking-actions p{flex-basis:100%;margin:0}.resource-actions a{color:var(--purple)}#shared-objections{white-space:pre-wrap;overflow-wrap:anywhere}.booking-actions a{text-decoration:none}#smart-start{font-weight:750}
