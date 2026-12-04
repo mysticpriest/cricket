@@ -1,0 +1,23 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),{DatabaseSync}=require('node:sqlite'),crm=require('../server/clover-crm'),shifts=require('../server/crm-staff-shifts'),q=require('../server/crm-phone-queue');
+test('call operations permissions, shared script and live statuses remain office-scoped',async()=>{
+const db=new DatabaseSync(':memory:');db.exec("CREATE TABLE offices(id INTEGER PRIMARY KEY,slug TEXT,active INTEGER);CREATE TABLE users(id INTEGER PRIMARY KEY,office_id INTEGER,display_name TEXT,role TEXT);INSERT INTO offices VALUES(1,'clover-official',1),(2,'other',1);INSERT INTO users VALUES(1,1,'Admin','admin'),(2,1,'Agent','agent'),(3,2,'Other','admin');");crm.setup(db);
+const admin={id:1,role:'admin',office:{id:1}},agent={id:2,role:'agent',office:{id:1}},other={id:3,role:'admin',office:{id:2}};
+const req=async(path,method='GET',body={},user=admin)=>{const url=new URL('http://localhost/api/crm/'+path);return crm.route({p:url.pathname,url,req:{method},res:{},user,db,send:(_,status,data)=>data,readBody:async()=>body,audit:()=>{}});};
+await assert.rejects(()=>req('operations','GET',{},agent),e=>e.status===403);
+await assert.rejects(()=>req('operations/playbook','GET',{},other),e=>e.status===404);
+await assert.rejects(()=>req('operations/playbook','POST',{script:'test',objections:''},agent),e=>e.status===403);
+await req('operations/playbook','POST',{script:'Approved test script',objections:'Approved response'});
+assert.equal((await req('operations/playbook','GET',{},agent)).script,'Approved test script');
+assert.equal((await req('operations/presence','POST',{mode:'available'},agent)).active,null);
+shifts.start(db,1,2,'Leon');await req('operations/presence','POST',{mode:'break'},agent);
+const a=await req('operations');assert.equal(a.team.find(x=>x.name==='Leon').status,'On break');assert.equal(a.active_count,1);assert.equal(a.totals.calls,0);
+db.prepare("UPDATE crm_call_presence SET updated_at=?").run(new Date(Date.now()-60000).toISOString());
+assert.match((await req('operations')).team.find(x=>x.name==='Leon').status,/no recent heartbeat/);
+const lead=async(company,phone,stage='New',follow_up='')=>(await req('leads','POST',{company,phone,stage,follow_up})).lead;
+const fresh=await lead('Fresh','3125550100'),callback=await lead('Callback','3125550101','New',new Date().toISOString().slice(0,10)),future=await lead('Future','3125550102','New',new Date(Date.now()+86400000).toISOString().slice(0,10)),booked=await lead('Booked','3125550103','Meeting booked');
+await lead('Duplicate','+13125550100');
+let queue=await req('flow?queue=smart');assert.equal(queue.rows[0].id,callback.id);assert.equal(queue.rows.length,2);assert.ok(!queue.rows.some(x=>x.id===future.id||x.id===booked.id));
+queue=await req('flow?queue=smart&exclude='+fresh.id);assert.equal(queue.rows.length,1);assert.equal(queue.rows[0].id,callback.id);
+db.close();
+});
