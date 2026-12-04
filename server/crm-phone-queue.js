@@ -8,7 +8,7 @@ function stamp(n){return new Date(n).toISOString();}
 function record(db,office,phoneHash,at){if(!Number.isFinite(Date.parse(at)))return;db.prepare("INSERT INTO crm_quo_queue_cooldowns(office_id,phone_hash,completed_at) VALUES(?,?,?) ON CONFLICT(office_id,phone_hash) DO UPDATE SET completed_at=CASE WHEN excluded.completed_at>crm_quo_queue_cooldowns.completed_at THEN excluded.completed_at ELSE crm_quo_queue_cooldowns.completed_at END").run(office,phoneHash,at);}
 function recordDial(db,office,key,phoneHash,at){const time=Date.parse(at);if(typeof key!=='string'||!key||!phoneHash||!Number.isFinite(time)||time>Date.now()+60000)return;db.prepare("INSERT INTO crm_phone_dials(office_id,call_key,phone_hash,dial_at) VALUES(?,?,?,?) ON CONFLICT(office_id,call_key) DO NOTHING").run(office,key,phoneHash,stamp(time));}
 function snapshot(db,office,now=Date.now()){
- const active=new Set(),last=new Map(),history=new Map(),seen=new Set(),safety=new Map();
+ const active=new Set(),last=new Map(),history=new Map(),seen=new Set(),safety=new Map(),suppressed=new Set();
  const attempts=db.prepare("SELECT phone_hash,state,created_at,event_at FROM crm_quo_attempts WHERE office_id=? AND ((state='prepared' AND created_at>=?) OR (state IN ('ringing','connected') AND event_at>=?) OR (state='completed' AND event_at>=?) OR (state='uncertain' AND provider_id='' AND event_at>=?))").all(office,stamp(now-RESERVATION),stamp(now-ACTIVE),stamp(now-30*DAY),stamp(now-RESET_HOLD));
  for(const a of attempts){if(a.state==='completed'){const at=Date.parse(a.event_at);if(Number.isFinite(at))last.set(a.phone_hash,Math.max(last.get(a.phone_hash)||0,at));}else active.add(a.phone_hash);}
  for(const a of db.prepare('SELECT phone_hash,completed_at FROM crm_quo_queue_cooldowns WHERE office_id=? AND completed_at>=?').all(office,stamp(now-30*DAY))){const at=Date.parse(a.completed_at);if(Number.isFinite(at))last.set(a.phone_hash,Math.max(last.get(a.phone_hash)||0,at));}
@@ -20,15 +20,18 @@ function snapshot(db,office,now=Date.now()){
  const qc=columns('crm_quo_calls'),lc=columns('clover_crm_leads'),ac=columns('clover_crm_activity');
  if(qc.has('activity_id')&&lc.has('phone')&&ac.has('created_at'))for(const a of db.prepare('SELECT c.provider_id,l.phone,a.created_at FROM crm_quo_calls c JOIN clover_crm_leads l ON l.id=c.lead_id AND l.office_id=c.office_id JOIN clover_crm_activity a ON a.id=c.activity_id AND a.office_id=c.office_id WHERE c.office_id=?').all(office)){const n=normalize(a.phone);if(n)add('quo:'+a.provider_id,hash(n),a.created_at);}
  if(lc.has('phone')&&ac.has('source')&&ac.has('channel')&&ac.has('direction'))for(const a of db.prepare("SELECT a.id,l.phone,a.created_at FROM clover_crm_activity a JOIN clover_crm_leads l ON l.id=a.lead_id AND l.office_id=a.office_id WHERE a.office_id=? AND a.channel='call' AND a.direction='outbound' AND a.source<>'quo'").all(office)){const n=normalize(a.phone);if(n)add('manual:'+a.id,hash(n),a.created_at);}
- return {active,last,history,safety,now};
+ // An opt-out on any imported duplicate applies to the destination, not only its list row.
+ if(lc.has('phone')&&lc.has('do_not_contact'))for(const row of db.prepare('SELECT phone FROM clover_crm_leads WHERE office_id=? AND do_not_contact=1').all(office)){const n=normalize(row.phone);if(n)suppressed.add(hash(n));}
+ return {active,last,history,safety,suppressed,now};
 }
 function classify(s,phone){
  const n=normalize(phone);const result=(priority,rank,at,count=0,today=0,last=0)=>({queue_priority:priority,queue_available_at:at?stamp(at):null,queue_attempts:count,queue_today:today,rank,last});
  if(!n)return result('invalid',6,0);const k=hash(n),times=[...(s.history?.get(k)||[])].sort((a,b)=>a-b),count=times.length,last=times[count-1]||s.last.get(k)||0,day=Math.floor(s.now/DAY),today=times.filter(t=>Math.floor(t/DAY)===day).length;
  if(s.active.has(k))return result('reserved',7,0,count,today,last);
+ if(s.suppressed?.has(k))return result('suppressed',6,0,count,today,last);
  if(count>=MAX_ATTEMPTS)return result('exhausted',5,0,count,today,last);
  const safe=s.safety?.get(k)||0;if(safe>s.now)return result('cooldown',4,safe,count,today,last);
- if(!count){if(last&&last+DAY>s.now)return result('cooldown',4,last+DAY,0,0,last);return result(last?'retry':'high',last?1:0,0,0,0,last);}
+ if(!count){if(last&&last+DAY>s.now)return result('cooldown',4,last+DAY,0,0,last);return result('high',0,0,0,0,last);}
  const lastDay=Math.floor(last/DAY);let next;
  if(lastDay===day&&today===1&&last+SAME_DAY_GAP<(day+1)*DAY){next=last+SAME_DAY_GAP;if(next<=s.now)return result('same_day',2,next,count,today,last);}
  else next=(lastDay+2)*DAY;

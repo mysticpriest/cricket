@@ -5,3 +5,5 @@
 .priority-high{color:#6fe4a0;font-weight:650}.priority-retry{color:#c7adff;font-weight:650}.priority-cooldown{color:#edbf77;font-weight:650}.priority-invalid{color:#8995a8}#queue-live{color:#81d6ad;white-space:nowrap}.tablewrap td.priority-cooldown{background:#362d20}
 
 .priority-same_day{color:#e4ba89;font-weight:650}.priority-exhausted{color:#e99494;font-weight:650}.priority-retry{color:#b6a3ff;font-weight:650}
+
+.priority-suppressed{color:#e99494;font-weight:650}
