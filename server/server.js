@@ -445,7 +445,7 @@ function processAPI(req, res, url) {
       onModuleChange:(officeId,key,enabled)=>{
         if(key==='communications'&&!enabled)connect.disconnectOffice(officeId);
       }});
-  if(p.startsWith('/api/client/')||p==='/api/register/request'||p.startsWith('/api/platform/registration-requests')||p==='/api/subscription/plan'||/^\/api\/platform\/offices\/\d+\/plan$/.test(p))return customers.route({p,req,res,url,user,db,send,readBody,secure:COOKIE_SECURE,audit});
+  if(p.startsWith('/api/client/')||p==='/api/register/request'||p==='/api/privacy/request'||p.startsWith('/api/platform/privacy-requests')||p.startsWith('/api/platform/registration-requests')||p==='/api/subscription/plan'||/^\/api\/platform\/offices\/\d+\/plan$/.test(p))return customers.route({p,req,res,url,user,db,send,readBody,secure:COOKIE_SECURE,audit});
   const requiredModule=modules.moduleForApi(p);
   if(requiredModule)modules.requireModule(db,user,requiredModule);
   if(p==='/api/platform/quo')return quo.platformRoute({req,res,user,db,send,readBody});
@@ -1097,8 +1097,9 @@ function processAPI(req, res, url) {
    Frontend role cards are only visual hints; this is the access boundary. */
 const PUBLIC_FILES = new Set(['/login.html','/login.js','/login.css','/workspace.css','/fluent.css',
   '/office.html','/office.js','/office.css','/assets/neutrauma-logo.webp',
-  '/assets/cricket-support.webp','/client.html','/client.js','/customer.css','/register.html','/register.js']);
+  '/assets/cricket-support.webp','/client.html','/client.js','/customer.css','/register.html','/register.js','/legal.html','/privacy-ui.css','/privacy-request.html','/privacy-request.js']);
 const PAGE_ROLES = new Map([
+  ['/privacy-admin.html',['platform_admin']],['/privacy-admin.js',['platform_admin']],
   ['/customer-admin.html',['platform_admin']],['/customer-admin.js',['platform_admin']],['/client-access.html',['admin']],['/client-access.js',['admin']],
   ['/integrations.html',['admin','platform_admin']],['/integrations.js',['admin','platform_admin']],['/integrations.css',['admin','platform_admin']],
   ['/platform.html',['platform_admin']],['/platform.js',['platform_admin']],['/platform.css',['platform_admin']],
@@ -1227,7 +1228,7 @@ function serveStatic(req, res, pathname) {
   if (denyWorkspaceAccess(req, res, decoded)) return;
   fs.readFile(filename, (error, content) => {
     if (error) return send(res, 404, { error: 'Not found' });
-    res.writeHead(200, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'" });
+    res.writeHead(200, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Referrer-Policy':'no-referrer','Content-Security-Policy': "default-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'" });
     res.end(req.method === 'HEAD' ? undefined : content);
   });
 }

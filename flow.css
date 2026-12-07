@@ -9,3 +9,5 @@
 .priority-suppressed{color:#e99494;font-weight:650}
 
 .resource-actions,.booking-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}.booking-actions p{flex-basis:100%;margin:0}.resource-actions a{color:var(--purple)}#shared-objections{white-space:pre-wrap;overflow-wrap:anywhere}.booking-actions a{text-decoration:none}#smart-start{font-weight:750}
+
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #b9d6ff;outline-offset:3px} @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

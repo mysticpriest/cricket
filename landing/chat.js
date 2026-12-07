@@ -4,10 +4,10 @@ const root=document.getElementById('cricket-chat');if(!root)return;
 const get=id=>document.getElementById(id);
 const launch=get('cricket-chat-launch'),panel=get('cricket-chat-panel'),messages=get('cc-messages'),form=get('cc-form'),input=get('cc-input'),send=get('cc-send'),mode=get('cc-mode'),disclaimer=get('cc-disclaimer');
 const suggestions=[...root.querySelectorAll('[data-cc-question]')];
-const endpoint=(()=>{try{const u=new URL(window.CRICKET_LANDING_CONFIG?.chatEndpoint||'');return u.protocol==='https:'?u.href:'';}catch{return '';}})();
-const links={pricing:{label:'View pricing',href:'#pricing'},fit:{label:'Workspace questionnaire',href:"https://docs.google.com/forms/d/e/1FAIpQLSf2H8sLnyLbSavScFd45JRPBV7QX1mZG1m-_YGoCE34IURbkw/viewform"},book:{label:'Explore product preview',href:'../demo/'},how:{label:'How it works',href:'#how'},apps:{label:'Explore applications',href:'#features'},crm:{label:'Try the CRM',href:'../crm-demo/'},portal:{label:'Client portal',href:'../portal/'}};
+const endpoint=''; // External AI transport is disabled until approved privacy review.
+const links={pricing:{label:'View pricing',href:'#pricing'},fit:{label:'Workspace questionnaire',href:"https://app.getcricketapp.online/register.html"},book:{label:'Explore product preview',href:'../demo/'},how:{label:'How it works',href:'#how'},apps:{label:'Explore applications',href:'#features'},crm:{label:'Try the CRM',href:'../crm-demo/'},portal:{label:'Client portal',href:'../portal/'}};
 let history=[],busy=false,controller=null,generation=0;
-const avatarSrc='https://cloverb2b.online/assets/images/steven-avatar.webp';
+const avatarSrc='./guide.svg';
 const teaser=get('cc-teaser');
 const clock=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'});
 const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -21,7 +21,7 @@ function append(role,text,actions=[]){
  const row=makeRow(role);
  const el=document.createElement('div');el.className='cc-message '+(role==='user'?'cc-user':role==='note'?'cc-note':'cc-assistant');
  const content=document.createElement('div');content.className='cc-message-text';content.textContent=text;el.append(content);
- if(actions.length){const actionRow=document.createElement('div');actionRow.className='cc-links';actions.forEach(key=>{const item=links[key];if(!item)return;const link=document.createElement('a');link.href=item.href;link.textContent=item.label;if(key==='book'){link.target='_blank';link.rel='noopener noreferrer';}else link.addEventListener('click',()=>toggle(false)); if(key==='fit')link.setAttribute('data-fit-open','');actionRow.append(link);});el.append(actionRow);}
+ if(actions.length){const actionRow=document.createElement('div');actionRow.className='cc-links';actions.forEach(key=>{const item=links[key];if(!item)return;const link=document.createElement('a');link.href=item.href;link.textContent=item.label;if(key==='book'){link.target='_blank';link.rel='noopener noreferrer';}else link.addEventListener('click',()=>toggle(false)); actionRow.append(link);});el.append(actionRow);}
  if(role==='note')row.append(el);
  else {
   const wrap=document.createElement('div');wrap.className='cc-message-wrap';
@@ -52,8 +52,8 @@ function guide(text){
  if(/client portal|client dashboard|campaign report/.test(q))return ['The client portal preview shows appointments, campaign reports and updates using fictional data. Private client accounts and live CRM synchronization are not active yet.',['portal']];
  if(/crm|lead|sales|prospect/.test(q))return ['Try Cricket’s interactive CRM with fictional prospects, pipeline stages, internal notes and call outcomes. The public preview is separate from real employee records.',['crm','portal']];
  if(/security|privacy|encrypt|compliance|sso/.test(q))return ['Cricket’s staging platform includes employee authentication and office-specific access controls. Production security and compliance commitments are not finalized.',['fit']];
- if(/sign up|subscribe|purchase|buy|trial|login|sign in|start|contact|demo/.test(q))return ['You can explore Cricket’s interactive product preview without an account. Online checkout and new client sign-up are not enabled yet. The workspace questionnaire is available through our Google Form.',['book','fit']];
- if(/questionnaire|onboard|custom|fit|team size|requirements/.test(q))return ['Open Cricket’s workspace questionnaire to tell us about your business, team, applications and onboarding needs. Review your answers, submit and check the Google Forms confirmation.',['fit']];
+ if(/sign up|subscribe|purchase|buy|trial|login|sign in|start|contact|demo/.test(q))return ['You can explore Cricket’s interactive product preview without an account. Online checkout is not enabled. Workspace requests are reviewed manually. Use the first-party workspace request form; no payment is collected.',['book','fit']];
+ if(/questionnaire|onboard|custom|fit|team size|requirements/.test(q))return ['Use the short workspace request form. Cricket asks only for your company, contact name, work email and preferred plan.',['fit']];
  if(/apps|applications|available|features|tools|how|work|team/.test(q))return ['Cricket brings business applications and configurable workspaces together. Connect, Workflows, Analytics and CRM exist in staging; Cloud, Lists, To-Do and Communities are in development.',['apps','how']];
  return ['I’m Steven Bot, Cricket’s automated website guide. I can explain the planned prices, applications and workspace questionnaire. I don’t have access to private accounts or live customer data.',['pricing','apps','fit']];
 }
