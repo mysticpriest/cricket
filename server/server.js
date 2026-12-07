@@ -202,6 +202,7 @@ CREATE TABLE IF NOT EXISTS platform_audit(
 );
 `);
 customers.setup(db);
+require('./manual-billing').setup(db);
 const PLATFORM_COOKIE='cricket_platform_session';
 function now() { return new Date().toISOString(); }
 function hashPassword(password) {
@@ -445,6 +446,7 @@ function processAPI(req, res, url) {
       onModuleChange:(officeId,key,enabled)=>{
         if(key==='communications'&&!enabled)connect.disconnectOffice(officeId);
       }});
+  if(p==='/api/platform/billing'||p.startsWith('/api/platform/billing/')||p==='/api/subscription/billing'||p.startsWith('/api/subscription/billing/'))return require('./manual-billing').route({p,req,res,user,db,send,readBody});
   if(p.startsWith('/api/client/')||p==='/api/register/request'||p==='/api/privacy/request'||p.startsWith('/api/platform/privacy-requests')||p.startsWith('/api/platform/registration-requests')||p==='/api/subscription/plan'||/^\/api\/platform\/offices\/\d+\/plan$/.test(p))return customers.route({p,req,res,url,user,db,send,readBody,secure:COOKIE_SECURE,audit});
   const requiredModule=modules.moduleForApi(p);
   if(requiredModule)modules.requireModule(db,user,requiredModule);
@@ -1099,6 +1101,7 @@ const PUBLIC_FILES = new Set(['/login.html','/login.js','/login.css','/workspace
   '/office.html','/office.js','/office.css','/assets/neutrauma-logo.webp',
   '/assets/cricket-support.webp','/client.html','/client.js','/customer.css','/register.html','/register.js','/legal.html','/privacy-ui.css','/privacy-request.html','/privacy-request.js']);
 const PAGE_ROLES = new Map([
+  ['/billing-admin.html',['platform_admin']],['/billing-admin.js',['platform_admin']],['/billing.html',['admin']],['/billing.js',['admin']],
   ['/privacy-admin.html',['platform_admin']],['/privacy-admin.js',['platform_admin']],
   ['/customer-admin.html',['platform_admin']],['/customer-admin.js',['platform_admin']],['/client-access.html',['admin']],['/client-access.js',['admin']],
   ['/integrations.html',['admin','platform_admin']],['/integrations.js',['admin','platform_admin']],['/integrations.css',['admin','platform_admin']],

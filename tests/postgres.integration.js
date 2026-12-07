@@ -54,6 +54,20 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   assert.equal((await request('/api/platform/offices/'+registered.data.office.id+'/plan','PATCH',{plan:'enterprise',status:'manual_active'},newAdmin)).status,403);
   assert.equal((await request('/api/platform/offices/'+registered.data.office.id+'/plan','PATCH',{plan:'enterprise',status:'manual_active'},platform)).status,200);
 
+  const orderBody={office_id:registered.data.office.id,plan:'enterprise',kind:'activation',amount_cents:3500,agreement_ref:'TEST-ORDER-1',activation_date:new Date().toISOString().slice(0,10),agreement_confirmed:true};
+  assert.equal((await request('/api/platform/billing','POST',orderBody,newAdmin)).status,403);
+  assert.equal((await request('/api/platform/billing','POST',{...orderBody,agreement_confirmed:false},platform)).status,400);
+  const issued=await request('/api/platform/billing','POST',orderBody,platform);assert.equal(issued.status,201,JSON.stringify(issued.data));const oid=issued.data.order.id,orderPath='/api/subscription/billing/'+oid,adminPath='/api/platform/billing/'+oid;
+  assert.equal((await request('/api/subscription/billing','GET',null,ac)).data.orders.length,0);
+  assert.equal((await request(orderPath+'/accept','POST',{agreement_accepted:true,terms_version:issued.data.order.terms_version},ac)).status,404);
+  assert.equal((await request(orderPath+'/report','POST',{transfer_sent:true},newAdmin)).status,409);
+  assert.equal((await request(orderPath+'/accept','POST',{agreement_accepted:true,terms_version:issued.data.order.terms_version},newAdmin)).status,200);
+  assert.equal((await request(orderPath+'/report','POST',{transfer_sent:true},newAdmin)).status,200);
+  assert.equal((await request(adminPath+'/confirm','POST',{bank_verified:true,amount_cents:3400},platform)).status,400);
+  assert.equal((await request(adminPath+'/confirm','POST',{bank_verified:true,amount_cents:3500},platform)).data.order.state,'paid');
+  assert.equal((await request(orderPath+'/request-refund','POST',{reason:'Test refund'},newAdmin)).data.order.state,'refund_requested');
+  assert.equal((await request(adminPath+'/refund','POST',{refund_sent:true,amount_cents:3500,refund_reference:'TEST-REFUND'},newAdmin)).status,403);
+  assert.equal((await request(adminPath+'/refund','POST',{refund_sent:true,amount_cents:3500,refund_reference:'TEST-REFUND'},platform)).data.order.state,'refunded');
   await stop();await start();
   const again=await login(a.officeKey,'a@example.test','office-test-password');
   assert.equal((await request('/api/crm/report','GET',null,again)).data.totals.outbound_calls,1);
