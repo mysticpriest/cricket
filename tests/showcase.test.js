@@ -6,28 +6,19 @@ const path=require('node:path');
 const {spawnSync}=require('node:child_process');
 const ROOT=path.resolve(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(ROOT,p),'utf8');
-test('Public showcase is a standalone, honest, fully fictional static experience',()=>{
- const html=read('demo/index.html'),script=read('demo/app.js'),style=read('demo/style.css');
+test('Public showcase is a standalone fictional desktop workspace',()=>{
+ const html=read('demo/index.html'),script=read('demo/app.js'),style=read('demo/style.css'),model=read('demo/model.js');
  assert.match(html,/<title>Cricket — One platform/);
- assert.match(html,/rel="stylesheet" href="\.\/style\.css"/);
- assert.match(html,/src="\.\/app\.js"/);
- for(const section of ['home','features','industries','modules','preview'])
-   assert.match(html,new RegExp('id="'+section+'"'));
- for(const view of ['overview','workflows','quality','connect','marketplace','admin'])
-   assert.match(html,new RegExp('data-view="'+view+'"'));
- for(const industry of ['bpo','health','agency'])assert.match(script,new RegExp('(?:  |\\n)'+industry+':\\{'));
- assert.match(html,/SIMULATED/);
- assert.match(html,/fictional/i);
- assert.match(script,/Fictional training record only/);
- assert.match(script,/No real employee is contacted/);
- assert.match(script,/not a real subscription or charge/);
- assert.match(html,/Healthcare view is an illustrative administrative prototype/);
- assert.doesNotMatch(script,/\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|\blocalStorage\b|\bsessionStorage\b|\bgetUserMedia\b|\bgetDisplayMedia\b/);
+ assert.match(html,/SIMULATED/);assert.match(html,/Fictional/);
+ for(const view of ['overview','lists','cloud','teams','crm','flow','shifts','analytics','workflows','admin'])assert.match(html,new RegExp('data-view="'+view+'"'));
+ assert.match(html,/connect-src 'none'/);assert.match(script,/No real employee is contacted/);
+ assert.match(script,/Concept preview/);assert.match(script,/No actual upload/);
+ assert.doesNotMatch(script+model,/\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|\blocalStorage\b|\bsessionStorage\b|\bgetUserMedia\b|\bgetDisplayMedia\b|\beval\s*\(|new Function/);
  assert.doesNotMatch(style,/linear-gradient|radial-gradient|conic-gradient/i);
- assert.match(style,/@media\(max-width:670px\)/);
- assert.match(style, /prefers-reduced-motion/);
- const validation=spawnSync(process.execPath,['--check',path.join(ROOT,'demo/app.js')],{encoding:'utf8'});
- assert.equal(validation.status,0,validation.stderr);
+ assert.match(style,/@media\(max-width:800px\)/);assert.match(style,/prefers-reduced-motion/);
+ for(const file of ['app.js','model.js']){const validation=spawnSync(process.execPath,['--check',path.join(ROOT,'demo',file)],{encoding:'utf8'});assert.equal(validation.status,0,validation.stderr);}
+ const m=require('../demo/model');assert.equal(m.classify([]).rank,0);assert.equal(m.classify([m.NOW-3*m.DAY]).rank,1);assert.equal(m.classify([m.NOW-m.GAP]).rank,2);assert.equal(m.classify([m.NOW-1000]).rank,4);assert.equal(m.classify(Array(6).fill(m.NOW)).rank,5);assert.equal(m.classify([],true).rank,6);assert.equal(m.classify([m.NOW-1000,m.NOW-4*m.GAP]).rank,4);
+ const sheet={cells:{A1:'2',A2:'3',B1:'=SUM(A1:A2)',B2:'=B1*2',C1:'=C1',D1:'=1/0'}};assert.equal(m.display(sheet,'B1'),5);assert.equal(m.display(sheet,'B2'),10);assert.equal(m.display(sheet,'C1'),'#ERROR');assert.equal(m.display(sheet,'D1'),'#ERROR');
 });
 test('Root of GitHub Pages opens the public landing page instead of trying private login',()=>{
  const index=read('index.html');

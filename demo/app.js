@@ -1,335 +1,64 @@
 'use strict';
-/*
- * Cricket public interactive showcase.
- * Everything here is fictitious and calculated in memory.
- * No backend/API requests, login, recording, notification or storage.
- */
 (()=>{
- const profiles=Object.freeze({
-  bpo:{
-   name:'Northstar CX',industry:'Customer operations',label:'Interaction',
-   welcome:'A clear view of your customer operations.',
-   metric:'Interactions handled',total:184,quality:94,staff:38,
-   tasks:['Verify the fictional account reference','Confirm the customer request','Follow the approved resolution path','Document the outcome'],
-   routes:[
-    {name:'Order status inquiry',steps:['Verify a fictional order reference','Check the approved status', 'Explain the next update','Document the outcome']},
-    {name:'Refund request',steps:['Verify a fictional order reference','Review the refund policy','Explain eligibility without promising approval','Document the next step']},
-    {name:'Billing question',steps:['Confirm the fictional account','Clarify the invoice question','Check approved billing guidance','Document the resolution']}
-   ],activity:['New contact routed to Inbound','Quality evaluation completed','Outbound follow-up documented'],workflowLabel:'Customer support workflow',
-   refLabel:'Fictional reference',refPlaceholder:'ORDER-DEMO-1042',color:'#1769ad'
-  },
-  health:{
-   name:'Harbor Health',industry:'Clinic administration',label:'Request',
-   welcome:'Administrative requests, coordinated.',
-   metric:'Scheduling requests',total:126,quality:96,staff:21,
-   tasks:['Verify appointment request category','Locate the fictional scheduling queue','Provide an administrative next step','Document an anonymized outcome'],
-   routes:[
-    {name:'Appointment scheduling inquiry',steps:['Select the scheduling inquiry type','Check the fictional availability list','Provide administrative next steps','Document without patient data']},
-    {name:'Appointment link support',steps:['Confirm the support issue category','Check the approved help instructions','Explain how to join the appointment','Document the outcome anonymously']},
-    {name:'Clinic information inquiry',steps:['Identify the requested service','Review published general information','Explain office contact options','Document the result']}
-   ],activity:['Scheduling queue updated','Administrative workflow completed','Staff coordination task created'],workflowLabel:'Scheduling administration',
-   refLabel:'Anonymous demo ticket',refPlaceholder:'DEMO-TICKET-204',color:'#197d88'
-  },
-  agency:{
-   name:'Fable Studio',industry:'Marketing operations',label:'Task',
-   welcome:'Campaign work, without the chaos.',
-   metric:'Campaign tasks',total:73,quality:91,staff:14,
-   tasks:['Identify the fictional client project','Check the creative brief','Follow the campaign approval path','Document the next action'],
-   routes:[
-    {name:'Creative review',steps:['Open the fictional campaign brief','Review creative requirements','Request necessary changes','Document client approval state']},
-    {name:'Client onboarding',steps:['Select the fictional client package','Confirm project deliverables','Assign an internal owner','Document the kickoff action']},
-    {name:'Campaign launch check',steps:['Verify campaign readiness','Review channel requirements','Request stakeholder sign-off','Document the launch decision']}
-   ],activity:['Campaign concept approved','Creative review marked complete','Team task assigned'],workflowLabel:'Campaign workflow',
-   refLabel:'Fictional project code',refPlaceholder:'CAMPAIGN-DEMO-08',color:'#7055a4'
-  }
- });
- const moduleCatalog=[
-  {id:'workflow_builder',name:'Workflow Builder',desc:'Guided tasks, intake and outbound processes',price:400},
-  {id:'quality_control',name:'Quality Control',desc:'Reviews, scorecards and coaching',price:300},
-  {id:'communications',name:'Cricket Connect',desc:'Office chat, voice and video (real app preview)',price:250},
-  {id:'staff_accounts',name:'Staff Accounts',desc:'Individual employee licenses',price:100,perSeat:true}
- ];
- const DEFAULT_ENABLED={workflow_builder:true,quality_control:true,communications:false,staff_accounts:true};
- const contactNames=['Alex Rivera','Morgan Hale','Casey Patel'];
- let state;
- const $=id=>document.getElementById(id);
- const clean=(v,max=200)=>String(v??'').slice(0,max);
- const esc=s=>clean(s,3000).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const html=(s)=>s;
- const prof=()=>profiles[state.industry];
- function createState(industry='bpo'){
-  return {industry,view:'overview',title:null,workflow:0,steps:null,finished:0,lastNote:'',
-   qc:{verification:90,accuracy:95,documentation:92,empathy:88},lastScore:null,
-   seats:8,enabled:{...DEFAULT_ENABLED},selectedContact:0,
-   messages:contactNames.map((_,i)=>[
-    {mine:false,body:['Morning! Are we aligned on the support queue?','Can you review the latest fictional workflow?','I have a demo update ready for the team.'][i],time:'09:41'}
-   ]),brand:profiles[industry].name,accent:profiles[industry].color,
-   audit:['Demo organization initialized','Module preferences loaded (simulation)'],notice:''};
- }
- function setStateIndustry(industry){
-  if(!profiles[industry])return;
-  state=createState(industry);$('industrySelect').value=industry;
-  updateAccent();navigate('overview');
- }
- function updateAccent(){document.documentElement.style.setProperty('--blue',state.accent);}
- function money(value){return new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(value);}
- function total(){
-  return moduleCatalog.reduce((n,m)=>n+(state.enabled[m.id]?(m.perSeat?m.price*state.seats:m.price):0),0);
- }
- function notification(msg){
-  state.notice=msg;
-  const host=$('demoNotice');
-  if(host){host.textContent=msg;host.hidden=false;}
- }
- function navEvents(){
-  $('demoNav').addEventListener('click',e=>{
-   const el=e.target.closest('button[data-view]');
-   if(el)navigate(el.dataset.view);
-  });
-  $('industrySelect').addEventListener('change',e=>setStateIndustry(e.target.value));
-  document.querySelectorAll('[data-industry]').forEach(el=>{
-   el.addEventListener('click',()=>{
-    setStateIndustry(el.dataset.industry);
-    $('preview').scrollIntoView({behavior:'smooth',block:'start'});
-   });
-  });
-  document.querySelectorAll('[data-jump-view]').forEach(el=>{
-   el.addEventListener('click',()=>navigate(el.dataset.jumpView));
-  });
-  $('resetDemo').addEventListener('click',()=>{
-   const industry=state.industry;setStateIndustry(industry);
-   notification('Demo reset. All temporary changes have been cleared.');
-  });
- }
- function navigate(view){
-  const views=['overview','workflows','quality','connect','marketplace','admin'];
-  if(!views.includes(view))return;
-  state.view=view;
-  $('demoNav').querySelectorAll('[data-view]').forEach(el=>{
-   const active=el.dataset.view===view;
-   el.classList.toggle('active',active);
-   if(active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
-  });
-  const titles={overview:'Overview',workflows:'Workflow Builder',quality:'Quality Control',
-    connect:'Cricket Connect',marketplace:'Subscriptions',admin:'Administration'};
-  $('demoBreadcrumb').textContent='Workspace / '+titles[view];
-  const renders={overview,workflows,quality,connect,marketplace,admin};
-  const pane=$('demoPane');
-  pane.innerHTML=renders[view]();
-  const alert=document.createElement('div');
-  alert.id='demoNotice';alert.className='inline-status';alert.hidden=!state.notice;
-  alert.textContent=state.notice;
-  pane.append(alert);state.notice='';
-  const wire={overview:wireOverview,workflows:wireWorkflows,quality:wireQuality,
-    connect:wireConnect,marketplace:wireMarketplace,admin:wireAdmin};
-  wire[view]();
- }
- function section(title,lead,button=''){
-  return '<div class="pane-title"><div><h2>'+esc(title)+'</h2><p class="lede">'+esc(lead)+'</p></div>'+button+'</div>';
- }
- function overview(){
-  const p=prof();
-  const bars=[48,62,55,79,69,89,77].map((h,i)=>'<div><span style="height:'+Math.min(100,h+state.finished*3)+'%"></span></div>').join('');
-  const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>'<span>'+x+'</span>').join('');
-  return section('Welcome to '+state.brand+'.',p.welcome+' This workspace changes with your business.',
-   '<button class="pane-action" id="goFlow">Run a sample workflow →</button>')+
-   '<div class="data-grid"><article class="metric"><span>'+esc(p.metric)+'</span><strong>'+(p.total+state.finished)+'</strong><small>Fictional activity</small></article>'+
-   '<article class="metric"><span>Quality score</span><strong>'+esc(state.lastScore??p.quality)+'%</strong><small>Illustrative evaluation</small></article>'+
-   '<article class="metric"><span>Team members</span><strong>'+p.staff+'</strong><small>Demo organization</small></article></div>'+
-   '<div class="overview-columns"><section class="panel"><div class="panel-head"><h3>Activity overview</h3><small>Example week</small></div>'+
-   '<div class="bar-chart" aria-label="Illustrative bar chart">'+bars+'</div><div class="chart-labels">'+days+'</div></section>'+
-   '<section class="panel"><div class="panel-head"><h3>Recent activity</h3><span class="pill blue">Simulated</span></div><ul class="activity">'+
-   [...(state.finished?['Sample route completed']:[]),...p.activity].slice(0,4)
-    .map((x,i)=>'<li><span class="activity-icon">'+['◇','◎','✉','▦'][i%4]+'</span><div><strong>'+esc(x)+'</strong><p>Illustrative workspace activity · '+(i+1)*7+' min ago</p></div></li>').join('')+
-   '</ul></section></div>';
- }
- function wireOverview(){$('goFlow').addEventListener('click',()=>navigate('workflows'));}
- function route(){return prof().routes[state.workflow]||prof().routes[0];}
- function currentSteps(){return state.steps||route().steps;}
- function workflows(){
-  const p=prof(),steps=currentSteps();
-  const options=p.routes.map((r,i)=>'<option value="'+i+'" '+(state.workflow===i?'selected':'')+'>'+esc(r.name)+'</option>').join('');
-  const list=steps.map((x,i)=>'<li><span class="step-count">'+(i+1)+'</span><span>'+esc(x)+'</span><button type="button" data-remove-step="'+i+'" aria-label="Remove step '+(i+1)+'">×</button></li>').join('');
-  return section(p.workflowLabel,'Build and run an illustrative workflow. No customer records are created.')+
-   '<div class="workflow-layout"><section class="panel"><div class="panel-head"><h3>Workflow editor</h3><span class="pill blue">Editable in demo</span></div>'+
-   '<div class="field"><label for="wfTemplate">Starter template</label><select id="wfTemplate">'+options+'</select></div>'+
-   '<ol class="step-list" id="wfSteps">'+list+'</ol>'+
-   '<div class="field" style="margin-top:20px"><label for="wfNewStep">Add a custom step</label>'+
-   '<div style="display:flex;gap:9px"><input id="wfNewStep" maxlength="120" placeholder="Describe the next action"><button class="pane-action" id="wfAdd" type="button">Add</button></div></div>'+
-   '<p class="muted">Steps are editable in this browser session only.</p></section>'+
-   '<section class="panel"><div class="panel-head"><h3>Run the workflow</h3><span class="pill gray">Safe sandbox</span></div>'+
-   '<form id="wfRun"><div class="field"><label for="wfRef">'+esc(p.refLabel)+'</label><input id="wfRef" maxlength="50" placeholder="'+esc(p.refPlaceholder)+'" required></div>'+
-   '<div class="field"><label for="wfOutcome">Outcome</label><select id="wfOutcome"><option>Resolved</option><option>Follow-up required</option><option>Escalated</option></select></div>'+
-   '<button class="pane-action strong" type="submit">Complete sample route</button></form>'+
-   '<h3 style="margin:26px 0 11px">Generated note</h3>'+
-   '<div class="result-box" id="wfResult">'+esc(state.lastNote)+'</div>'+
-   '<button class="pane-action" type="button" id="wfCopy" style="margin-top:12px" '+(state.lastNote?'':'disabled')+'>Copy documentation</button>'+
-   '</section></div>';
- }
- function wireWorkflows(){
-  $('wfTemplate').addEventListener('change',e=>{state.workflow=Number(e.target.value);state.steps=null;state.lastNote='';navigate('workflows');});
-  $('wfAdd').addEventListener('click',()=>{
-   const value=$('wfNewStep').value.trim();
-   if(!value)return notification('Enter a step description first.');
-   const steps=[...currentSteps()];
-   if(steps.length>=12)return notification('The demo supports up to 12 steps.');
-   steps.push(clean(value,120));state.steps=steps;navigate('workflows');
-  });
-  $('wfSteps').addEventListener('click',e=>{
-   const el=e.target.closest('button[data-remove-step]');
-   if(!el)return;
-   if(currentSteps().length<=1)return notification('A workflow requires at least one step.');
-   const steps=[...currentSteps()];
-   steps.splice(Number(el.dataset.removeStep),1);
-   state.steps=steps;navigate('workflows');
-  });
-  $('wfRun').addEventListener('submit',e=>{
-   e.preventDefault();const ref=$('wfRef').value.trim(),outcome=$('wfOutcome').value;
-   if(!ref)return;
-   state.lastNote='Demo '+prof().label.toLowerCase()+' '+ref+': '+route().name+'. '+
-    currentSteps().length+' guided steps reviewed; outcome: '+outcome+'. Fictional training record only.';
-   state.finished++;
-   state.audit.unshift('Completed simulated workflow '+route().name);
-   navigate('workflows');notification('Workflow completed — note generated in memory only.');
-  });
-  $('wfCopy').addEventListener('click',async()=>{
-   if(!state.lastNote)return;
-   try{await navigator.clipboard.writeText(state.lastNote);notification('Sample note copied.');}
-   catch(_){notification('Clipboard unavailable in this browser. Select the note text to copy.');}
-  });
- }
- function averageScore(){
-  const vals=Object.values(state.qc);
-  return Math.round(vals.reduce((sum,n)=>sum+n,0)/vals.length);
- }
- function quality(){
-  const fields=[['verification','Process compliance'],['accuracy','Accuracy'],['documentation','Documentation'],['empathy','Communication']];
-  const score=averageScore();
-  return section('Quality Control','Review a fictional case and see how the scorecard updates as you evaluate each criterion.')+
-   '<div class="score-layout"><section class="panel"><div class="panel-head"><h3>Sample evaluation</h3><span class="pill gray">TRAINING ONLY</span></div>'+
-   '<p class="muted" style="margin-bottom:18px">Case DEMO-QC-014 · Jordan Demo · '+esc(prof().industry)+'</p><div class="criteria">'+
-   fields.map(([key,label])=>'<div class="criterion"><div class="criterion-header"><strong>'+esc(label)+'</strong><output id="out_'+key+'">'+state.qc[key]+' / 100</output></div>'+
-    '<input type="range" min="0" max="100" step="5" value="'+state.qc[key]+'" data-score="'+key+'" aria-label="'+esc(label)+' score"></div>').join('')+
-   '</div><button type="button" id="qcSave" class="pane-action strong" style="margin-top:22px">Complete sample review</button></section>'+
-   '<section class="panel"><div class="panel-head"><h3>Overall quality score</h3><span class="pill blue">Real-time calculation</span></div>'+
-   '<div class="score-display"><strong id="overallScore">'+score+'%</strong><small>Average of four criteria</small></div>'+
-   '<div class="score-track"><div id="scoreProgress" style="width:'+score+'%"></div></div>'+
-   '<p class="muted">Modify the sliders to experience a live scorecard. The result stays in this demo only.</p>'+
-   '<div class="result-box" style="margin-top:27px">'+
-    (state.lastScore==null?'No completed review yet. Select a score and choose “Complete sample review”.':
-     'Sample evaluation saved locally in memory. Current illustrative quality score: '+state.lastScore+'%.')+
-   '</div></section></div>';
- }
- function wireQuality(){
-  document.querySelectorAll('[data-score]').forEach(range=>range.addEventListener('input',()=>{
-   const k=range.dataset.score;state.qc[k]=Number(range.value);
-   $('out_'+k).textContent=state.qc[k]+' / 100';
-   $('overallScore').textContent=averageScore()+'%';
-   $('scoreProgress').style.width=averageScore()+'%';
-  }));
-  $('qcSave').addEventListener('click',()=>{
-   state.lastScore=averageScore();
-   state.audit.unshift('Sample QC review completed: '+state.lastScore+'%');
-   navigate('quality');notification('Training scorecard updated (not stored).');
-  });
- }
- function connect(){
-  const colleague=contactNames[state.selectedContact],chat=state.messages[state.selectedContact];
-  return section('Cricket Connect','Explore an illustrative conversation. Real-time messaging, camera and calls require the authenticated Cricket app.')+
-   '<div class="connect-preview"><aside class="chat-contacts"><h3>COLLEAGUES</h3>'+
-   contactNames.map((n,i)=>'<button type="button" data-contact="'+i+'" class="'+(state.selectedContact===i?'active':'')+'"><span class="contact-avatar">'+esc(n.split(' ').map(w=>w[0]).join(''))+'</span>'+esc(n)+'</button>').join('')+
-   '</aside><div class="chat-box"><div class="chat-top"><div><strong>'+esc(colleague)+'</strong><br><small>Simulated direct message</small></div>'+
-   '<div class="chat-actions"><button type="button" data-demo-call="voice">☎ Voice</button><button type="button" data-demo-call="video">▣ Video</button></div></div>'+
-   '<div class="chat-history" id="chatHistory" aria-label="Demo conversation">'+chat.map(m=>'<div class="chat-bubble'+(m.mine?' mine':'')+'">'+esc(m.body)+'<small>'+esc(m.time)+' · Fictional</small></div>').join('')+'</div>'+
-   '<form class="chat-compose" id="chatCompose"><input id="chatInput" maxlength="280" aria-label="Write a simulated message" placeholder="Type an example message…" required><button type="submit">Send →</button></form></div></div>'+
-   '<p class="muted" id="callNotice" style="margin-top:16px">No real employee is contacted in this public demo. This preview does not access your microphone, camera or screen.</p>';
- }
- function wireConnect(){
-  document.querySelectorAll('[data-contact]').forEach(b=>b.addEventListener('click',()=>{
-   state.selectedContact=Number(b.dataset.contact);navigate('connect');
-  }));
-  document.querySelectorAll('[data-demo-call]').forEach(b=>b.addEventListener('click',()=>{
-   const kind=b.dataset.demoCall==='video'?'video':'voice';
-   $('callNotice').textContent='Preview only: '+kind+' calling uses browser WebRTC in the authenticated Connect app. No call or device access was started here.';
-   notification('No '+kind+' call started. This is a fictional sales demo.');
-  }));
-  $('chatCompose').addEventListener('submit',e=>{
-   e.preventDefault();
-   const input=$('chatInput'),text=clean(input.value.trim(),280);
-   if(!text)return;
-   const now=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
-   state.messages[state.selectedContact].push({mine:true,body:text,time:now});
-   state.messages[state.selectedContact].push({mine:false,body:'Thanks! This is a scripted demo reply, not a real employee.',time:now});
-   navigate('connect');notification('Message simulated on this page. Nothing was sent.');
-   $('chatHistory').scrollTop=$('chatHistory').scrollHeight;
-  });
- }
- function marketplace(){
-  const fields=moduleCatalog.map(m=>'<label class="module-option"><input type="checkbox" data-module="'+m.id+'" '+(state.enabled[m.id]?'checked':'')+
-   (m.id==='staff_accounts'?' disabled aria-label="Staff Accounts are required"':'')+
-   '><span><strong>'+esc(m.name)+'</strong><small>'+esc(m.desc)+'</small></span><span class="module-price">'+money(m.price)+(m.perSeat?'/seat':'/mo')+'</span></label>').join('');
-  return section('Your module marketplace','Configure a sample monthly subscription. Prices are draft ideas, not purchasable plans.')+
-   '<div class="market-layout"><section class="panel"><div class="panel-head"><h3>Choose your modules</h3><span class="pill gray">Preview pricing</span></div>'+
-   '<div class="module-config">'+fields+'</div>'+
-   '<div class="field" style="margin-top:23px"><label for="seatCount">Staff accounts ('+state.seats+')</label><input id="seatCount" type="range" min="1" max="30" value="'+state.seats+'" step="1"></div>'+
-   '<p class="muted">Analytics, Case Management and Workforce do not have final prices yet and are excluded from this subtotal.</p></section>'+
-   '<aside class="invoice-card"><h3>Subscription estimate</h3><div id="invoiceRows">'+invoiceRows()+'</div>'+
-   '<div class="invoice-total"><strong id="invoiceTotal">'+money(total())+'</strong><span>per month*</span></div>'+
-   '<p class="invoice-note">*Illustrative USD prices only. The real product does not yet have active billing or automatic subscriptions. This is not an offer or invoice.</p>'+
-   '<button id="showPricing" class="pane-action" type="button" style="margin-top:13px;width:100%">View configuration summary</button></aside></div>';
- }
- function invoiceRows(){
-  return moduleCatalog.filter(m=>state.enabled[m.id]).map(m=>'<div class="invoice-row"><span>'+esc(m.name)+(m.perSeat?' × '+state.seats:'')+'</span><b>'+money(m.perSeat?state.seats*m.price:m.price)+'</b></div>').join('');
- }
- function wireMarketplace(){
-  document.querySelectorAll('[data-module]').forEach(input=>input.addEventListener('change',()=>{
-   if(input.dataset.module==='staff_accounts'){input.checked=true;return;}
-   state.enabled[input.dataset.module]=input.checked;
-   $('invoiceRows').innerHTML=invoiceRows();
-   $('invoiceTotal').textContent=money(total());
-   state.audit.unshift((input.checked?'Enabled ':'Disabled ')+input.dataset.module+' (simulated)');
-  }));
-  $('seatCount').addEventListener('input',e=>{
-   state.seats=Number(e.target.value);
-   const label=document.querySelector('label[for="seatCount"]');
-   if(label)label.textContent='Staff accounts ('+state.seats+')';
-   $('invoiceRows').innerHTML=invoiceRows();
-   $('invoiceTotal').textContent=money(total());
-  });
-  $('showPricing').addEventListener('click',()=>{
-   notification('Sample monthly subtotal: '+money(total())+'. This is not a real subscription or charge.');
-  });
- }
- function admin(){
-  const people=['Jordan Demo — Administrator','Alex Rivera — Agent','Morgan Hale — Quality reviewer','Casey Patel — Agent'];
-  const swatches=['#1769ad','#197d88','#7055a4','#32664d'];
-  return section('Client administration','Illustrative settings for the fictional '+prof().industry.toLowerCase()+' organization.')+
-   '<div class="admin-layout"><section class="panel"><div class="panel-head"><h3>Workspace identity</h3><span class="pill gray">Client admin</span></div>'+
-   '<div class="field"><label for="brandName">Organization name</label><input id="brandName" maxlength="44" value="'+esc(state.brand)+'"></div>'+
-   '<span class="field-label">Brand accent color</span><div class="swatches" id="colorSwatches">'+
-   swatches.map(c=>'<button type="button" data-accent="'+c+'" class="'+(c===state.accent?'selected':'')+'" aria-label="Choose accent '+c+'" style="background:'+c+'"></button>').join('')+
-   '</div><button class="pane-action strong" id="saveBrand" type="button">Apply branding</button>'+
-   '<h3 style="margin:27px 0 14px">Team roles</h3><ul class="audit-log">'+people.map(n=>'<li><strong>'+esc(n)+'</strong></li>').join('')+'</ul>'+
-   '</section><section class="panel"><div class="panel-head"><h3>Platform activity</h3><span class="pill gray">Simulated</span></div>'+
-   '<ul class="audit-log">'+state.audit.slice(0,8).map(a=>'<li><strong>'+esc(a)+'</strong><br><small>Demo session · no server storage</small></li>').join('')+'</ul>'+
-   '<div class="result-box" style="margin-top:25px">Real Cricket separates platform administration from each office administrator. Role and module permissions are enforced by the backend—not by this showcase.</div></section></div>';
- }
- function wireAdmin(){
-  document.querySelectorAll('[data-accent]').forEach(b=>b.addEventListener('click',()=>{
-   state.accent=b.dataset.accent;updateAccent();
-   document.querySelectorAll('[data-accent]').forEach(x=>x.classList.toggle('selected',x===b));
-  }));
-  $('saveBrand').addEventListener('click',()=>{
-   const value=$('brandName').value.trim();
-   if(!value)return notification('Enter an organization name.');
-   state.brand=clean(value,44);state.audit.unshift('Demo branding changed');
-   navigate('admin');notification('Branding updated for this browser session only.');
-  });
- }
- function init(){
-  state=createState();
-  navEvents();updateAccent();navigate('overview');
- }
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});
- else init();
+ const $=id=>document.getElementById(id),M=window.CricketDemo,stage=$('stage'),desk=$('desktop'),modal=$('modal');
+ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const titles={overview:'My Apps',lists:'Cricket Lists',cloud:'Cricket Cloud',teams:'Cricket Teams / Connect',crm:'Cricket CRM',flow:'Flow Dialler',shifts:'Shift tracker',analytics:'Live call operations',workflows:'Guided workflows',admin:'Workspace settings'};
+ const concepts=new Set(['lists','cloud']),workers=['Alex','Jamie','Sam','Riley','Morgan'],outcomes=['No answer','Voicemail','Conversation','Not interested','Qualified','Meeting booked','Do not contact'];
+ const themeNames=['midnight','ocean','forest','graphite','plum','sand','daylight'];
+ const seed=()=>({view:'flow',theme:'midnight',showResearch:true,showQuo:true,axis:'columns',width:55,order:['crm','research','quo'],worker:'',chosen:'Alex',started:0,logs:[],current:null,call:'idle',disposition:'Conversation',notes:'',crmTab:'Lists',list:'global',only:false,search:'',prospects:[
+ {id:'p1',name:'Example Studio',contact:'Avery Example',region:'Chicago, IL',industry:'Creative agency',phone:'3125550101',list:'Chicago agencies',history:[],stage:'New'},
+ {id:'p2',name:'Sample Design Co.',contact:'Jordan Sample',region:'Chicago, IL',industry:'Design agency',phone:'3125550102',list:'Chicago agencies',history:[],stage:'New'},
+ {id:'p3',name:'Demo Creative',contact:'Taylor Demo',region:'Austin, TX',industry:'Marketing agency',phone:'5125550103',list:'Austin agencies',history:[M.NOW-3*M.DAY],stage:'Contacted'},
+ {id:'p4',name:'Fictional Media',contact:'Casey Fiction',region:'Austin, TX',industry:'Marketing agency',phone:'5125550104',list:'Austin agencies',history:[M.NOW-M.GAP-60000],stage:'Contacted'},
+ {id:'p5',name:'Preview Digital',contact:'Robin Preview',region:'Chicago, IL',industry:'Digital agency',phone:'3125550105',list:'Chicago agencies',history:[M.NOW-60000],stage:'Contacted'},
+ {id:'p6',name:'Archive Agency',contact:'Drew Archive',region:'Austin, TX',industry:'Design agency',phone:'5125550106',list:'Austin agencies',history:Array.from({length:6},(_,i)=>M.NOW-(i+2)*2*M.DAY),stage:'Contacted'}],
+ sheets:[{name:'Campaign tracker',cells:{A1:'Company',B1:'Calls',C1:'Connects',D1:'Meetings',A2:'Example Studio',B2:'12',C2:'5',D2:'2',A3:'Sample Design',B3:'8',C3:'3',D3:'1',A4:'Demo Creative',B4:'10',C4:'4',D4:'1',A5:'TOTAL',B5:'=SUM(B2:B4)',C5:'=SUM(C2:C4)',D5:'=SUM(D2:D4)'}},{name:'Tasks',cells:{A1:'Task',B1:'Owner',C1:'Status',A2:'Review sample list',B2:'Alex',C2:'Open',A3:'Update playbook',B3:'Jamie',C3:'Done'}}],sheet:0,cell:'A1',folder:'',files:[{id:1,name:'Campaigns',type:'folder',parent:''},{id:2,name:'Team resources',type:'folder',parent:''},{id:3,name:'Welcome to Cricket.txt',type:'file',parent:'',body:'This is a fictional sample document. No cloud storage is connected.'},{id:4,name:'Calling playbook.txt',type:'file',parent:'Campaigns',body:'Example only: introduce your business clearly, confirm permission, respect objections, and document the outcome.'},{id:5,name:'Team handbook.txt',type:'file',parent:'Team resources',body:'Example team handbook. Use approved workflows and authorized data.'}],nextFile:6,peer:'Jamie',messages:{Jamie:[{from:'Jamie',text:'The sample campaign list is ready for review.'},{from:'You',text:'Thanks! I will check the Global List.'}],Sam:[{from:'Sam',text:'I am reviewing the fictional playbook.'}],Riley:[]},announcements:['Welcome to the Northstar demo workspace.'],step:0,crmImported:false});
+ let s=seed();const requested=new URLSearchParams(location.search).get('view');if(Object.hasOwn(titles,requested))s.view=requested;
+ const notice=t=>$('shell-status').textContent=t;
+ const button=(label,action,cls='',extra='')=>'<button type="button" class="'+cls+'" data-action="'+action+'" '+extra+'>'+label+'</button>';
+ const field=(label,body)=>'<label class="field">'+label+body+'</label>';
+ const panel=(title,body,cls='')=>'<section class="panel '+cls+'"><h2>'+title+'</h2>'+body+'</section>';
+ const metrics=items=>'<div class="metrics">'+items.map(([label,value,detail])=>'<article><span>'+label+'</span><strong>'+value+'</strong><small>'+detail+'</small></article>').join('')+'</div>';
+ const phone=p=>'+1 ('+p.phone.slice(0,3)+') 555-'+p.phone.slice(-4);
+ const opt=(value,label,selected)=>'<option value="'+esc(value)+'"'+(value===selected?' selected':'')+'>'+esc(label)+'</option>';
+ const table=(head,rows)=>'<div class="tablewrap"><table><thead><tr>'+head.map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+ const tagged=(label,rank)=>'<span class="priority p'+rank+'">'+esc(label)+'</span>';
+ const all=()=>{const map=new Map();for(const p of s.prospects){if(!map.has(p.phone))map.set(p.phone,p);}return [...map.values()];};
+ const queue=()=>{let a=s.list==='global'?all():s.prospects.filter(p=>p.list===s.list);if(s.list==='followups')a=all().filter(p=>p.history.length);const seen=new Set();return a.filter(p=>{if(seen.has(p.phone))return false;seen.add(p.phone);return true;}).map(p=>({p,q:M.classify(p.history,p.blocked||p.stage==='Meeting booked')})).filter(({p,q})=>(!s.only||q.rank<=2)&&(!s.search||[p.name,p.contact,p.phone,p.region].join(' ').toLowerCase().includes(s.search.toLowerCase()))).sort((a,b)=>a.q.rank-b.q.rank||(a.q.next-b.q.next)||a.q.count-b.q.count);};
+ const go=view=>{if(!Object.hasOwn(titles,view))return;s.view=view;render();};
+ const appCard=(name,desc,view,icon,concept=false)=>'<button type="button" class="app-tile" data-view="'+view+'"><span class="app-icon">'+icon+'</span><span><b>'+name+'</b><small>'+desc+'</small></span><span class="tag">'+(concept?'Concept':'Open')+'</span></button>';
+ function overview(){return '<div class="welcome"><span class="eyebrow">OPERATIONS OVERVIEW</span><h2>Welcome to Cricket.</h2><p>Your applications, team and calling workspace in one place.</p>'+button('Open Flow Dialler →','open-flow','primary')+'</div>'+metrics([['Calls documented',s.logs.length,'Your sample activity'],['Active worker',esc(s.worker||'—'),'Local shift'],['Global prospects',all().length,'Unique fictional numbers']])+'<h2 class="section-title">My Apps</h2><div class="apps">'+appCard('Cricket Lists','Editable spreadsheets','lists','▤',true)+appCard('Cricket Cloud','File manager concept','cloud','☁',true)+appCard('Cricket Teams','Team Hub and Connect','teams','◉')+appCard('Cricket CRM','Lists, prospects and reports','crm','▥')+appCard('Flow Dialler','Desktop calling workspace','flow','☎')+appCard('Shift tracker','Named worker clock-in','shifts','◷')+appCard('Live operations','Call activity and outcomes','analytics','▥')+appCard('Workflows','Guided documentation','workflows','◇')+'</div>';}
+ function listView(){const sh=s.sheets[s.sheet],letters='ABCDEFGH'.split('');return '<div class="info">Interactive spreadsheet concept · basic formulas and editing; not a production file editor.</div><section class="panel sheet-panel"><div class="toolbar"><strong>'+esc(sh.name)+'</strong><span class="spacer"></span>'+button('+ New sheet','new-sheet')+button('Clear cell','clear-cell')+'</div><div class="ribbon"><b>Home</b><span>Formulas: SUM · AVERAGE · COUNT · + − × ÷</span></div><div class="formula"><b>'+esc(s.cell)+'</b><label for="formula-input">fx</label><input id="formula-input" aria-label="Cell formula or value" value="'+esc(sh.cells[s.cell]||'')+'" maxlength="200">'+button('Apply','apply-cell')+'</div><div class="sheet-scroll"><table class="sheet"><thead><tr><th>#</th>'+letters.map(c=>'<th scope="col">'+c+'</th>').join('')+'</tr></thead><tbody>'+Array.from({length:20},(_,i)=>'<tr><th scope="row">'+(i+1)+'</th>'+letters.map(c=>{const ref=c+(i+1);return '<td><button type="button" class="'+(ref===s.cell?'selected-cell':'')+'" data-cell="'+ref+'" aria-label="'+ref+': '+esc(M.display(sh,ref))+'">'+esc(M.display(sh,ref))+'</button></td>';}).join('')+'</tr>').join('')+'</tbody></table></div><div class="sheet-tabs">'+s.sheets.map((x,i)=>'<button data-sheet="'+i+'" aria-pressed="'+(i===s.sheet)+'">'+esc(x.name)+'</button>').join('')+'</div><p class="muted">Select a cell, edit in the formula bar, then Apply or press Enter. Try =SUM(B2:B4). Changes are local and reset on refresh.</p></section>';}
+ function cloud(){const files=s.files.filter(f=>f.parent===s.folder);return '<div class="info">Cloud concept preview · fictional files only. No actual upload, sharing or cloud storage.</div><div class="toolbar"><b>My files / '+esc(s.folder||'Home')+'</b><span class="spacer"></span>'+button('Home','cloud-home')+button('+ New folder','new-folder','primary')+'</div>'+panel('Files',table(['Name','Type','Actions'],files.map(f=>['<span class="file-icon">'+(f.type==='folder'?'▰':'▤')+'</span> '+esc(f.name),f.type==='folder'?'Folder':'Sample text document',button(f.type==='folder'?'Open folder':'Preview','file-open','', 'data-id="'+f.id+'"')+' '+button('Rename','file-rename','', 'data-id="'+f.id+'"')]))+(files.length?'':'<p class="muted">This folder is empty.</p>'));}
+ function teams(){const peers=['Jamie','Sam','Riley'];return '<div class="info">Teams combines the Team Hub and Connect experience in this simulation. No real employee is contacted.</div><div class="team-layout">'+panel('People',peers.map(p=>'<button class="person-row" data-peer="'+p+'" aria-pressed="'+(p===s.peer)+'"><span class="avatar">'+p[0]+'</span><span><b>'+p+'</b><small>Example colleague</small></span><i class="dot"></i></button>').join(''))+panel(esc(s.peer)+' · Messages','<div class="messages">'+s.messages[s.peer].map(m=>'<div class="message '+(m.from==='You'?'mine':'')+'"><small>'+esc(m.from)+'</small><p>'+esc(m.text)+'</p></div>').join('')+'</div><form id="message-form" class="compose"><label class="sr" for="message-input">Sample message</label><input id="message-input" maxlength="200" required placeholder="Write a fictional message"><button class="primary" type="submit">Send locally</button></form>')+'</div>'+panel('Office announcements',s.announcements.map(a=>'<p class="announcement">'+esc(a)+'</p>').join('')+'<form id="announce-form" class="compose"><label class="sr" for="announce-input">Sample announcement</label><input id="announce-input" required maxlength="120" placeholder="Write a fictional announcement"><button type="submit">Post locally</button></form>');}
+ function crm(){const tabs=['Lists','Prospects','Sales pipeline','Outreach tracker','Follow-ups','Clients & campaigns'];let body='';if(s.crmTab==='Lists'){const groups=[...new Set(s.prospects.map(p=>p.list))];body=panel('Global List','<p>Every imported list shares phone history and attempt limits.</p>'+button('Open Global List →','global','primary'))+panel('Imported lists','<div class="toolbar">'+button('+ Import sample list','import-list','primary')+'<span class="muted">No file upload. Add fictional records including a duplicate.</span></div>'+table(['List','Records','Action'],groups.map(g=>[esc(g),s.prospects.filter(p=>p.list===g).length,button('Open calling list','open-list','', 'data-list="'+esc(g)+'"')])));}else if(s.crmTab==='Prospects'||s.crmTab==='Follow-ups'){body=panel(s.crmTab,table(['Company','Contact','Phone','Stage','Attempts','Priority'],all().filter(p=>s.crmTab!=='Follow-ups'||p.history.length).map(p=>{const q=M.classify(p.history,p.blocked);return [esc(p.name),esc(p.contact),phone(p),esc(p.stage),q.count+'/6',tagged(q.label,q.rank)];})));}else if(s.crmTab==='Sales pipeline'){body='<div class="pipeline">'+['New','Contacted','Qualified','Meeting booked'].map(k=>panel(k,all().filter(p=>p.stage===k).map(p=>'<div class="pipeline-card">'+esc(p.name)+'<small>'+esc(p.contact)+'</small></div>').join('')||'<p class="muted">No sample records</p>')).join('')+'</div>';}else if(s.crmTab==='Outreach tracker'){body=logs();}else body=panel('Example campaigns',table(['Campaign','Client','Status'],[['Chicago agencies','Northstar example','Active'],['Austin agencies','Northstar example','Active']]));return '<div class="tabs">'+tabs.map(t=>'<button data-crm-tab="'+esc(t)+'" aria-pressed="'+(s.crmTab===t)+'">'+esc(t)+'</button>').join('')+'</div>'+body;}
+ function logs(){return panel('Documented call activity',s.logs.length?table(['Worker','Company','Outcome','Notes'],s.logs.map(l=>[esc(l.worker),esc(l.company),esc(l.outcome),esc(l.notes)])):'<p class="muted">No sample calls yet. Open Flow Dialler, clock in and document a fictional call.</p>');}
+ function flowMain(){const rows=queue(),p=s.prospects.find(x=>x.id===s.current);if(!p)return '<div class="toolbar wrap">'+field('Calling list','<select id="call-list">'+opt('global','Global List — all imported lists',s.list)+opt('followups','All follow-ups',s.list)+[...new Set(s.prospects.map(x=>x.list))].map(x=>opt(x,x,s.list)).join('')+'</select>')+field('Search','<input id="queue-search" value="'+esc(s.search)+'" placeholder="Name, company, phone…">')+'<label class="check"><input type="checkbox" id="dialable" '+(s.only?'checked':'')+'> Dialable only</label>'+button('Start working ▶','start','green')+'</div><div class="subline">6 lifetime · 2 per UTC day · alternate days · 3h between same-day attempts</div>'+table(['Call','Priority','Attempts','Contact / Account','Region','Phone'],rows.map(({p,q})=>[button('Prepare','prepare','', 'data-id="'+p.id+'" '+(q.rank>2?'disabled':'')),tagged(q.label,q.rank),q.count+'/6',esc(p.contact)+'<small>'+esc(p.name)+'</small>',esc(p.region),phone(p)]))+'<p class="muted">'+rows.length+' unique prospects in view · Sample clock fixed at 7 Dec 2026, 15:00 UTC.</p>';
+ return '<div class="toolbar wrap"><span class="tag">'+esc(s.call==='idle'?'Prepared':s.call==='ringing'?'Simulated ringing':'Simulated completed')+'</span><b>'+esc(p.name)+'</b><span class="spacer"></span>'+button('End session','end','danger')+'</div><div class="call-session"><div>'+panel('Prospect', '<h3>'+esc(p.contact)+'</h3><p>'+esc(p.name)+'</p><p>'+phone(p)+'</p><p>'+esc(p.region)+'</p><p>'+esc(p.industry)+'</p>')+panel('History','<p>'+p.history.length+' of 6 attempts</p>')+'</div><div>'+panel('Calling playbook','<p>Example script: introduce yourself, explain the purpose of the call, ask whether the prospect is available, and respect their response.</p><p class="muted">Fictional playbook, not your production script.</p>')+panel('Call outcome',button('Call prospect (simulate)','dial','green',s.call!=='idle'?'disabled':'')+' '+button('Complete sample call','complete','',s.call!=='ringing'?'disabled':'')+' '+button('Force stop / reset','force','danger',s.call!=='ringing'?'disabled':'')+field('Disposition','<select id="outcome">'+outcomes.map(o=>opt(o,o,s.disposition)).join('')+'</select>')+field('Call notes','<textarea id="call-notes" maxlength="500" placeholder="Fictional notes only">'+esc(s.notes)+'</textarea>')+button('Save & next','save','primary',s.call!=='completed'?'disabled':'')+' '+button('Save & pause','save-pause','',s.call!=='completed'?'disabled':''))+'</div></div>';}
+ function research(){const p=s.prospects.find(x=>x.id===s.current);return '<div class="pane-head"><b>BBB research</b>'+button('Hide','toggle-research')+'</div><div class="research-body"><span class="research-brand">Business profile</span><small>SIMULATED BBB PANEL</small><h3>'+esc(p?.name||'Prospect research')+'</h3><p>'+esc(p?.region||'Select a fictional prospect to preview its profile.')+'</p><div class="research-rule"></div><b>Business details</b><p>'+esc(p?.industry||'Example business category')+'</p><p>Public directory preview · No third-party site loaded.</p></div>';}
+ function quo(){const p=s.prospects.find(x=>x.id===s.current);return '<div class="pane-head"><b>Quo</b>'+button('Hide','toggle-quo')+'</div><div class="quo-body"><span class="tag">Simulated line</span><h3>'+esc(s.call==='ringing'?'Calling…':s.call==='completed'?'Call completed':'Ready to call')+'</h3><p>'+esc(p?.name||'No prospect selected')+'</p><div class="number">'+(p?phone(p):'—')+'</div><div class="keypad">'+Array.from('123456789*0#').map(x=>'<span>'+x+'</span>').join('')+'</div>'+button(s.call==='ringing'?'End sample call':'Simulate call',s.call==='ringing'?'complete':'dial',s.call==='ringing'?'danger':'green',(!p||s.call==='completed')?'disabled':'')+'<p class="muted">No connection, microphone or telephone action.</p></div>';}
+ function flow(){const blocks={crm:'<div class="dock-pane crm-pane"><div class="pane-head"><b>Cricket · Flow Dialler</b><span class="tag">Local</span></div><div class="pane-body">'+flowMain()+'</div></div>',research:'<div class="dock-pane research-pane">'+research()+'</div>',quo:'<div class="dock-pane quo-pane">'+quo()+'</div>'};const keys=s.order.filter(x=>x==='crm'||x==='research'&&s.showResearch||x==='quo'&&s.showQuo);return '<div class="dock '+(s.axis==='rows'?'stacked':'')+'" style="--main:'+s.width+'%">'+keys.map(k=>blocks[k]).join('')+'</div>';}
+ function shifts(){return '<div class="split">'+panel('Work as',workers.map(w=>'<button class="person-row" data-worker="'+w+'" aria-pressed="'+(w===s.chosen)+'" '+(s.worker?'disabled':'')+'><span class="avatar">'+w[0]+'</span><b>'+w+'</b></button>').join('')+'<div class="shift-time" id="shift-time">'+(s.worker?'00:00:00':'—')+'</div><p>'+esc(s.worker?'Clocked in as '+s.worker:'Choose a fictional worker')+'</p>'+button('Clock in','clock-in','green',s.worker?'disabled':'')+' '+button('Clock out','clock-out','danger',!s.worker?'disabled':''))+panel('Outbound performance',table(['Worker','Calls','Conversations'],workers.map(w=>[w,s.logs.filter(l=>l.worker===w).length,s.logs.filter(l=>l.worker===w&&['Conversation','Qualified','Meeting booked'].includes(l.outcome)).length])))+'</div>'+logs();}
+ function analytics(){const connects=s.logs.filter(l=>['Conversation','Qualified','Meeting booked'].includes(l.outcome)).length;return metrics([['Dials',s.logs.length,'Sample documented calls'],['Conversations',connects,'Sample outcomes'],['Meetings',s.logs.filter(l=>l.outcome==='Meeting booked').length,'Not actual bookings'],['Clocked in',s.worker?1:0,'Local simulation']])+panel('Live team',table(['Worker','Status','Dials'],workers.map(w=>[w,w===s.worker?'Clocked in':'Offline',s.logs.filter(l=>l.worker===w).length])))+panel('Outcome distribution',outcomes.map(o=>{const n=s.logs.filter(l=>l.outcome===o).length;return '<div class="bar-row"><span>'+o+'</span><div class="track"><i style="width:'+(s.logs.length?n/s.logs.length*100:0)+'%"></i></div><b>'+n+'</b></div>';}).join(''))+logs();}
+ function workflows(){const steps=['Identify the request','Review the details','Document the outcome'];return '<div class="split">'+panel('Example workflow',steps.map((x,i)=>'<div class="step '+(i===s.step?'active':'')+'">'+(i<s.step?'✓':i+1)+' · '+x+'</div>').join(''))+panel(s.step===3?'Route complete':steps[s.step],'<p>'+['Clarify what the fictional customer is asking.','Check the approved instructions for the fictional request.','Confirm the resolution and record the outcome.','You completed the sample workflow. No real case was created.'][s.step]+'</p>'+button('Continue →','workflow-next','primary',s.step===3?'disabled':'')+' '+button('Restart','workflow-reset'))+'</div>';}
+ function settings(){return '<div class="info">These controls approximate the desktop customization editor. Native floating windows and real panel bounds are not available in a browser demo.</div>'+panel('Arrangement','<div class="toolbar">'+button('Side by side','axis-columns',s.axis==='columns'?'accent':'')+button('Stacked','axis-rows',s.axis==='rows'?'accent':'')+button('All panels','dock')+button('Calling focus','calls-focus')+button('CRM only','crm-focus')+'</div>'+field('CRM panel width','<input id="panel-width" type="range" min="40" max="75" value="'+s.width+'">')+'<p>Visible panels</p>'+button(s.showResearch?'Hide BBB':'Show BBB','toggle-research')+' '+button(s.showQuo?'Hide Quo':'Show Quo','toggle-quo')+' '+button('Rotate panel order','rotate')+'<div class="layout-preview '+(s.axis==='rows'?'stacked':'')+'">'+s.order.filter(k=>k==='crm'||k==='research'&&s.showResearch||k==='quo'&&s.showQuo).map(k=>'<div>'+({crm:'Cricket',research:'BBB',quo:'Quo'}[k])+'</div>').join('')+'</div>')+panel('Color palette','<div class="palettes">'+themeNames.map(t=>'<button data-theme-choice="'+t+'" aria-pressed="'+(s.theme===t)+'"><i class="swatch '+t+'"></i>'+t+'</button>').join('')+'</div>')+button('Back to calling workspace','open-flow','primary');}
+ function render(){desk.dataset.theme=s.theme;$('view-title').textContent=titles[s.view];$('crumb').textContent='CRICKET / '+(s.view==='flow'?'DESKTOP CALLING WORKSPACE':'MY APPS');$('view-badge').textContent=concepts.has(s.view)?'Concept preview':'Desktop simulation';$('rail-shift').textContent=s.worker?'Working as '+s.worker:'Not clocked in';$('toggle-research').textContent=s.showResearch?'Hide BBB':'Show BBB';$('toggle-quo').textContent=s.showQuo?'Hide Quo':'Show Quo';document.querySelectorAll('[data-view]').forEach(b=>{if(b.closest('.rail'))b.setAttribute('aria-current',b.dataset.view===s.view?'page':'false');});stage.innerHTML=({overview,lists:listView,cloud,teams,crm,flow,shifts,analytics,workflows,admin:settings}[s.view])();updateClock();}
+ function updateClock(){const n=$('shift-time');if(n&&s.worker){const sec=Math.floor((Date.now()-s.started)/1000);n.textContent=[Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60].map(x=>String(x).padStart(2,'0')).join(':');}}
+ function openModal(title,body){$('modal-title').textContent=title;$('modal-body').innerHTML=body;modal.showModal();}
+ function prepare(id){if(!s.worker){notice('Select a fictional worker and clock in before dialing.');go('shifts');return;}if(s.current){notice('Finish or end your current sample call first.');go('flow');return;}const p=s.prospects.find(x=>x.id===id);if(!p||M.classify(p.history,p.blocked||p.stage==='Meeting booked').rank>2)return; s.current=id;s.call='idle';s.notes='';s.disposition='Conversation';go('flow');}
+ function next(){const x=queue().find(x=>x.q.rank<=2);if(x)prepare(x.p.id);else{notice('No eligible sample contacts at this demo time.');go('flow');}}
+ function save(advance){if(s.call!=='completed'||!s.worker||!s.current)return;const p=s.prospects.find(x=>x.id===s.current);if(!p)return;const outcome=s.disposition;for(const x of s.prospects.filter(x=>x.phone===p.phone)){x.history.push(M.NOW);x.stage=outcome==='Meeting booked'?'Meeting booked':outcome==='Qualified'?'Qualified':'Contacted';if(outcome==='Do not contact')x.blocked=true;}s.logs.push({worker:s.worker,company:p.name,outcome,notes:s.notes});s.current=null;s.call='idle';s.notes='';notice('Sample outcome saved. Shared phone history and analytics updated.');if(advance)next();else go('flow');}
+ function applyCell(){const val=$('formula-input')?.value;if(val===undefined)return;s.sheets[s.sheet].cells[s.cell]=val.slice(0,200);const ref=s.cell;render();$('formula-input')?.focus();notice('Cell '+ref+' updated locally.');}
+ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.view){go(b.dataset.view);return;}if(b.dataset.crmTab){s.crmTab=b.dataset.crmTab;render();return;}if(b.dataset.cell){s.cell=b.dataset.cell;render();$('formula-input').focus();return;}if(b.dataset.sheet!==undefined){s.sheet=Number(b.dataset.sheet);s.cell='A1';render();return;}if(b.dataset.peer){s.peer=b.dataset.peer;render();return;}if(b.dataset.worker){s.chosen=b.dataset.worker;render();return;}if(b.dataset.themeChoice){s.theme=b.dataset.themeChoice;render();return;}
+ const a=b.dataset.action,id=b.dataset.id;
+ switch(a){case 'open-flow':go('flow');break;case 'customize':go('admin');break;case 'toggle-research':s.showResearch=!s.showResearch;render();break;case 'toggle-quo':s.showQuo=!s.showQuo;render();break;case 'dock':s.showResearch=s.showQuo=true;s.axis='columns';s.order=['crm','research','quo'];s.width=55;render();break;case 'axis-columns':s.axis='columns';render();break;case 'axis-rows':s.axis='rows';render();break;case 'rotate':s.order.push(s.order.shift());render();break;case 'calls-focus':s.showResearch=false;s.showQuo=true;render();break;case 'crm-focus':s.showResearch=s.showQuo=false;render();break;case 'fullscreen':if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>notice('Fullscreen unavailable.'));else if(desk.requestFullscreen)desk.requestFullscreen().catch(()=>notice('Fullscreen unavailable.'));else notice('Fullscreen unavailable in this browser.');break;case 'reset':openModal('Reset fictional workspace?','<p>This clears every local sample edit and call. No real records are affected.</p>'+button('Reset everything','confirm-reset','danger'));break;case 'confirm-reset':s=seed();modal.close();render();notice('Demo reset.');break;case 'close-modal':modal.close();break;case 'guide':openModal('Explore Cricket Desktop','<p>Start with Shift tracker and clock in as a sample worker. Open Flow Dialler, prepare a prospect, simulate a call, complete it and save the outcome. Review the changed Global List and Analytics.</p><p>My Apps includes Teams, Lists and Cloud. Lists and Cloud are interactive concepts. Customize workspace changes the palette, panel order and visibility. No real calling or storage is connected.</p>'+button('Open Shift tracker','guide-shift','primary'));break;case 'guide-shift':modal.close();go('shifts');break;
+ case 'new-sheet':if(s.sheets.length>=8){notice('Sample limit: 8 sheets.');break;}s.sheets.push({name:'Sheet '+(s.sheets.length+1),cells:{}});s.sheet=s.sheets.length-1;s.cell='A1';render();break;case 'clear-cell':delete s.sheets[s.sheet].cells[s.cell];render();break;case 'apply-cell':applyCell();break;
+ case 'cloud-home':s.folder='';render();break;case 'new-folder':openModal('Create sample folder','<form id="folder-form">'+field('Folder name','<input name="name" required maxlength="40">')+'<button class="primary" type="submit">Create locally</button></form>');break;case 'file-open':{const f=s.files.find(f=>f.id===Number(id));if(!f)break;if(f.type==='folder'){s.folder=f.name;render();}else openModal(esc(f.name),'<pre>'+esc(f.body)+'</pre>');break;}case 'file-rename':{const f=s.files.find(f=>f.id===Number(id));if(f)openModal('Rename sample item','<form id="rename-form" data-id="'+f.id+'">'+field('Name','<input name="name" required maxlength="40" value="'+esc(f.name)+'">')+'<button type="submit" class="primary">Rename locally</button></form>');break;}
+ case 'import-list':if(s.crmImported){notice('The sample import is already present.');break;}s.crmImported=true;s.prospects.push({...s.prospects[0],id:'duplicate',list:'Sample import',history:[...s.prospects[0].history]},{id:'p7',name:'New Example Agency',contact:'Pat Sample',region:'Austin, TX',industry:'Creative agency',phone:'5125550107',list:'Sample import',history:[],stage:'New'});render();notice('Added two fictional rows; Global List deduplicates one shared phone number.');break;case 'global':s.list='global';go('flow');break;case 'open-list':s.list=b.dataset.list;go('flow');break;case 'start':next();break;case 'prepare':prepare(id);break;case 'dial':if(s.current&&s.worker&&s.call==='idle'){s.call='ringing';s.showQuo=true;render();notice('Simulated call started. No phone is being dialed.');}break;case 'complete':if(s.call==='ringing'){s.call='completed';render();notice('Sample call completed. Choose a disposition and save.');}break;case 'force':if(s.call==='ringing'){s.call='idle';render();notice('Simulation reset; no call recorded.');}break;case 'end':s.current=null;s.call='idle';s.notes='';render();notice('Sample session ended. Unsaved outcome discarded.');break;case 'save':save(true);break;case 'save-pause':save(false);break;case 'clock-in':if(!s.worker){s.worker=s.chosen;s.started=Date.now();render();notice('Clocked in locally as '+s.worker);}break;case 'clock-out':if(s.current){notice('End the sample calling session before clocking out.');break;}s.worker='';render();notice('Clocked out locally. Historical calls retain worker names.');break;case 'workflow-next':s.step=Math.min(3,s.step+1);render();break;case 'workflow-reset':s.step=0;render();break;
+ }});
+ document.addEventListener('change',e=>{const t=e.target;if(t.id==='call-list'){s.list=t.value;render();}if(t.id==='dialable'){s.only=t.checked;render();}if(t.id==='queue-search'){s.search=t.value;render();}if(t.id==='outcome')s.disposition=t.value;if(t.id==='panel-width'){s.width=Number(t.value);render();}});
+ document.addEventListener('input',e=>{if(e.target.id==='call-notes')s.notes=e.target.value;});
+ document.addEventListener('keydown',e=>{if(e.target.id==='formula-input'&&e.key==='Enter'){e.preventDefault();applyCell();}if(e.target.id==='queue-search'&&e.key==='Enter'){e.preventDefault();s.search=e.target.value;render();}});
+ document.addEventListener('submit',e=>{const f=e.target;if(!['message-form','announce-form','folder-form','rename-form'].includes(f.id))return;e.preventDefault();if(f.id==='message-form'){const t=$('message-input').value.trim();if(t&&s.messages[s.peer].length<50)s.messages[s.peer].push({from:'You',text:t});render();notice('Sample message added locally.');}else if(f.id==='announce-form'){const t=$('announce-input').value.trim();if(t&&s.announcements.length<20)s.announcements.push(t);render();}else{const name=new FormData(f).get('name').trim();if(!name||s.files.some(x=>x.name===name)){notice('Choose a unique sample name.');return;}if(f.id==='folder-form'){if(s.files.length>=30){notice('Sample file limit reached.');return;}s.files.push({id:s.nextFile++,name,type:'folder',parent:s.folder});}else{const item=s.files.find(x=>x.id===Number(f.dataset.id));if(!item)return;const prev=item.name;item.name=name;if(item.type==='folder'){s.files.filter(x=>x.parent===prev).forEach(x=>x.parent=name);if(s.folder===prev)s.folder=name;}}modal.close();render();}});
+ setInterval(updateClock,1000);render();
 })();

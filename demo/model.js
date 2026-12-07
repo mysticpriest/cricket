@@ -1,0 +1,14 @@
+'use strict';
+// Local simulation only. Phone queue policy mirrors server/crm-phone-queue.js
+// for seeded history; no provider verification, concurrency or real clock progression.
+(function(root){
+ const DAY=86400000,GAP=3*3600000, NOW=Date.UTC(2026,11,7,15);
+ function classify(history=[],blocked=false,now=NOW){const times=[...history].sort((a,b)=>a-b),count=times.length,last=times[count-1]||0,day=Math.floor(now/DAY),today=times.filter(t=>Math.floor(t/DAY)===day).length;const out=(label,rank,next=0)=>({label,rank,next,count,today});if(blocked)return out('Do not contact',6);if(count>=6)return out('Exhausted',5);if(!count)return out('High',0);const lastDay=Math.floor(last/DAY);let next;if(lastDay===day&&today===1&&last+GAP<(day+1)*DAY){next=last+GAP;if(next<=now)return out('Same-day retry',2,next);}else next=(lastDay+2)*DAY;return next>now?out('Cooldown',4,next):out('Follow-up',1,next);}
+ const cols='ABCDEFGH';
+ function number(value){const n=Number(value);return Number.isFinite(n)?n:0;}
+ function evaluate(sheet,ref,seen=new Set()){if(!/^[A-H](?:[1-9]|1[0-9]|20)$/.test(ref))throw Error('Reference');if(seen.has(ref))throw Error('Cycle');const v=String(sheet.cells[ref]??'');if(!v.startsWith('='))return v;const trace=new Set(seen).add(ref);const raw=v.slice(1).trim().toUpperCase();const fn=raw.match(/^(SUM|AVERAGE|COUNT)\(([A-H]\d+):([A-H]\d+)\)$/);if(fn){const a=fn[2],b=fn[3],values=[];for(let r=Number(a.slice(1));r<=Number(b.slice(1));r++){for(let c=cols.indexOf(a[0]);c<=cols.indexOf(b[0]);c++){const x=evaluate(sheet,cols[c]+r,trace);if(String(x).trim()!==''&&Number.isFinite(Number(x)))values.push(Number(x));}}return fn[1]==='COUNT'?values.length:fn[1]==='SUM'?values.reduce((s,x)=>s+x,0):values.length?values.reduce((s,x)=>s+x,0)/values.length:0;}
+ // Small expression parser, never executes JavaScript or arbitrary formulas.
+ const tokens=raw.match(/[A-H]\d+|\d+(?:\.\d+)?|[()+\-*/]/g)||[];if(tokens.join('')!==raw.replace(/\s+/g,''))throw Error('Formula');let i=0;function atom(){const t=tokens[i++];if(t==='('){const x=expr();if(tokens[i++]!==')')throw Error('Formula');return x;}if(t==='-')return -atom();if(/^[A-H]\d+$/.test(t||''))return number(evaluate(sheet,t,trace));if(!/^\d+(?:\.\d+)?$/.test(t||''))throw Error('Formula');return Number(t);}function product(){let n=atom();while(['*','/'].includes(tokens[i])){const op=tokens[i++],x=atom();n=op==='*'?n*x:n/x;}return n;}function expr(){let n=product();while(['+','-'].includes(tokens[i])){const op=tokens[i++],x=product();n=op==='+'?n+x:n-x;}return n;}const n=expr();if(i!==tokens.length||!Number.isFinite(n))throw Error('Formula');return Math.round(n*1e8)/1e8;}
+ function display(sheet,ref){try{return evaluate(sheet,ref);}catch{return '#ERROR';}}
+ const api={DAY,GAP,NOW,classify,display};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.CricketDemo=api;
+})(typeof window!=='undefined'?window:globalThis);
