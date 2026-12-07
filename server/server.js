@@ -313,7 +313,7 @@ function currentUser(req, touch = true) {
       AND (p.user_id IS NULL OR (p.enabled=1 AND u.role='agent')) AND (u.role='platform_admin' OR (o.id IS NOT NULL AND o.active=1))`)
     .get(hash, timestamp, timestamp - EMPLOYEE_SESSION_MS,timestamp - SESSION_IDLE_MS);
   if (row && touch) db.prepare('UPDATE sessions SET last_active_at=? WHERE token_hash=?').run(timestamp, hash);
-  return row ? publicUser(row) : null;
+  if(!row)return null;const u=publicUser(row);if(row.officeSlug==='clover-official')Object.defineProperty(u,'sessionKey',{value:hash,enumerable:false});return u;
 }
 function currentPlatform(req,touch=true){
   const token=platformCookie(req);
@@ -697,7 +697,7 @@ function processAPI(req, res, url) {
       .run(Date.now(),Date.now()-SESSION_IDLE_MS);
     const token=sessionToken();
     const remember=data.rememberMe===true&&office.slug==='clover-official'&&(COOKIE_SECURE||(/^127\.0\.0\.1(?::\d+)?$/.test(req.headers.host||'')&&req.socket.remoteAddress==='127.0.0.1'));
-    const oldToken=parseCookie(req);if(oldToken&&/^[A-Za-z0-9_-]{43}$/.test(oldToken))db.prepare('DELETE FROM sessions WHERE token_hash=?').run(tokenHash(oldToken));
+    const oldToken=parseCookie(req);if(oldToken&&/^[A-Za-z0-9_-]{43}$/.test(oldToken)){require('./crm-staff-shifts').closeSession(db,tokenHash(oldToken));db.prepare('DELETE FROM sessions WHERE token_hash=?').run(tokenHash(oldToken));}
     const issued=Date.now();db.prepare('INSERT INTO sessions(token_hash,user_id,expires_at,last_active_at,remembered) VALUES(?,?,?,?,?)')
       .run(tokenHash(token),found.id,issued+(remember?REMEMBER_MS:office.slug==='clover-official'?EMPLOYEE_SESSION_MS:SESSION_AGE_MS),issued,Number(remember));
     audit(null,found.id,'signed_in','Employee began an office session');
@@ -718,7 +718,7 @@ function processAPI(req, res, url) {
         .run(user.id,'signed_out',null,now());
     } else if(user) audit(null,user.id,'signed_out','Employee ended their session');
     const token=parseCookie(req),platform=platformCookie(req);
-    if(token)db.prepare('DELETE FROM sessions WHERE token_hash=?').run(tokenHash(token));
+    if(token){require('./crm-staff-shifts').closeSession(db,tokenHash(token));db.prepare('DELETE FROM sessions WHERE token_hash=?').run(tokenHash(token));}
     if(platform)db.prepare('DELETE FROM platform_sessions WHERE token_hash=?').run(tokenHash(platform));
     return send(res,200,{ok:true},{'Set-Cookie':[clearCookie(),clearPlatformCookie(),clearOfficeCookie()]});
   }
