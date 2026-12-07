@@ -1099,7 +1099,7 @@ function processAPI(req, res, url) {
    Frontend role cards are only visual hints; this is the access boundary. */
 const PUBLIC_FILES = new Set(['/login.html','/login.js','/login.css','/workspace.css','/fluent.css',
   '/office.html','/office.js','/office.css','/assets/neutrauma-logo.webp',
-  '/assets/cricket-support.webp','/client.html','/client.js','/customer.css','/register.html','/register.js','/legal.html','/privacy-ui.css','/privacy-request.html','/privacy-request.js']);
+  '/assets/cricket-support.webp','/client.html','/client.js','/customer.css','/register.html','/register.js','/legal.html','/terms.html','/privacy.html','/refund.html','/cookies.html','/accessibility.html','/business.html','/trust.css','/privacy-ui.css','/privacy-request.html','/privacy-request.js']);
 const PAGE_ROLES = new Map([
   ['/billing-admin.html',['platform_admin']],['/billing-admin.js',['platform_admin']],['/billing.html',['admin']],['/billing.js',['admin']],
   ['/privacy-admin.html',['platform_admin']],['/privacy-admin.js',['platform_admin']],
