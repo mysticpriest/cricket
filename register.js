@@ -6,3 +6,5 @@ async function api(path,method='GET',body){const r=await fetch(path,{method,cred
 const safe=fn=>async e=>{e?.preventDefault?.();try{status('');await fn(e);}catch(err){status(err.message);}};
 function option(text,value){return new Option(text,value);}
 $('request').onsubmit=safe(async e=>{const f=e.target,b=f.querySelector('button');b.disabled=true;try{await api('/api/register/request','POST',Object.fromEntries(new FormData(f)));f.reset();f.hidden=true;$('confirmation').hidden=false;}finally{b.disabled=false;}});
+// Preselect only recognized plan codes from the public pricing page; server validates again.
+const requestedPlan=new URLSearchParams(location.search).get('plan');if(['standard','business','enterprise'].includes(requestedPlan))$('request').elements.plan.value=requestedPlan;
