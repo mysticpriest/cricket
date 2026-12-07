@@ -192,6 +192,7 @@ test('Office Keys isolate clients, protect NeuTrauma workflows, and enable platf
     assert.ok(db.prepare('SELECT COUNT(*) AS n FROM platform_audit').get().n>=3);
     db.close();
     const clover=await req(url,'/api/platform/offices',payload('POST',{name:'Clover Official',adminName:'Clover Admin',adminEmail:'clover-admin@example.test',adminPassword:'clover-admin-password',routes:[]},platform.cookie));assert.equal(clover.status,201,JSON.stringify(clover.data));
+    assert.equal((await req(url,'/api/platform/offices/'+clover.data.office.id+'/modules/clover_crm',payload('PATCH',{enabled:true},platform.cookie))).status,200);
     const creds={officeKey:clover.data.officeKey,email:'clover-admin@example.test',password:'clover-admin-password'};
     const remembered=await req(url,'/api/auth/login',payload('POST',{...creds,rememberMe:true}));
     assert.equal(remembered.status,200);assert.equal(remembered.data.user.remembered,true);

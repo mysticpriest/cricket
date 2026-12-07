@@ -178,7 +178,6 @@ setupPersonalWorkspace(db);
 setupOpsSuite(db);
 crm.setup(db);
 staffProfiles.setup(db);
-customers.setup(db);
 connect.setup(db);
 db.exec(`
 CREATE TABLE IF NOT EXISTS platform_admins(
@@ -202,6 +201,7 @@ CREATE TABLE IF NOT EXISTS platform_audit(
   created_at TEXT NOT NULL
 );
 `);
+customers.setup(db);
 const PLATFORM_COOKIE='cricket_platform_session';
 function now() { return new Date().toISOString(); }
 function hashPassword(password) {

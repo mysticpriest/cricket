@@ -5,7 +5,7 @@ const get=id=>document.getElementById(id);
 const launch=get('cricket-chat-launch'),panel=get('cricket-chat-panel'),messages=get('cc-messages'),form=get('cc-form'),input=get('cc-input'),send=get('cc-send'),mode=get('cc-mode'),disclaimer=get('cc-disclaimer');
 const suggestions=[...root.querySelectorAll('[data-cc-question]')];
 const endpoint=''; // External AI transport is disabled until approved privacy review.
-const links={pricing:{label:'View pricing',href:'#pricing'},fit:{label:'Workspace questionnaire',href:"https://app.getcricketapp.online/register.html"},book:{label:'Explore product preview',href:'../demo/'},how:{label:'How it works',href:'#how'},apps:{label:'Explore applications',href:'#features'},crm:{label:'Try the CRM',href:'../crm-demo/'},portal:{label:'Client portal',href:'../portal/'}};
+const links={pricing:{label:'View pricing',href:'#pricing'},fit:{label:'Workspace request',href:"https://app.getcricketapp.online/register.html"},book:{label:'Explore product preview',href:'../demo/'},how:{label:'How it works',href:'#how'},apps:{label:'Explore applications',href:'#features'},crm:{label:'Try the CRM',href:'../crm-demo/'},portal:{label:'Client portal',href:'../portal/'}};
 let history=[],busy=false,controller=null,generation=0;
 const avatarSrc='./guide.svg';
 const teaser=get('cc-teaser');
@@ -55,7 +55,7 @@ function guide(text){
  if(/sign up|subscribe|purchase|buy|trial|login|sign in|start|contact|demo/.test(q))return ['You can explore Cricket’s interactive product preview without an account. Online checkout is not enabled. Workspace requests are reviewed manually. Use the first-party workspace request form; no payment is collected.',['book','fit']];
  if(/questionnaire|onboard|custom|fit|team size|requirements/.test(q))return ['Use the short workspace request form. Cricket asks only for your company, contact name, work email and preferred plan.',['fit']];
  if(/apps|applications|available|features|tools|how|work|team/.test(q))return ['Cricket brings business applications and configurable workspaces together. Connect, Workflows, Analytics and CRM exist in staging; Cloud, Lists, To-Do and Communities are in development.',['apps','how']];
- return ['I’m Steven Bot, Cricket’s automated website guide. I can explain the planned prices, applications and workspace questionnaire. I don’t have access to private accounts or live customer data.',['pricing','apps','fit']];
+ return ['I’m Steven Bot, Cricket’s automated website guide. I can explain the planned prices, applications and workspace request. I don’t have access to private accounts or live customer data.',['pricing','apps','fit']];
 }
 async function ask(text){
  text=text.trim().slice(0,800);if(!text||busy)return;

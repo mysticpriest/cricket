@@ -9,7 +9,7 @@
   let lastHeartbeat=0;
   const tabOpen=()=>{try{return sessionStorage.getItem(OPEN_KEY)==='1';}catch(_){return false;}};
   const lastActivity=()=>{try{return Number(sessionStorage.getItem(ACTIVITY_KEY))||0;}catch(_){return 0;}};
-  const clear=()=>{try{sessionStorage.removeItem(OPEN_KEY);sessionStorage.removeItem(ACTIVITY_KEY);sessionStorage.removeItem('cricket_idle_policy');}catch(_){}};
+  const clear=()=>{try{sessionStorage.removeItem(OPEN_KEY);sessionStorage.removeItem(ACTIVITY_KEY);sessionStorage.removeItem('cricket_idle_policy');sessionStorage.removeItem('cricket_bbb_opt_in');}catch(_){}};
   function expire(reason='expired'){
     if(signedOut)return;
     signedOut=true;
@@ -29,7 +29,7 @@
     expire('idle');
     return;
   }
-  if(!['/login.html','/office.html','/platform.html'].includes(location.pathname)){const script=document.createElement('script');script.src='/call-assist.js?v=2';script.defer=true;document.head.appendChild(script);}
+  if(!['/login.html','/office.html','/platform.html'].includes(location.pathname)){const script=document.createElement('script');script.src='/call-assist.js?v=3';script.defer=true;document.head.appendChild(script);}
   let lastEvent=0;
   function onUserActivity(){
     if(signedOut || document.visibilityState==='hidden')return;
