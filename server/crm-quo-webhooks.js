@@ -30,7 +30,8 @@ function prepare(db,office,lead,actor,line,phone,key,exclusive=false,concurrent=
  db.exec('BEGIN IMMEDIATE');try{
   const nowMs=Date.now(),phoneHash=digest(phone),keyHash=digest(key);
   const active=db.prepare("SELECT * FROM crm_quo_attempts WHERE office_id=? AND ((state='prepared' AND created_at>=?) OR (state IN ('ringing','connected') AND event_at>=?))").all(office,new Date(nowMs-queue.RESERVATION).toISOString(),new Date(nowMs-queue.ACTIVE).toISOString());
-  const own=a=>Number(a.actor_id)===Number(actor)&&a.session_key===sessionKey;const same=a=>a.state==='prepared'&&own(a)&&a.lead_id===lead&&a.line_id===line.id&&a.provider_user_id===line.userId&&a.phone_hash===phoneHash&&a.key_hash===keyHash;
+  const shift=sessionKey?shifts.active(db,office,actor,sessionKey):null;if(sessionKey&&!shift)fail(409,'Clock in under your own worker name before preparing a call');
+  const own=a=>Number(a.actor_id)===Number(actor)&&a.session_key===sessionKey;const same=a=>a.state==='prepared'&&own(a)&&(!sessionKey||Boolean(db.prepare('SELECT attempt_id FROM crm_staff_shift_attempts WHERE attempt_id=? AND shift_id=?').get(a.id,shift.id)))&&a.lead_id===lead&&a.line_id===line.id&&a.provider_user_id===line.userId&&a.phone_hash===phoneHash&&a.key_hash===keyHash;
   // An unused preparation must never block an employee's entire queue. Keep its destination
   // locked until release/expiry, and preserve attribution if a delayed webhook arrives.
   if(active.some(a=>!same(a)&&a.phone_hash===phoneHash))fail(409,'This phone number is reserved by another attempt. Skip this prospect.');

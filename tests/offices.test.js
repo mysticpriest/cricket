@@ -197,6 +197,18 @@ test('Office Keys isolate clients, protect NeuTrauma workflows, and enable platf
     assert.equal(remembered.status,200);assert.equal(remembered.data.user.remembered,true);
     const persistent=remembered.headers.getSetCookie().find(x=>x.startsWith('cricket_session='));assert.match(persistent,/Max-Age=2592000/);assert.match(persistent,/HttpOnly/);assert.match(persistent,/SameSite=Strict/);
     const persistedCookie=cookie(remembered);
+    const secondLogin=await req(url,'/api/auth/login',payload('POST',{...creds,rememberMe:true}));const secondCookie=cookie(secondLogin);assert.notEqual(secondCookie,persistedCookie);
+    const shift=(ck,body)=>req(url,'/api/crm/shifts',payload('POST',body,ck));
+    assert.equal((await shift(persistedCookie,{action:'clock_in',worker:'Stefan'})).data.active.worker,'Stefan');
+    assert.equal((await req(url,'/api/crm/shifts/current',{headers:identity(secondCookie)})).data.active,null);
+    assert.equal((await shift(secondCookie,{action:'clock_in',worker:'Stefan'})).status,409);
+    assert.equal((await shift(secondCookie,{action:'clock_in',worker:'Leon'})).data.active.worker,'Leon');
+    const me=await req(url,'/api/auth/me',{headers:identity(secondCookie)});assert.equal(Object.hasOwn(me.data.user,'sessionKey'),false);
+    assert.equal((await shift(persistedCookie,{action:'clock_out'})).status,200);
+    assert.equal((await req(url,'/api/crm/shifts/current',{headers:identity(secondCookie)})).data.active.worker,'Leon');
+    await req(url,'/api/auth/logout',{method:'POST',headers:identity(secondCookie)});
+    assert.equal((await shift(persistedCookie,{action:'clock_in',worker:'Leon'})).status,201);
+    assert.equal((await shift(persistedCookie,{action:'clock_out'})).status,200);
     assert.equal((await req(url,'/api/auth/me',{headers:identity(persistedCookie)})).data.user.remembered,true);
     assert.equal((await fetch(url+'/index.html',{headers:identity(persistedCookie),redirect:'manual'})).status,200);
     const ordinary=await req(url,'/api/auth/login',payload('POST',creds));assert.equal(ordinary.data.user.remembered,false);assert.doesNotMatch(ordinary.headers.getSetCookie().find(x=>x.startsWith('cricket_session=')),/Max-Age/);
