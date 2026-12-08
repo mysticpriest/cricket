@@ -15,6 +15,7 @@ const cloud=require('./cloud');
 const teams=require('./teams');
 const todo=require('./todo');
 const calendar=require('./calendar');
+const communities=require('./communities');
 const { analyticsAgents, analyticsQc } = require('./analytics');
 const insights=require('./analytics-insights');
 const quality=require('./quality');
@@ -189,6 +190,7 @@ cloud.setup(db);
 teams.setup(db);
 todo.setup(db);
 calendar.setup(db);
+communities.setup(db);
 quality.setup(db);
 crm.setup(db);
 staffProfiles.setup(db);
@@ -465,6 +467,7 @@ function processAPI(req, res, url) {
   if(p.startsWith('/api/client/')||p==='/api/register/request'||p==='/api/privacy/request'||p.startsWith('/api/platform/privacy-requests')||p.startsWith('/api/platform/registration-requests')||p==='/api/subscription/plan'||/^\/api\/platform\/offices\/\d+\/plan$/.test(p))return customers.route({p,req,res,url,user,db,send,readBody,secure:COOKIE_SECURE,audit});
   const requiredModule=modules.moduleForApi(p);
   if(requiredModule)modules.requireModule(db,user,requiredModule);
+  if(p.startsWith('/api/communities/'))return communities.route({p,req,res,url,user,db,send,readBody,audit});
   if(p.startsWith('/api/calendar/'))return calendar.route({p,req,res,url,user,db,send,readBody,audit});
   if(p.startsWith('/api/todo/'))return todo.route({p,req,res,user,db,send,readBody,audit});
   if(p.startsWith('/api/ops/team/spaces')||p.startsWith('/api/ops/team/channels/'))return teams.route({p,req,res,url,user,db,send,readBody,audit});
@@ -1123,6 +1126,7 @@ const PUBLIC_FILES = new Set(['/login.html','/login.js','/login.css','/workspace
   '/office.html','/office.js','/office.css','/assets/neutrauma-logo.webp',
   '/assets/cricket-support.webp','/client.html','/client.js','/customer.css','/register.html','/register.js','/legal.html','/terms.html','/privacy.html','/refund.html','/cookies.html','/accessibility.html','/business.html','/trust.css','/privacy-ui.css','/privacy-request.html','/privacy-request.js']);
 const PAGE_ROLES = new Map([
+  ...['communities.html','communities.js','communities.css'].map(x=>['/'+x,['agent','qc','admin']]),
   ...['calendar.html','calendar.js','calendar.css'].map(x=>['/'+x,['agent','qc','admin']]),
   ...['todo.html','todo.js','todo.css'].map(x=>['/'+x,['agent','qc','admin']]),
   ...['cloud.html','cloud.js','cloud.css'].map(x=>['/'+x,['agent','qc','admin']]),

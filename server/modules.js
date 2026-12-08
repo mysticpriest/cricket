@@ -8,6 +8,7 @@ const CATALOG=Object.freeze([
   {key:'quality_control',name:'Quality Control',description:'Review queues, scorecards and coaching (requires Case Management)',status:'available',priceUsd:300,unit:'office'},
   {key:'case_management',name:'Case Management',description:'Office-scoped case records and archive',status:'available',priceUsd:null,unit:'office'},
   {key:'analytics',name:'Analytics',description:'Team and QC performance reports',status:'available',priceUsd:null,unit:'office'},
+  {key:'communities',name:'Cricket Communities',description:'Internal knowledge sharing, employee communities and moderated posts',status:'available',priceUsd:null,unit:'office'},
   {key:'calendar',name:'Cricket Calendar',description:'Personal and office events, invitations and task deadlines',status:'available',priceUsd:null,unit:'office'},
   {key:'todo',name:'Cricket To-Do',description:'Personal tasks, daily planning and employee assignments',status:'available',priceUsd:null,unit:'office'},
   {key:'cloud',name:'Cricket Cloud',description:'Private file library and read-only employee sharing (limited storage preview)',status:'available',priceUsd:null,unit:'office'},
@@ -19,6 +20,7 @@ const CATALOG=Object.freeze([
 ]);
 const BY_KEY=new Map(CATALOG.map(m=>[m.key,m]));
 const ACCESS_PATHS=Object.freeze({
+  '/communities.html':'communities','/communities.js':'communities','/communities.css':'communities',
   '/calendar.html':'calendar','/calendar.js':'calendar','/calendar.css':'calendar',
   '/todo.html':'todo','/todo.js':'todo','/todo.css':'todo',
   '/cloud.html':'cloud','/cloud.js':'cloud','/cloud.css':'cloud',
@@ -41,6 +43,7 @@ const ACCESS_PATHS=Object.freeze({
   '/connect-alerts.js':'communications','/connect-alerts.css':'communications'
 });
 function moduleForApi(p){
+  if(p.startsWith('/api/communities/'))return 'communities';
   if(p.startsWith('/api/calendar/'))return 'calendar';
   if(p.startsWith('/api/todo/'))return 'todo';
   if(p.startsWith('/api/cloud/'))return 'cloud';

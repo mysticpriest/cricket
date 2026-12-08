@@ -42,6 +42,7 @@
    return node;
  }
  const moduleItems=[
+  {title:'Cricket Communities',href:'communities.html',icon:'cases',module:'communities',roles:['agent','qc','admin']},
   {title:'Cricket Calendar',href:'calendar.html',icon:'cases',module:'calendar',roles:['agent','qc','admin']},
   {title:'Cricket To-Do',href:'todo.html',icon:'cases',module:'todo',roles:['agent','qc','admin']},
   {title:'Cricket Cloud',href:'cloud.html',icon:'cases',module:'cloud',roles:['agent','qc','admin']},
@@ -67,7 +68,7 @@
   {title:'Staff accounts',href:'staff.html',icon:'staff',roles:['admin']},
   {title:'My modules',href:'subscription.html',icon:'apps',roles:['admin']}
  ];
- const groupFor=item=>['calendar.html','todo.html','cloud.html','lists.html','team-hub.html','connect.html'].includes(item.href)?'Office': ['staff.html','subscription.html','platform.html'].includes(item.href)?'Administration':item.href==='index.html'?'Workspace':'Operations';
+ const groupFor=item=>['communities.html','calendar.html','todo.html','cloud.html','lists.html','team-hub.html','connect.html'].includes(item.href)?'Office': ['staff.html','subscription.html','platform.html'].includes(item.href)?'Administration':item.href==='index.html'?'Workspace':'Operations';
  const hrefIcon=Object.freeze(Object.fromEntries(moduleItems.map(x=>[x.href,x.icon])));
  function insertNavIcons(){
    for(const link of document.querySelectorAll('#appSidebar .nav-item')){
