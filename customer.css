@@ -18,3 +18,8 @@ button.secondary{background:var(--cricket-design-blue-soft);color:var(--cricket-
 .notice,.space-reply{background:var(--cricket-design-blue-soft)}
 .space-reply{border-left-color:var(--space-accent,var(--cricket-design-blue))}
 :root[data-brand=cricket]{--space-accent:var(--cricket-design-blue);--space-bg:var(--cricket-design-canvas)}
+
+
+header{background-image:var(--cricket-surface-gradient)}
+:is(button,a):not([disabled]){transition:background-color var(--cricket-motion-fast) ease,color var(--cricket-motion-fast) ease,border-color var(--cricket-motion-fast) ease}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}

@@ -11,3 +11,8 @@ body{font-family:var(--cricket-design-font)}
 .side nav a{border-radius:5px}
 .side nav a:hover,.side nav a[aria-current=page]{background:var(--cricket-design-blue-soft);color:var(--blue)}
 .contents,.document,.bottom-contact,.inline-note{border-radius:8px;border-color:var(--line)}
+
+
+header{background-image:var(--cricket-surface-gradient)}
+:is(button,a):not([disabled]){transition:background-color var(--cricket-motion-fast) ease,color var(--cricket-motion-fast) ease,border-color var(--cricket-motion-fast) ease}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}

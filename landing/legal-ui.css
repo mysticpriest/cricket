@@ -9,3 +9,7 @@
 .consent-brand{color:var(--cricket-design-ink)}
 .consent-brand span,.consent-links a{color:var(--cricket-design-blue)}
 .consent-option,.consent-summary{background:var(--cricket-design-canvas);border-color:var(--cricket-design-line);border-radius:6px}
+
+
+.cricket-consent[open]{animation:cricket-enter var(--cricket-motion-panel) var(--cricket-motion-ease) both}
+@media(prefers-reduced-motion:reduce){.cricket-consent[open]{animation:none!important}}

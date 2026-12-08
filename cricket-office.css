@@ -154,3 +154,35 @@ body[data-crk-office=connect] .co-date-separator{text-align:center;color:var(--c
 body[data-crk-office=connect] .co-date-separator:before,body[data-crk-office=connect] .co-date-separator:after{content:'';height:1px;flex:1;background:var(--crk-line)}
 body[data-crk-office=connect] .co-mobile-back{display:none}
 @media(max-width:680px){body[data-crk-office=connect] .connect-sidebar{max-height:none;min-height:calc(100dvh - 180px)}body[data-crk-office=connect] .connect-people{display:block;overflow-y:auto;overflow-x:hidden;max-height:none;min-height:0}body[data-crk-office=connect] .connect-person{width:100%;min-height:74px;border-right:0;border-bottom:1px solid var(--crk-line)}body[data-crk-office=connect]:not([data-co-conversation=true]) .connect-conversation{display:none}body[data-crk-office=connect][data-co-conversation=true] .connect-sidebar{display:none}body[data-crk-office=connect][data-co-conversation=true] .co-mobile-back{display:inline-flex}body[data-crk-office=connect] .connect-chat-body{min-height:calc(100dvh - 390px)}}
+
+
+/* Calm work surfaces: only header, rail and compact action elements get depth. */
+body[data-crk-office] > header,body[data-crk-office=home] .top{background-color:white;background-image:var(--cricket-surface-gradient)}
+body[data-crk-office] .crk-office-rail,body[data-crk-office=home] .rail{background-image:var(--cricket-rail-gradient)}
+body[data-crk-office] :is(.crk-header-link,.crk-office-rail a,.crk-switcher-button,.crk-switcher-item,.crk-notice-button,.quiet,.pin,.co-new-message,.connect-person,.connect-icon-button,.co-inbox-filters button,.rail-link,.rail button){transition:background-color var(--cricket-motion-fast) ease,color var(--cricket-motion-fast) ease,border-color var(--cricket-motion-fast) ease,box-shadow var(--cricket-motion-fast) ease}
+body[data-crk-office] :is(.crk-office-rail a,.crk-header-link,.rail-link,.rail button) svg{flex:none;stroke-width:1.7}
+body[data-crk-office=home] .rail :is(button,a.rail-link) svg,body[data-crk-office=home] :is(.command,.quiet,.pin) svg{width:17px;height:17px;flex:none;vertical-align:middle}
+body[data-crk-office=home] .pin{display:grid;place-items:center}
+body[data-crk-office=home] .pin svg{width:18px;height:18px}
+body[data-crk-office=home] .pin[aria-pressed=true] svg{fill:var(--crk-soft)}
+body[data-crk-office=home] .intro{padding:18px 20px;border:1px solid var(--crk-line);border-radius:8px;background-color:white;background-image:var(--cricket-hero-gradient)}
+body[data-crk-office=home][data-crk-office-brand] .intro{background-image:linear-gradient(150deg,#fff 30%,var(--crk-soft))}
+body[data-crk-office=home] .app{transition:border-color var(--cricket-motion-standard) ease,box-shadow var(--cricket-motion-standard) ease}
+body[data-crk-office=home] .appicon{border:1px solid color-mix(in srgb,var(--crk-blue) 14%,white);background-image:linear-gradient(145deg,#fff 0%,var(--crk-soft) 85%)}
+body[data-crk-office=home] .appicon svg{stroke-width:1.7}
+body[data-crk-office=home] .metric{background-image:var(--cricket-surface-gradient)}
+body[data-crk-office] .crk-global-notice:not([hidden]),body[data-crk-office=connect] .co-notice-panel:not([hidden]){animation:cricket-panel-in var(--cricket-motion-panel) var(--cricket-motion-ease) both}
+body[data-crk-office] .co-notice-head{background-image:var(--cricket-surface-gradient)}
+body[data-crk-office] .co-notice-group h3{background-image:linear-gradient(90deg,var(--crk-soft),#fff)}
+body[data-crk-office] .crk-notice-button:hover:not(:disabled){background:var(--crk-soft);color:var(--crk-blue-dark)}
+body[data-crk-office=connect] .connect-chat-header,body[data-crk-office=connect] .connect-sidebar-heading{background-image:var(--cricket-surface-gradient)}
+body[data-crk-office=connect] .connect-person.active{background-image:linear-gradient(90deg,var(--crk-soft),#f8faff)}
+body[data-crk-office=connect][data-crk-office-brand] .connect-person.active{background-image:none}
+body[data-crk-office=connect] .connect-search-wrap svg,body[data-crk-office=connect] .co-new-message svg,body[data-crk-office=connect] .connect-send svg{width:16px;height:16px;flex:none;vertical-align:middle}
+body[data-crk-office=connect] .co-new-message,body[data-crk-office=connect] .connect-send{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+body[data-crk-office=connect] .co-new-message:hover:not(:disabled){background:var(--crk-blue-dark)}
+body[data-crk-office=connect] .connect-person:focus-visible{outline-offset:-3px}
+@media(hover:hover) and (pointer:fine){body[data-crk-office=home] .app:hover{box-shadow:var(--cricket-shadow-quiet)}body[data-crk-office] .crk-header-link:hover{box-shadow:var(--cricket-shadow-quiet)}}
+@media(max-width:680px){body[data-crk-office=home] .intro{padding:14px}}
+@media(prefers-reduced-motion:reduce){body[data-crk-office] *,body[data-crk-office] *::before,body[data-crk-office] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(forced-colors:active){body[data-crk-office] :is(.crk-office-rail a[aria-current=page],.rail button[aria-pressed=true],.co-inbox-filters button[aria-pressed=true],.connect-person.active){outline:2px solid Highlight;outline-offset:-2px}body[data-crk-office] :is(.appicon,.intro,.metric,.co-notice-group h3,.connect-person.active){background-image:none}}

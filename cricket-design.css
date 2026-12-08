@@ -16,3 +16,26 @@
   --cricket-design-warning:#8a5000;
   --cricket-design-danger:#a52a36;
 }
+
+
+/* Shared micro-interaction and surface recipes. Never animate data or layout. */
+:root{
+ --cricket-motion-fast:120ms;
+ --cricket-motion-standard:180ms;
+ --cricket-motion-panel:240ms;
+ --cricket-motion-ease:cubic-bezier(.2,.7,.2,1);
+ --cricket-surface-gradient:linear-gradient(180deg,#fff 0%,#f7f8fa 100%);
+ --cricket-hero-gradient:radial-gradient(ellipse at 84% 8%,#eaf2ff 0%,transparent 53%),linear-gradient(145deg,#fff 0%,#f7f8fa 65%,#f0f5fd 100%);
+ --cricket-rail-gradient:linear-gradient(180deg,#eef1f4 0%,#e7ebee 100%);
+ --cricket-shadow-quiet:0 1px 2px #20262d08,0 4px 12px #20262d08;
+ --cricket-shadow-hover:0 3px 12px #20262d10,0 8px 24px #20262d09;
+}
+@keyframes cricket-enter{from{opacity:.85;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@keyframes cricket-panel-in{from{opacity:.88;transform:translateX(8px)}to{opacity:1;transform:translateX(0)}}
+@keyframes cricket-soft-fade{from{opacity:.85}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+ :root{--cricket-motion-fast:0ms;--cricket-motion-standard:0ms;--cricket-motion-panel:0ms}
+}
+@media(forced-colors:active){
+ :root{--cricket-surface-gradient:none;--cricket-hero-gradient:none;--cricket-rail-gradient:none;--cricket-shadow-quiet:none;--cricket-shadow-hover:none}
+}

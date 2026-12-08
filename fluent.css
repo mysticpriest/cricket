@@ -732,3 +732,13 @@ body:has(.call-intake-screen) .intake-footnote{color:var(--crk-muted)}
 .client-login .client-signin-card h2,.office-access-page .office-access-content h1{font-family:var(--cricket-design-font);color:var(--cricket-design-ink)}
 .client-login .client-office-indicator,.office-access-page .office-key-field{border-color:var(--cricket-design-line);border-radius:6px}
 .client-login .client-login-button{background:var(--client-accent,var(--cricket-design-blue));border-color:var(--client-accent,var(--cricket-design-blue))}
+
+
+/* Use shared gradients only on the application chrome and sign-in backdrop. */
+.app-shell .sidebar{background-image:var(--cricket-rail-gradient)}
+:is(.simple-topbar,.qc-topbar,.an-topbar,.platform-bar,.sub-topbar){background-image:var(--cricket-surface-gradient)}
+.client-login .client-identity-panel,.office-access-page .office-access-aside{background-image:var(--cricket-hero-gradient)}
+:is(.ut-panel,.cricket-settings-drawer,.cc-panel):not([hidden]){animation:cricket-soft-fade var(--cricket-motion-standard) ease both}
+:is(.button,.qc-btn,.op-button,.an-apply-filter,.intake-submit,.office-continue,.client-login-button){transition:background-color var(--cricket-motion-fast) ease,border-color var(--cricket-motion-fast) ease,color var(--cricket-motion-fast) ease}
+:is(.nav-item,.ut-search-item,.sub-filters button){transition:background-color var(--cricket-motion-fast) ease,color var(--cricket-motion-fast) ease}
+@media(prefers-reduced-motion:reduce){:is(.ut-panel,.cricket-settings-drawer,.cc-panel){animation:none!important}body *,body *::before,body *::after{transition:none!important;scroll-behavior:auto!important}}

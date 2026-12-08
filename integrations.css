@@ -8,3 +8,8 @@
 .int-icon{background:var(--cricket-design-blue);border-radius:6px}
 .int-main :is(button,input,select){border-radius:5px;border-color:var(--cricket-design-line)}
 .int-main .int-primary{background:var(--cricket-design-blue);border-color:var(--cricket-design-blue);color:#fff}
+
+
+.int-header{background-image:var(--cricket-surface-gradient)}
+.int-main button{transition:background-color var(--cricket-motion-fast) ease,border-color var(--cricket-motion-fast) ease}
+@media(prefers-reduced-motion:reduce){.int-page *{transition:none!important}}

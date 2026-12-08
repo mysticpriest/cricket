@@ -14,3 +14,10 @@ figure{margin:0}.static-figure,.hero-static{min-width:0;text-align:center}.produ
 .finder-options label{background:var(--page);color:var(--ink)}
 .finder-options input{accent-color:var(--blue)}
 .finder-panel a:not(.btn){color:var(--blue)}
+
+
+.product-hero{background-image:var(--cricket-hero-gradient)}
+.hero-static .product-image{box-shadow:var(--cricket-shadow-quiet)}
+.filter-row button,.finder-options label{transition:background-color var(--cricket-motion-fast) ease,border-color var(--cricket-motion-fast) ease,color var(--cricket-motion-fast) ease}
+.finder-options label:hover{background:var(--soft);border-color:var(--blue)}
+@media(hover:hover) and (pointer:fine){.hero-static .product-image{transition:box-shadow var(--cricket-motion-standard) ease}.hero-static .product-image:hover{box-shadow:var(--cricket-shadow-hover)}}

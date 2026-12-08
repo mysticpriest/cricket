@@ -32,3 +32,9 @@
 .crk-switcher[data-crk-brand=ocean]{--cn-accent:#245b92;--cn-accent-ink:#204b76;--cn-soft:#e7eff9}.crk-switcher[data-crk-brand=violet]{--cn-accent:#67469b;--cn-accent-ink:#54367e;--cn-soft:#eee8f7}.crk-switcher[data-crk-brand=forest]{--cn-accent:#286a4a;--cn-accent-ink:#20543a;--cn-soft:#e5f1e8}.crk-switcher[data-crk-brand=slate]{--cn-accent:#4a5a70;--cn-accent-ink:#39485b;--cn-soft:#e9edf2}
 
 :root{--cn-accent:var(--cricket-design-blue);--cn-accent-ink:var(--cricket-design-blue-hover);--cn-soft:var(--cricket-design-blue-soft);--cn-border:var(--cricket-design-line);--cn-ink:var(--cricket-design-ink);--cn-muted:var(--cricket-design-muted)}
+
+
+.crk-switcher-button,.crk-switcher-item{transition:background-color var(--cricket-motion-fast) ease,border-color var(--cricket-motion-fast) ease,color var(--cricket-motion-fast) ease}
+.crk-switcher-menu:not([hidden]){animation:cricket-soft-fade var(--cricket-motion-standard) ease both}
+.crk-switcher svg{stroke-width:1.7}
+@media(prefers-reduced-motion:reduce){.crk-switcher-menu{animation:none!important}.crk-switcher *{transition:none!important}}

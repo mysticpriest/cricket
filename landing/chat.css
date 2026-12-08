@@ -104,3 +104,9 @@
 .cc-message.cc-user{background:var(--cricket-design-blue-soft);border-color:var(--cricket-design-line);color:var(--cricket-design-ink);border-radius:7px}
 .cc-links a,.cc-suggestions button{border-color:var(--cricket-design-line);color:var(--cricket-design-blue-hover);border-radius:5px}
 .cc-form button{background:var(--cricket-design-blue);border-color:var(--cricket-design-blue)}
+
+
+.cc-header{background-image:var(--cricket-surface-gradient)}
+.cc-panel{animation:cricket-panel-in var(--cricket-motion-panel) var(--cricket-motion-ease) both}
+.cc-launch,.cc-links a,.cc-suggestions button{transition:background-color var(--cricket-motion-fast) ease,border-color var(--cricket-motion-fast) ease}
+@media(prefers-reduced-motion:reduce){.cc-panel{animation:none!important}.cricket-chat *{transition:none!important}}

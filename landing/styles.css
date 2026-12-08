@@ -64,3 +64,40 @@ body{background:#fff;font-family:var(--sans)}
 .site-footer a:hover{color:var(--cricket-design-blue-hover)}
 :focus-visible{outline-color:var(--blue)}
 @media(max-width:850px){.topnav{gap:12px}.weave-hero h1{font-size:clamp(38px,7.8vw,64px)}}
+
+
+/* Refined public surfaces: no looping, parallax, or blocking entrance effects. */
+.weave-hero,.hero{background-color:#f7f8fa;background-image:var(--cricket-hero-gradient)}
+.desktop-band,.closing,.finder-band{background-image:var(--cricket-surface-gradient)}
+.hw-nav{background-image:var(--cricket-rail-gradient)}
+.hw-top{background:white;border-color:var(--line)}
+.hw-top b,.hw-top b span{color:var(--ink)}
+.hw-apps .icon,.hw-top b span{color:var(--blue)}
+.hw-apps>div{background-image:linear-gradient(145deg,#fff,var(--soft))}
+.hw-queue{border-color:var(--line);border-radius:6px}
+.hero-window{box-shadow:var(--cricket-shadow-hover)}
+.float-card{animation:cricket-enter 440ms var(--cricket-motion-ease) both}
+.float-team{animation-delay:80ms}
+.float-call{animation-delay:140ms}
+.reveal.animate-in{animation:cricket-enter 420ms var(--cricket-motion-ease) both}
+.benefit-pane{animation:cricket-soft-fade var(--cricket-motion-standard) ease both}
+:is(.app-card,.product-card,.suite-card,.finder-panel){transition:box-shadow var(--cricket-motion-standard) var(--cricket-motion-ease),border-color var(--cricket-motion-standard) ease}
+.btn{transition:background-color var(--cricket-motion-fast) ease,border-color var(--cricket-motion-fast) ease,box-shadow var(--cricket-motion-fast) ease}
+.btn span{transition:transform var(--cricket-motion-standard) var(--cricket-motion-ease)}
+.btn:hover span{transform:translateX(2px)}
+.feature-icon,.fc-icon{background-image:linear-gradient(145deg,#fff,var(--soft));border:1px solid #d7e5f8}
+.mega-panel a{transition:background-color var(--cricket-motion-fast) ease,color var(--cricket-motion-fast) ease}
+.mega[open] .mega-panel{animation:cricket-soft-fade var(--cricket-motion-standard) ease both}
+.mega summary>span{display:inline-block;transition:transform var(--cricket-motion-standard) ease}
+.mega[open] summary>span{transform:rotate(180deg)}
+@media(hover:hover) and (pointer:fine){:is(.app-card,.product-card,.suite-card):hover{box-shadow:var(--cricket-shadow-hover)}.btn:hover{box-shadow:var(--cricket-shadow-quiet)}}
+@media(prefers-reduced-motion:reduce){.reveal.animate-in,.float-card,.benefit-pane,.mega[open] .mega-panel{animation:none!important}.btn:hover span,.mega[open] summary>span{transform:none!important}}
+@media(forced-colors:active){.hw-apps>div,.feature-icon,.fc-icon{background-image:none}}
+/* Retained illustrative desktop component matches the light palette as well. */
+.dw-toolbar,.dw-status,.dw-caption{color:var(--muted)}
+.dw-toolbar b span{color:var(--blue)}
+.dw-toolbar>span{background:#fff;border-color:var(--line);color:var(--ink)}
+.dw-toolbar .dw-active{background:var(--soft);color:var(--blue)}
+.dw-panes>div,.dw-panes>div:nth-child(2),.dw-panes>div:nth-child(3){background:white;border-color:var(--line);color:var(--ink)}
+.dw-line,.dw-keypad span{border-color:var(--line)}
+.dw-line span{color:var(--blue)}
