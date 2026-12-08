@@ -47,7 +47,7 @@ test('Platform portfolio and subscription filters have matching real controls',(
  assert.match(clientJs,/data\.pricing\.knownSubtotalUsd/);
  assert.match(clientJs,/card\.hidden/);
 });
-function mock({role='agent',disabled=['team_hub','quality_control']}={}){
+function mock({role='agent',disabled=['team_hub','quality_control'],moduleFailure=false}={}){
  class Element{
    constructor(tag){
      this.tagName=tag;this.children=[];this.attributes={};this.listeners={};
@@ -75,9 +75,9 @@ function mock({role='agent',disabled=['team_hub','quality_control']}={}){
    querySelectorAll:()=>[],
    addEventListener:(type,cb)=>{events[type]=cb;}
  };
- const modules=['analytics','quality_control','team_hub','workflow_builder','workforce','case_management'];
+ const modules=['analytics','quality_control','team_hub','workflow_builder','workforce','case_management','clover_crm'];
  const fetch=async url=>({
-   ok:true,json:async()=>url==='/api/auth/me'
+   ok:!(moduleFailure&&url==='/api/modules/me'),json:async()=>url==='/api/auth/me'
      ?{user:{role,office:role==='platform_admin'?null:{id:1,workflowTemplate:'neutrauma'}}}
      :{modules:modules.map(key=>({key,enabled:!disabled.includes(key)}))}
  });
@@ -108,4 +108,18 @@ test('Accessible app switcher filters unavailable modules and role-restricted pa
  await new Promise(resolve=>setImmediate(resolve));
  const adminLinks=admin.host.children[0].children[1].children.filter(x=>x.tagName==='a');
  assert.deepEqual(adminLinks.map(x=>x.href),['platform.html']);
+});
+
+test('Navigator search respects entitlements and fails closed when module data is unavailable',async()=>{
+ const agent=mock();await new Promise(resolve=>setImmediate(resolve));
+ const menu=agent.host.children[0].children[1];const search=menu.children.find(x=>x.tagName==='input');
+ assert.ok(search);const links=menu.children.filter(x=>x.tagName==='a');assert.ok(links.some(x=>x.href==='flow.html'));assert.ok(!links.some(x=>x.href==='call-operations.html'));
+ search.value='flow';search.listeners.input();assert.ok(links.find(x=>x.href==='flow.html').hidden===false);assert.ok(links.find(x=>x.href==='index.html').hidden===true);
+ search.value='no such application';search.listeners.input();assert.ok(links.every(x=>x.hidden));
+ const failed=mock({moduleFailure:true});await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(failed.host.children[0].children[1].children.filter(x=>x.tagName==='a').map(x=>x.href),['index.html']);
+});
+test('Navigator is shared with the standalone sales screens without importing global Fluent overrides',()=>{
+ const nav=fs.readFileSync(path.join(ROOT,'cricket-navigator.css'),'utf8');assert.match(nav,/data-sales-theme=dark/);assert.match(nav,/@media\(forced-colors:active\)/);assert.match(nav,/focus-visible/);
+ for(const page of ['crm.html','flow.html','shift-tracker.html','call-operations.html','client-access.html']){const source=fs.readFileSync(path.join(ROOT,page),'utf8');assert.match(source,/href="cricket-navigator\.css"/);assert.match(source,/src="fluent-shell\.js"/);}
 });

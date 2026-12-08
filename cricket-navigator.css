@@ -1,0 +1,26 @@
+/* Cricket Navigator — scoped shared chrome, never a global app theme. */
+.crk-switcher{--cn-surface:#fff;--cn-canvas:#f2f7f7;--cn-ink:#1d343d;--cn-muted:#526872;--cn-border:#cbdadd;--cn-accent:#176b73;--cn-accent-ink:#12565d;--cn-soft:#e4f3f3;--cn-shadow:0 16px 48px #132c3830;position:relative;flex:0 0 auto;z-index:1010;font-family:"Segoe UI Variable","Segoe UI",system-ui,sans-serif;font-size:13px;color:var(--cn-ink);color-scheme:light;line-height:1.5}
+:root[data-cricket-theme=personal] .crk-switcher{--cn-accent:var(--cricket-accent,#176b73);--cn-accent-ink:var(--cricket-accent-dark,#12565d);--cn-soft:var(--cricket-accent-soft,#e4f3f3)}
+:root[data-sales-theme=dark] .crk-switcher,.top .crk-switcher{--cn-surface:#202d39;--cn-canvas:#18242f;--cn-ink:#eef5f6;--cn-muted:#b8c9d0;--cn-border:#435663;--cn-accent:#89d9d8;--cn-accent-ink:#b0efec;--cn-soft:#284b53;--cn-shadow:0 16px 48px #08131980;color-scheme:dark}
+.crk-switcher .crk-switcher-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:8px 12px;border:1px solid var(--cn-border);border-radius:9px;background:var(--cn-surface);color:var(--cn-ink);font-family:inherit;font-size:12px;font-weight:600;line-height:1.25;white-space:nowrap;cursor:pointer;box-shadow:none;filter:none}
+.crk-switcher .crk-switcher-button:hover,.crk-switcher .crk-switcher-button[aria-expanded=true]{background:var(--cn-soft);color:var(--cn-accent-ink);border-color:var(--cn-accent)}
+.crk-switcher .crk-switcher-button svg{width:17px;height:17px;color:var(--cn-accent)}
+.crk-switcher .crk-switcher-button kbd{font:500 10px/1.4 system-ui,sans-serif;background:var(--cn-canvas);border:1px solid var(--cn-border);border-radius:4px;padding:2px 4px;color:var(--cn-muted)}
+.crk-switcher .crk-switcher-menu{display:block;position:fixed;top:74px;right:clamp(12px,3vw,42px);width:min(390px,calc(100vw - 24px));max-height:min(74dvh,680px);overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:14px;background:var(--cn-surface);border:1px solid var(--cn-border);border-radius:16px;box-shadow:var(--cn-shadow);color:var(--cn-ink);z-index:1011;text-align:left}
+.crk-switcher .crk-switcher-menu[hidden],.crk-switcher [hidden]{display:none!important}
+.crk-switcher .crk-switcher-title{padding:5px 5px 1px;color:var(--cn-ink);font-size:20px;font-weight:700;letter-spacing:-.035em;text-transform:none}
+.crk-switcher .crk-nav-description{margin:0 5px 12px;color:var(--cn-muted);font-size:12px;line-height:1.5}
+.crk-switcher .crk-nav-search{display:block;width:100%;min-height:42px;margin:0;border:1px solid var(--cn-border);border-radius:9px;background:var(--cn-canvas);padding:9px 12px;color:var(--cn-ink);font:inherit;box-shadow:none}
+.crk-switcher .crk-nav-search::placeholder{color:var(--cn-muted)!important;opacity:1}
+.crk-switcher .crk-nav-status{margin:8px 5px;color:var(--cn-muted);font-size:11px;line-height:1.5}
+.crk-switcher .crk-nav-group{padding:12px 6px 5px;color:var(--cn-muted);text-transform:uppercase;letter-spacing:.08em;font-size:10px;font-weight:750}
+.crk-switcher .crk-switcher-item{display:flex;align-items:center;gap:10px;min-height:45px;margin:2px 0;padding:6px 8px;border:1px solid transparent;border-radius:9px;color:var(--cn-ink);font:600 13px/1.3 system-ui,sans-serif;text-decoration:none;white-space:normal}
+.crk-switcher .crk-switcher-item:hover,.crk-switcher .crk-switcher-item:focus-visible,.crk-switcher .crk-switcher-item[aria-current=page]{background:var(--cn-soft);color:var(--cn-accent-ink);border-color:var(--cn-border)}
+.crk-switcher .crk-nav-icon{width:32px;height:32px;display:grid;place-items:center;flex:none;background:var(--cn-canvas);border:1px solid var(--cn-border);border-radius:8px;color:var(--cn-accent)}
+.crk-switcher .crk-nav-icon svg{width:18px;height:18px}.crk-switcher .crk-nav-name{flex:1;min-width:0}.crk-switcher .crk-nav-arrow{width:14px;height:14px;flex:none;opacity:.55}
+.crk-switcher .crk-switcher-hint{margin-top:12px;padding:10px 5px 2px;border-top:1px solid var(--cn-border);color:var(--cn-muted);font-size:11px}
+.crk-switcher :is(button,input,a):focus-visible{outline:2px solid var(--cn-accent)!important;outline-offset:2px}
+.crm-top-links .crk-switcher{margin-left:0}.connect-top-right .crk-switcher{order:-1}
+@media(max-width:1120px){.crk-switcher .crk-switcher-button kbd{display:none}}
+@media(max-width:650px){.crk-switcher .crk-switcher-menu{top:64px;right:12px;max-height:calc(100dvh - 76px)}.crk-switcher .crk-switcher-button .crk-switcher-label{display:inline}}
+@media(forced-colors:active){.crk-switcher .crk-switcher-item[aria-current=page]{outline:2px solid Highlight;outline-offset:-2px}}

@@ -42,7 +42,11 @@
    return node;
  }
  const moduleItems=[
-  {title:'Clover CRM',href:'crm.html',icon:'cases',module:'clover_crm',roles:['agent','admin']},
+  {title:'Cricket Flow',href:'flow.html',icon:'outbound',module:'clover_crm',roles:['agent','admin']},
+  {title:'Shift Tracker',href:'shift-tracker.html',icon:'calendar',module:'clover_crm',roles:['agent','admin']},
+  {title:'Live call operations',href:'call-operations.html',icon:'operations',module:'clover_crm',roles:['admin']},
+  {title:'Client access',href:'client-access.html',icon:'staff',module:'clover_crm',roles:['admin']},
+  {title:'Cricket CRM',href:'crm.html',icon:'cases',module:'clover_crm',roles:['agent','admin']},
   {title:'Overview',href:'index.html',icon:'overview'},
   {title:'Analytics',href:'analytics.html',icon:'analytics',module:'analytics'},
   {title:'Inbound',href:'inbound.html',icon:'inbound',module:'workflow_builder',roles:['agent','admin'],template:'neutrauma'},
@@ -51,7 +55,7 @@
   {title:'Guided workflows',href:'workflow-runner.html',icon:'workflow',module:'workflow_builder',roles:['agent','admin']},
   {title:'Quality control',href:'qc.html',icon:'qc',module:'quality_control',roles:['qc','admin']},
   {title:'Case archive',href:'cases.html',icon:'cases',module:'case_management',roles:['admin']},
-  {title:'Team Hub',href:'team-hub.html',icon:'team',module:'team_hub'},
+  {title:'Cricket Teams',href:'team-hub.html',icon:'team',module:'team_hub'},
   {title:'Cricket Connect',href:'connect.html',icon:'video',module:'communications'},
   {title:'Workforce',href:'workforce.html',icon:'calendar',module:'workforce'},
   {title:'Live operations',href:'operations.html',icon:'operations',module:'workforce',roles:['admin']},
@@ -59,6 +63,7 @@
   {title:'Staff accounts',href:'staff.html',icon:'staff',roles:['admin']},
   {title:'My modules',href:'subscription.html',icon:'apps',roles:['admin']}
  ];
+ const groupFor=item=>['team-hub.html','connect.html'].includes(item.href)?'Office': ['staff.html','subscription.html','platform.html'].includes(item.href)?'Administration':item.href==='index.html'?'Workspace':'Operations';
  const hrefIcon=Object.freeze(Object.fromEntries(moduleItems.map(x=>[x.href,x.icon])));
  function insertNavIcons(){
    for(const link of document.querySelectorAll('#appSidebar .nav-item')){
@@ -97,7 +102,7 @@
  }
  function createSwitcher(user,availability){
    if(document.querySelector('.crk-switcher'))return;
-   const host=document.querySelector('#dashboard .topbar .topbar-actions, body > header, body > .topbar');
+   const host=document.querySelector('#dashboard .topbar .topbar-actions, .connect-top-right, .crm-top-links')||document.querySelector('body > header, body > .topbar');
    if(!host)return;
    const shell=document.createElement('div');shell.className='crk-switcher';
    const trigger=button('Open Cricket app switcher');
@@ -106,7 +111,7 @@
    trigger.setAttribute('aria-controls','crkSwitcherMenu');
    trigger.append(svg('apps'));
    const name=document.createElement('span');
-   name.className='crk-switcher-label';name.textContent='Apps';
+   name.className='crk-switcher-label';name.textContent='Navigator';
    const hint=document.createElement('kbd');hint.textContent='Alt + G';
    trigger.append(name,hint);
    const menu=document.createElement('nav');
@@ -114,38 +119,66 @@
    menu.setAttribute('aria-label','Cricket apps and workspaces');
    menu.hidden=true;
    const title=document.createElement('div');title.className='crk-switcher-title';
-   title.textContent=user.role==='platform_admin'?'Platform tools':'Your workspaces';
+   title.textContent='Cricket Navigator';
    menu.append(title);
+   const description=document.createElement('p');description.className='crk-nav-description';
+   description.textContent='Move between your available workspaces.';
+   const search=document.createElement('input');search.type='search';search.className='crk-nav-search';search.placeholder='Find an application…';search.value='';
+   search.setAttribute('aria-label','Search available Cricket applications');search.setAttribute('autocomplete','off');
+   const status=document.createElement('p');status.className='crk-nav-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+   menu.append(description,search,status);
    const options=user.role==='platform_admin'
      ? [{title:'Platform administration',href:'platform.html',icon:'apps'}]
      :moduleItems.filter(item=>{
        if(item.roles&&!item.roles.includes(user.role))return false;
        if(item.template&&item.template!==user.office?.workflowTemplate)return false;
-       if(item.module&&availability[item.module]===false)return false;
+       if(item.module&&availability[item.module]!==true)return false;
        return true;
      });
    const pathname=location.pathname.split('/').pop()||'index.html';
-   for(const item of options){
-     const link=document.createElement('a');
-     link.href=item.href;link.className='crk-switcher-item';
-     if(item.href===pathname)link.setAttribute('aria-current','page');
-     link.append(svg(item.icon));
-     const text=document.createElement('span');text.textContent=item.title;
-     link.append(text);menu.append(link);
+   const groups=['Workspace','Office','Operations','Administration'];
+   const entries=[],headings=[];
+   for(const group of groups){
+     const items=options.filter(item=>groupFor(item)===group);
+     if(!items.length)continue;
+     const heading=document.createElement('div');heading.className='crk-nav-group';heading.textContent=group;menu.append(heading);
+     const members=[];headings.push({heading,members});
+     for(const item of items){
+       const link=document.createElement('a');
+       link.href=item.href;link.className='crk-switcher-item';
+       if(item.href===pathname)link.setAttribute('aria-current','page');
+       const icon=document.createElement('span');icon.className='crk-nav-icon';icon.append(svg(item.icon));
+       const label=document.createElement('span');label.className='crk-nav-name';label.textContent=item.title;
+       const arrow=svg('arrow');arrow.setAttribute('class','crk-nav-arrow');
+       link.append(icon,label,arrow);menu.append(link);
+       const entry={link,search:(item.title+' '+group).toLowerCase()};entries.push(entry);members.push(entry);
+     }
+   }
+   function filter(){
+     const words=search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+     let count=0;
+     for(const entry of entries){entry.link.hidden=!words.every(word=>entry.search.includes(word));if(!entry.link.hidden)count++;}
+     for(const group of headings)group.heading.hidden=group.members.every(entry=>entry.link.hidden);
+     status.textContent=count?count+' available '+(count===1?'destination':'destinations'):'No matching applications. Try another search.';
+   }
+   search.addEventListener('input',filter);filter();
+   if(user.office&&!Object.keys(availability).length){
+     const unavailable=document.createElement('p');unavailable.className='crk-nav-status';
+     unavailable.textContent='Module access could not be confirmed. Some apps may be hidden until you reload.';menu.append(unavailable);
    }
    const footer=document.createElement('div');footer.className='crk-switcher-hint';
-   footer.textContent='Press Escape to close · Alt + G to reopen';
+   footer.textContent='↑ ↓ Navigate · Enter Open · Esc Close · Alt + G';
    menu.append(footer);
    shell.append(trigger,menu);
    // The dashboard header has right-side identity/sign-out controls. Preserve
    // their order. Other pages can append at the end of their own header.
    if(host.classList.contains('topbar-actions'))host.prepend(shell);
    else host.append(shell);
-   const setOpen=visible=>{
+   const setOpen=(visible,restore=true)=>{
      menu.hidden=!visible;
      trigger.setAttribute('aria-expanded',String(visible));
-     if(visible)menu.querySelector('a')?.focus();
-     else trigger.focus();
+     if(visible){search.value='';filter();search.focus();}
+     else if(restore)trigger.focus();
    };
    trigger.addEventListener('click',()=>{
      const visible=menu.hidden;
@@ -153,15 +186,23 @@
      if(!visible)trigger.focus();
    });
    document.addEventListener('pointerdown',e=>{
-     if(!menu.hidden&&!shell.contains(e.target)){menu.hidden=true;trigger.setAttribute('aria-expanded','false');}
+     if(!menu.hidden&&!shell.contains(e.target))setOpen(false,false);
    });
    document.addEventListener('keydown',e=>{
      const editable=e.target?.closest?.('input,textarea,select,[contenteditable=true]');
      if(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key.toLowerCase()==='g'&&!editable){
        e.preventDefault();setOpen(menu.hidden);
      }
-     if(e.key==='Escape'&&!menu.hidden){e.preventDefault();setOpen(false);}
+     if(menu.hidden)return;
+     if(e.key==='Escape'){e.preventDefault();setOpen(false);return;}
+     if(e.target!==search&&!entries.some(entry=>entry.link===e.target))return;
+     const visible=entries.filter(entry=>!entry.link.hidden).map(entry=>entry.link);
+     const current=visible.indexOf(e.target);
+     if(e.key==='ArrowDown'&&visible.length){e.preventDefault();visible[(current+1)%visible.length].focus();}
+     else if(e.key==='ArrowUp'&&visible.length){e.preventDefault();if(current===0)search.focus();else visible[current<0?visible.length-1:current-1].focus();}
+     else if(e.key==='Enter'&&e.target===search&&visible.length){e.preventDefault();visible[0].click();}
    });
+   shell.addEventListener('focusout',e=>{if(!menu.hidden&&e.relatedTarget&&!shell.contains(e.relatedTarget))setOpen(false,false);});
  }
  // Load real-time Connect notifications on every entitled Cricket screen.
  // The dedicated Connect screen already includes this asset and owns its SSE
@@ -191,9 +232,14 @@
    insertNavIcons();
    const user=await getSession();
    if(!user)return;
+   // Shared chrome is independent of app-specific themes and business logic.
+   if(document.head&&!document.querySelector('link[href="cricket-navigator.css"]')){
+     const style=document.createElement('link');style.rel='stylesheet';style.href='cricket-navigator.css';document.head.append(style);
+   }
    const available=await getModules(user);
    createSwitcher(user,available);
-   if(available.communications===true&&page!=='connect.html')
+   const salesPages=['crm.html','flow.html','shift-tracker.html','call-operations.html','client-access.html'];
+   if(available.communications===true&&page!=='connect.html'&&!salesPages.includes(page))
      void startConnectAlerts();
    // In legacy rendering a navigation link may be replaced after login, so
    // restore glyphs when its underlying element changes, never a label.

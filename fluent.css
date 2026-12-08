@@ -6,27 +6,27 @@
  */
 :root{
   color-scheme:light;
-  --crk-canvas:#f5f6f8;
+  --crk-canvas:#f3f6f7;
   --crk-surface:#fff;
   --crk-subtle:#fafbfc;
-  --crk-ink:#242424;
-  --crk-text:#3b3b3b;
-  --crk-muted:#616161;
-  --crk-muted-2:#777;
-  --crk-border:#e1e4e8;
-  --crk-strong-border:#c9ced6;
-  --crk-primary:#0f6cbd;
-  --crk-primary-hover:#115ea3;
-  --crk-primary-press:#0c3b5e;
-  --crk-soft-blue:#ebf3fc;
-  --crk-ring:rgba(15,108,189,.24);
+  --crk-ink:#1c2c35;
+  --crk-text:#344853;
+  --crk-muted:#526671;
+  --crk-muted-2:#5a6f7a;
+  --crk-border:#dce5e8;
+  --crk-strong-border:#c3d1d6;
+  --crk-primary:#176b73;
+  --crk-primary-hover:#12565d;
+  --crk-primary-press:#103e46;
+  --crk-soft-blue:#e4f3f3;
+  --crk-ring:rgba(23,107,115,.24);
   --crk-radius:10px;
   --crk-radius-lg:14px;
   --crk-shadow:0 2px 7px rgba(16,26,42,.045),0 12px 32px rgba(16,26,42,.035);
   --crk-shadow-hover:0 4px 12px rgba(16,26,42,.07),0 18px 40px rgba(16,26,42,.05);
-  --blue:#0f6cbd;
-  --blue-dark:#115ea3;
-  --blue-light:#2886c9;
+  --blue:var(--crk-primary);
+  --blue-dark:var(--crk-primary-hover);
+  --blue-light:#25838b;
   --ink:var(--crk-ink);
   --soft:var(--crk-canvas);
   --line:var(--crk-border);
@@ -63,7 +63,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 [tabindex]:focus-visible{outline:2px solid var(--crk-primary)!important;outline-offset:3px}
 ::selection{background:#c7e0f4;color:#123b58}
 [hidden]{display:none!important}
-input::placeholder,textarea::placeholder{color:#9399a3!important;opacity:1}
+input::placeholder,textarea::placeholder{color:#667681!important;opacity:1}
 input,textarea,select{color:var(--crk-text)}
 input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),
 select,textarea{
@@ -163,7 +163,7 @@ a{text-underline-offset:3px}
 }
 .app-shell .sidebar .nav-item:hover{background:#f0f2f5;color:#21374a}
 .app-shell .sidebar .nav-item.active{
-  background:#e8f2fc;color:var(--crk-primary);font-weight:650;
+  background:var(--crk-soft-blue);color:var(--crk-primary);font-weight:650;
 }
 .app-shell .sidebar .nav-item.active::before{
   content:'';position:absolute;left:0;top:9px;bottom:9px;width:3px;
@@ -703,3 +703,12 @@ body:has(.call-intake-screen) .intake-footnote{color:var(--crk-muted)}
   .crk-switcher{order:4}
   .qc-topbar .qc-header-section{flex:1}
 }
+
+/* Cricket / shared product identity. Personal accent settings retain precedence. */
+:root{--crk-space-1:4px;--crk-space-2:8px;--crk-space-3:12px;--crk-space-4:16px;--crk-space-5:24px;--crk-space-6:32px;--crk-success:#176b48;--crk-warning:#8a510c;--crk-danger:#a6293a;--crk-info:#215f8f}
+:root[data-cricket-theme=personal]{--crk-soft-blue:var(--cricket-accent-soft,#e4f3f3)}
+.app-shell .sidebar{background:#f9fbfb}.app-shell .sidebar .sidebar-section-title{color:#536975}.app-shell .sidebar .nav-item{min-height:42px}.app-shell .sidebar .nav-item.active .nav-icon{color:var(--crk-primary)}
+.app-shell .topbar-location,.an-breadcrumb,.qc-header-section,.platform-overview-stat small,.sub-summary>div small{color:var(--crk-muted)}
+:is(.app-shell .stat,.qc-stat,.an-stat,.sub-summary>div,.platform-overview-stat) strong{font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media(forced-colors:active){.app-shell .sidebar .nav-item.active{outline:2px solid Highlight;outline-offset:-2px}}
