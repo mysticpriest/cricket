@@ -8,6 +8,7 @@ const CATALOG=Object.freeze([
   {key:'quality_control',name:'Quality Control',description:'Review queues, scorecards and coaching (requires Case Management)',status:'available',priceUsd:300,unit:'office'},
   {key:'case_management',name:'Case Management',description:'Office-scoped case records and archive',status:'available',priceUsd:null,unit:'office'},
   {key:'analytics',name:'Analytics',description:'Team and QC performance reports',status:'available',priceUsd:null,unit:'office'},
+  {key:'lists',name:'Cricket Lists',description:'Private spreadsheet workbooks and calculations (development preview)',status:'available',priceUsd:null,unit:'office'},
   {key:'team_hub',name:'Team Hub',description:'Existing announcements and basic colleague messages',status:'available',priceUsd:null,unit:'office'},
   {key:'workforce',name:'Workforce',description:'Shifts, schedules and live operations',status:'available',priceUsd:null,unit:'office'},
   {key:'staff_accounts',name:'Staff Accounts',description:'User seats and administrative controls',status:'core',priceUsd:100,unit:'seat'},
@@ -15,6 +16,7 @@ const CATALOG=Object.freeze([
 ]);
 const BY_KEY=new Map(CATALOG.map(m=>[m.key,m]));
 const ACCESS_PATHS=Object.freeze({
+  '/lists.html':'lists','/lists.js':'lists','/lists.css':'lists','/lists-engine.js':'lists','/lists-import.js':'lists',
   '/shift-tracker.html':'clover_crm','/shift-tracker.js':'clover_crm',
   '/call-assist.js':'clover_crm',
   '/call-operations.html':'clover_crm','/call-operations.js':'clover_crm',
@@ -33,6 +35,7 @@ const ACCESS_PATHS=Object.freeze({
   '/connect-alerts.js':'communications','/connect-alerts.css':'communications'
 });
 function moduleForApi(p){
+  if(p.startsWith('/api/lists/'))return 'lists';
   if(p.startsWith('/api/crm/'))return 'clover_crm';
   if(p.startsWith('/api/connect/'))return 'communications';
   if(p.startsWith('/api/ops/workflows'))return 'workflow_builder';

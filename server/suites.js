@@ -1,9 +1,9 @@
 'use strict';
 // Commercial allocation ledger, independent of existing paid/manual billing.
 const PLANS=Object.freeze({
- office:Object.freeze({label:'Cricket Office',monthlyCents:699,modules:['team_hub','communications']}),
+ office:Object.freeze({label:'Cricket Office',monthlyCents:699,modules:['lists','team_hub','communications']}),
  operations:Object.freeze({label:'Cricket Operations',monthlyCents:1999,modules:['clover_crm','workflow_builder','quality_control','case_management','analytics','workforce']}),
- one:Object.freeze({label:'Cricket One',monthlyCents:2499,modules:['team_hub','communications','clover_crm','workflow_builder','quality_control','case_management','analytics','workforce']})
+ one:Object.freeze({label:'Cricket One',monthlyCents:2499,modules:['lists','team_hub','communications','clover_crm','workflow_builder','quality_control','case_management','analytics','workforce']})
 });
 const keys=Object.keys(PLANS), own=(o,k)=>Object.hasOwn(o,k), plain=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
 const fail=(status,message)=>{throw Object.assign(Error(message),{status});};

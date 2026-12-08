@@ -10,6 +10,7 @@ const crypto = require('node:crypto');
 const { openDatabase } = require('./database');
 const customers=require('./customers');
 const { workbookXlsx } = require('./xlsx');
+const lists=require('./lists');
 const { analyticsAgents, analyticsQc } = require('./analytics');
 const insights=require('./analytics-insights');
 const quality=require('./quality');
@@ -179,6 +180,7 @@ modules.install(db); // Additive: existing offices keep all currently implemente
 // Additive workspace storage; the employee's office controls all reads and writes.
 setupPersonalWorkspace(db);
 setupOpsSuite(db);
+lists.setup(db);
 quality.setup(db);
 crm.setup(db);
 staffProfiles.setup(db);
@@ -267,12 +269,12 @@ function send(res, status, data, extra = {}) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...extra });
   res.end(JSON.stringify(data));
 }
-function readBody(req) {
+function readBody(req,limit=32768) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
     req.on('data', chunk => {
       size += chunk.length;
-      if (size > 32768) { reject(Object.assign(new Error('Request too large'), { status: 413 })); req.destroy(); return; }
+      if (size > limit) { reject(Object.assign(new Error('Request too large'), { status: 413 })); req.destroy(); return; }
       chunks.push(chunk);
     });
     req.on('end', () => {
@@ -455,6 +457,7 @@ function processAPI(req, res, url) {
   if(p.startsWith('/api/client/')||p==='/api/register/request'||p==='/api/privacy/request'||p.startsWith('/api/platform/privacy-requests')||p.startsWith('/api/platform/registration-requests')||p==='/api/subscription/plan'||/^\/api\/platform\/offices\/\d+\/plan$/.test(p))return customers.route({p,req,res,url,user,db,send,readBody,secure:COOKIE_SECURE,audit});
   const requiredModule=modules.moduleForApi(p);
   if(requiredModule)modules.requireModule(db,user,requiredModule);
+  if(p.startsWith('/api/lists/'))return lists.route({p,req,res,user,db,send,readBody,sendXlsx});
   if(p==='/api/platform/quo')return quo.platformRoute({req,res,user,db,send,readBody});
   if(p.startsWith('/api/crm/client-access'))return customers.route({p,req,res,url,user,db,send,readBody,secure:COOKIE_SECURE,audit});
   if(p.startsWith('/api/crm/'))return crm.route({p,req,res,url,user,db,send,readBody,audit});
@@ -1108,6 +1111,7 @@ const PUBLIC_FILES = new Set(['/login.html','/login.js','/login.css','/workspace
   '/office.html','/office.js','/office.css','/assets/neutrauma-logo.webp',
   '/assets/cricket-support.webp','/client.html','/client.js','/customer.css','/register.html','/register.js','/legal.html','/terms.html','/privacy.html','/refund.html','/cookies.html','/accessibility.html','/business.html','/trust.css','/privacy-ui.css','/privacy-request.html','/privacy-request.js']);
 const PAGE_ROLES = new Map([
+  ...['lists.html','lists.js','lists.css','lists-engine.js','lists-import.js'].map(x=>['/'+x,['agent','qc','admin']]),
   ['/billing-admin.html',['platform_admin']],['/billing-admin.js',['platform_admin']],['/billing.html',['admin']],['/billing.js',['admin']],
   ['/privacy-admin.html',['platform_admin']],['/privacy-admin.js',['platform_admin']],
   ['/customer-admin.html',['platform_admin']],['/customer-admin.js',['platform_admin']],['/client-access.html',['admin']],['/client-access.js',['admin']],
