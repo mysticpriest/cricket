@@ -28,6 +28,7 @@ const NAV=[
  ['Shift Tracker','shift-tracker.html','clover_crm',OPERATORS],
  ['Live call operations','call-operations.html','clover_crm',['admin']],
  ['Organization Studio','organization-studio.html',null,['admin']],
+ ['Cricket Automate','automate.html','todo',['admin']],
  ['My modules','subscription.html',null,['admin']],
  ['Integrations','integrations.html',null,['admin']],
  ['Cricket Connect','connect.html','communications',STAFF],

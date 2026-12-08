@@ -22,6 +22,7 @@ const BY_KEY=new Map(CATALOG.map(m=>[m.key,m]));
 const ACCESS_PATHS=Object.freeze({
   '/communities.html':'communities','/communities.js':'communities','/communities.css':'communities',
   '/calendar.html':'calendar','/calendar.js':'calendar','/calendar.css':'calendar',
+  '/automate.html':'todo','/automate.js':'todo','/automate.css':'todo',
   '/todo.html':'todo','/todo.js':'todo','/todo.css':'todo',
   '/cloud.html':'cloud','/cloud.js':'cloud','/cloud.css':'cloud',
   '/lists.html':'lists','/lists.js':'lists','/lists.css':'lists','/lists-engine.js':'lists','/lists-import.js':'lists',
@@ -44,6 +45,7 @@ const ACCESS_PATHS=Object.freeze({
   '/connect-alerts.js':'communications','/connect-alerts.css':'communications'
 });
 function moduleForApi(p){
+  if(p.startsWith('/api/automate/'))return 'todo';
   if(p.startsWith('/api/communities/'))return 'communities';
   if(p.startsWith('/api/calendar/'))return 'calendar';
   if(p.startsWith('/api/todo/'))return 'todo';

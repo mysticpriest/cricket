@@ -15,7 +15,8 @@ const DEFAULT={order:['cricket','research','quo'],weights:{cricket:50,research:2
 function floatingRect(v){if(!v||typeof v!=='object')return null;const n={};for(const k of ['x','y','width','height']){if(!Number.isFinite(v[k]))return null;n[k]=Math.round(v[k]);}if(n.width<300||n.height<220||n.width>10000||n.height>10000||Math.abs(n.x)>50000||Math.abs(n.y)>50000)return null;return n;}
 function normalize(v){v=v&&typeof v==='object'?v:{};const order=Array.isArray(v.order)&&v.order.length===3&&new Set(v.order).size===3&&v.order.every(x=>PANELS.includes(x))?[...v.order]:[...DEFAULT.order];const weights={};for(const k of PANELS){const n=Number(v.weights?.[k]);weights[k]=Number.isFinite(n)?Math.min(95,Math.max(5,n)):DEFAULT.weights[k];}const floating={};for(const k of PANELS){const rect=floatingRect(v.floating?.[k]);if(rect)floating[k]=rect;}return {floating,order,weights,axis:v.axis==='rows'?'rows':'columns',visible:{research:v.visible?.research!==false,quo:v.visible?.quo!==false},autoResearch:v.autoResearch!==false,theme:Object.hasOwn(PALETTES,v.theme)?v.theme:(v.theme===undefined?'cricket':DEFAULT.theme)};}
 const DESTINATIONS=Object.freeze({
- home:{path:'/',label:'Workspace',roles:['agent','admin','qc']},
+ home:{path:'/',label:'Overview',roles:['agent','admin','qc']},
+ workspace:{path:'/workspace.html',label:'Cricket Workspace',roles:['agent','admin','qc']},
  crm:{module:'clover_crm',path:'/crm.html',label:'CRM',roles:['agent','admin']},
  flow:{module:'clover_crm',path:'/flow.html',label:'Flow',roles:['agent','admin']},
  shifts:{module:'clover_crm',path:'/shift-tracker.html',label:'Shift tracker',roles:['agent','admin']},
@@ -23,10 +24,28 @@ const DESTINATIONS=Object.freeze({
  quality:{module:'quality_control',path:'/qc.html',label:'Quality',roles:['admin','qc']},
  workflows:{module:'workflow_builder',path:'/workflow-runner.html',label:'Workflows',roles:['agent','admin']},
  teams:{module:'team_hub',path:'/team-hub.html',label:'Teams',roles:['agent','admin','qc']},
- connect:{module:'communications',path:'/connect.html',label:'Connect',roles:['agent','admin','qc']}
+ connect:{module:'communications',path:'/connect.html',label:'Connect',roles:['agent','admin','qc']},
+ lists:{module:'lists',path:'/lists.html',label:'Lists',roles:["agent","admin","qc"]},
+ cloud:{module:'cloud',path:'/cloud.html',label:'Cloud',roles:["agent","admin","qc"]},
+ focus:{module:'todo',path:'/todo.html',label:'Focus',roles:["agent","admin","qc"]},
+ calendar:{module:'calendar',path:'/calendar.html',label:'Calendar',roles:["agent","admin","qc"]},
+ communities:{module:'communities',path:'/communities.html',label:'Communities',roles:["agent","admin","qc"]},
+ workforce:{module:'workforce',path:'/workforce.html',label:'Workforce',roles:["agent","admin","qc"]},
+ coaching:{module:'quality_control',path:'/coaching.html',label:'Quality feedback',roles:["agent","admin","qc"]},
+ spotlight:{path:'/spotlight.html',label:'Spotlight',roles:["agent","admin","qc"]},
+ notifications:{path:'/notifications.html',label:'Notifications',roles:["agent","admin","qc"]},
+ identity:{path:'/identity.html',label:'Account security',roles:["agent","admin","qc"]},
+ organization:{path:'/organization-studio.html',label:'Organization Studio',roles:["admin"]},
+ automate:{module:'todo',path:'/automate.html',label:'Automate',roles:["admin"]},
+ builder:{module:'workflow_builder',path:'/workflow-builder.html',label:'Workflow Studio',roles:["admin"]},
+ clients:{module:'clover_crm',path:'/client-access.html',label:'Client Space',roles:["admin"]},
+ callops:{module:'clover_crm',path:'/call-operations.html',label:'Live call operations',roles:["admin"]},
+ staff:{module:'staff_accounts',path:'/staff.html',label:'Staff accounts',roles:["admin"]},
+ modules:{path:'/subscription.html',label:'My modules',roles:["admin"]}
 });
 function destination(key,role){return typeof key==='string'&&Object.hasOwn(DESTINATIONS,key)&&DESTINATIONS[key].roles.includes(role)?DESTINATIONS[key].path:null;}
 function availableDestinations(role,modules){return Object.keys(DESTINATIONS).filter(key=>destination(key,role)&&(!DESTINATIONS[key].module||modules?.[DESTINATIONS[key].module]===true));}
+function confirmedDestinations(role,paths){const set=new Set(Array.isArray(paths)?paths.filter(x=>typeof x==='string'):[]);return Object.keys(DESTINATIONS).filter(key=>destination(key,role)&&(key==='home'||set.has(DESTINATIONS[key].path.slice(1))));}
 function routeKey(path){return Object.keys(DESTINATIONS).find(key=>DESTINATIONS[key].path===path)||(path==='/index.html'?'home':null);}
 function panelState(state){return ['idle','loading','ready','offline','failed','stopped'].includes(state)?state:'idle';}
 function windowPlacement(value,areas){const rect=floatingRect(value?.bounds);if(!rect||!Array.isArray(areas)||!areas.length)return null;const area=areas.find(a=>rect.x<a.x+a.width&&rect.x+rect.width>a.x&&rect.y<a.y+a.height&&rect.y+rect.height>a.y)||areas[0];const width=Math.min(area.width,Math.max(850,rect.width)),height=Math.min(area.height,Math.max(550,rect.height));return {bounds:{x:Math.max(area.x,Math.min(area.x+area.width-width,rect.x)),y:Math.max(area.y,Math.min(area.y+area.height-height,rect.y)),width,height},maximized:value.maximized===true};}
@@ -36,5 +55,5 @@ function bounds(config,w,h,top=124,gap=8){const c=normalize(config),ids=c.order.
 function themeCSS(theme,page){const p=PALETTES[theme]||PALETTES.midnight;if(page==='/flow.html'){return `:root{color-scheme:${p.light?'light':'dark'};--bg:${p.bg};--panel:${p.panel};--bar:${p.bar};--border:${p.border};--ink:${p.ink};--muted:${p.muted};--purple:${p.accent}}body .top,body th,body tr:hover td{background:${p.bar};color:${p.ink}}body td,body th{border-color:${p.border}}body button:not(.green):not(.red):not(.orange):not(.purple),body a.callbtn:not(.green),body #next-card{background:${p.button};color:${p.ink};border-color:${p.border}}body input:not([type=checkbox]),body select,body textarea,body .tabbody pre{background:${p.input};color:${p.ink};border-color:${p.border}}body label,body .top a,body .sessionbar b{color:${p.ink}}body a,body .top a.active,body .tabs button.on,body .progress-label,body .subbar #counts{color:${p.accent}}body .company,body .avatar{background:${p.button};color:${p.accent}}body tr.selected td,body .quick-outcomes button.chosen{background:${p.button};color:${p.accent}}body .pill{color:${p.accent};border-color:${p.border}}body .pill[data-state=connected],body .pill[data-state=completed],body .yes{color:${p.light?'#12643a':'#65e49c'}}body .priority-cooldown,body .tablewrap td.priority-cooldown{color:${p.light?'#925800':'#edbf77'};background:transparent}body .priority-high,body #queue-live{color:${p.light?'#12643a':'#6fe4a0'}}body .priority-retry{color:${p.accent}}body #message{color:${p.light?'#884800':'#ffcc8d'}}body .no,body .muted,body .priority-invalid{color:${p.muted}}body .recovery{border-color:${p.border}}`;}
  if(page==='/crm.html')return `:root{--crm-forest:${p.crm};--crm-ink:#233043;--crm-line:#d3dce7}body{background:#f0f4f8}body .crm-notice,body .crm-phone-tracker,body .crm-record:hover,body .crm-table th{background:#eaf0f7}body .crm-sub,body .crm-record small,body .crm-metric small{color:#52637a}body .crm-main input,body .crm-main select,body .crm-main textarea,body .crm-main button{border-color:#c8d4e2}body .crm-main .primary,body .crm-tabs [aria-current=page],body .crm-channel-tabs button[aria-pressed=true]{background:${p.crm};border-color:${p.crm};color:white}body .crm-bar-fill,body .crm-avatar{background:${p.crm}}`;
  return '';}
-const model={PANELS,PALETTES,DEFAULT,normalize,profileKey,bounds,themeCSS,floatingRect,DESTINATIONS,destination,availableDestinations,routeKey,panelState,windowPlacement};
+const model={PANELS,PALETTES,DEFAULT,normalize,profileKey,bounds,themeCSS,floatingRect,DESTINATIONS,destination,availableDestinations,confirmedDestinations,routeKey,panelState,windowPlacement};
 if(typeof module!=='undefined'&&module.exports)module.exports=model;else globalThis.WorkspaceModel=model;
