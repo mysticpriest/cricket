@@ -506,7 +506,7 @@ function processAPI(req, res, url) {
   // shift clock; administrators can read only their own office's staff clocks.
   if(p==='/api/workspace/navigation'&&req.method==='GET')return send(res,200,require('./workspace-home').navigation(db,user));
   if(['/api/workspace/spotlight','/api/workspace/inbox','/api/workspace/inbox/read'].includes(p))return require('./workspace-hub').route({p,req,res,user,db,url,send,readBody});
-  if(['/api/workspace/layout','/api/workspace/branding'].includes(p))return require('./workspace-studio').route({p,req,res,user,db,send,readBody,audit,getApps:require('./workspace-home').available});
+  if(['/api/workspace/studio-layout','/api/workspace/branding'].includes(p))return require('./workspace-studio').route({p,req,res,user,db,send,readBody,audit,getApps:require('./workspace-home').available});
   if(p==='/api/workspace/home')return require('./workspace-home').route({req,res,user,db,send,readBody});
   if (p.startsWith('/api/workspace/') || p==='/api/admin/shifts') {
     return personalWorkspaceRoute({p,req,res,user,db,readBody,send,audit});

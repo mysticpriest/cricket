@@ -78,7 +78,7 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   assert.equal((await request(hubSpotlight+'?q=Postgres%20private&type=task','GET',null,bc)).data.total,0);
   assert.equal((await request(hubSpotlight+'?q=%25%25&type=task','GET',null,ac)).data.total,0);
   const ownInbox=await request(hubNotice,'GET',null,ac);assert.equal(ownInbox.status,200,JSON.stringify(ownInbox.data));assert.ok(ownInbox.data.actions.some(x=>x.href==='todo.html'));
-  const brandPath='/api/workspace/branding',layoutPath='/api/workspace/layout';
+  const brandPath='/api/workspace/branding',layoutPath='/api/workspace/studio-layout';
   const brandInitial=await request(brandPath,'GET',null,ac);assert.equal(brandInitial.status,200,JSON.stringify(brandInitial.data));assert.equal(brandInitial.data.branding.revision,0);
   const customBrand={revision:0,name:'Synthetic workspace',monogram:'SW',welcome:'Welcome to our test workspace',palette:'ocean',defaultProfile:'focus',recommended:['todo.html','crm.html']};
   assert.equal((await request(brandPath,'PUT',customBrand,ac)).status,200);

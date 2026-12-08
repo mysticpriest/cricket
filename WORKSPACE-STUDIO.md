@@ -10,3 +10,5 @@ Initial combined customization pass. Previous Spotlight/Notification Center CI p
 - Separate additive tables; no existing preferences overwritten. No payment activation, new hosting service, or production account changes.
 ## Verification / outstanding
 SQLite and PostgreSQL regression coverage for personal layout independence, defaults, tenant isolation, admin-only updates, revision conflicts and module filtering. Manual browser/drag and Desktop acceptance remain outstanding. Uploaded logos, freeform resizable dashboard canvas, additional user-named profiles, full app theme synchronization, role-based template assignment and live propagation are future work. Test account provisioning still outstanding.
+
+Compatibility fix: the new layout endpoint is `/api/workspace/studio-layout`, leaving `/api/workspace/layout` exclusively for the original dashboard. The previous CI identified this route collision; PostgreSQL and backup restore had passed. The original employee-desk test is retained unchanged.
