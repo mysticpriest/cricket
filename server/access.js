@@ -27,6 +27,7 @@ const NAV=[
  ['Client access','client-access.html','clover_crm',['admin']],
  ['Shift Tracker','shift-tracker.html','clover_crm',OPERATORS],
  ['Live call operations','call-operations.html','clover_crm',['admin']],
+ ['Organization Studio','organization-studio.html',null,['admin']],
  ['My modules','subscription.html',null,['admin']],
  ['Integrations','integrations.html',null,['admin']],
  ['Cricket Connect','connect.html','communications',STAFF],

@@ -506,6 +506,7 @@ function processAPI(req, res, url) {
   // shift clock; administrators can read only their own office's staff clocks.
   if(p==='/api/workspace/navigation'&&req.method==='GET')return send(res,200,require('./workspace-home').navigation(db,user));
   if(['/api/workspace/spotlight','/api/workspace/inbox','/api/workspace/inbox/read'].includes(p))return require('./workspace-hub').route({p,req,res,user,db,url,send,readBody});
+  if(['/api/workspace/layout','/api/workspace/branding'].includes(p))return require('./workspace-studio').route({p,req,res,user,db,send,readBody,audit,getApps:require('./workspace-home').available});
   if(p==='/api/workspace/home')return require('./workspace-home').route({req,res,user,db,send,readBody});
   if (p.startsWith('/api/workspace/') || p==='/api/admin/shifts') {
     return personalWorkspaceRoute({p,req,res,user,db,readBody,send,audit});
@@ -1157,6 +1158,7 @@ const PUBLIC_FILES = new Set(['/login.html','/login.js','/login.css','/workspace
   '/office.html','/office.js','/office.css','/assets/neutrauma-logo.webp',
   '/assets/cricket-support.webp','/client.html','/client.js','/customer.css','/register.html','/register.js','/legal.html','/terms.html','/privacy.html','/refund.html','/cookies.html','/accessibility.html','/business.html','/trust.css','/privacy-ui.css','/privacy-request.html','/privacy-request.js']);
 const PAGE_ROLES = new Map([
+  ...['organization-studio.html','organization-studio.js','organization-studio.css'].map(x=>['/'+x,['admin']]),
   ...['spotlight.html','notifications.html','workspace-tools.js','workspace-tools.css'].map(x=>['/'+x,['agent','qc','admin']]),
   ...['workspace.html','workspace-home.js','workspace-home.css'].map(x=>['/'+x,['agent','qc','admin']]),
   ...['coaching.html','coaching.js','coaching.css'].map(x=>['/'+x,['agent','qc','admin']]),

@@ -7,6 +7,7 @@ const passwordInput=document.querySelector('#password');
 const profileField=document.querySelector('#profileField'),profileInput=document.querySelector('#profileId');
 function resetProfile(){profileField.hidden=true;profileInput.replaceChildren();}emailInput.addEventListener('input',resetProfile);passwordInput.addEventListener('input',resetProfile);
 const nextAllowed={
+  'organization-studio.html':['admin'],
   'spotlight.html':['agent','qc','admin'],
   'notifications.html':['agent','qc','admin'],
   'lists.html':['agent','qc','admin'],

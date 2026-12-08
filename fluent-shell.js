@@ -79,7 +79,7 @@
      const data=await response.json();
      if(!Array.isArray(data.apps)||!Array.isArray(data.pinned)||data.identity?.id!==user.id||data.identity?.role!==user.role||data.identity?.officeId!==(user.office?.id??null))throw Error('Session changed');
      // No arbitrary URLs, fragments or query parameters are allowed in the app launcher.
-     return {options:data.apps.filter(a=>typeof a.href==='string'&&/^[a-z][a-z0-9-]*\.html$/.test(a.href)&&typeof a.title==='string'&&['Workspace','Office','Operations','Administration'].includes(a.group)),pinned:data.pinned,confirmed:true};
+     return {options:data.apps.filter(a=>typeof a.href==='string'&&/^[a-z][a-z0-9-]*\.html$/.test(a.href)&&typeof a.title==='string'&&['Workspace','Office','Operations','Administration'].includes(a.group)),pinned:data.pinned,branding:data.branding,confirmed:true};
    }catch(_){return {options:core(user),pinned:[],confirmed:false};}
  }
  function createSwitcher(user,navigation){
@@ -87,6 +87,7 @@
    const host=document.querySelector('#dashboard .topbar .topbar-actions, .connect-top-right, .crm-top-links')||document.querySelector('body > header, body > .topbar, .shell > .content > header');
    const mount=host||document.body;if(!mount)return;
    const shell=document.createElement('div');shell.className='crk-switcher'+(!host?' crk-floating':'');
+   if(['teal','ocean','violet','forest','slate'].includes(navigation.branding?.palette))shell.setAttribute('data-crk-brand',navigation.branding.palette);
    const trigger=button('Open Cricket app switcher');
    trigger.setAttribute('aria-haspopup','true');
    trigger.setAttribute('aria-expanded','false');
@@ -125,7 +126,7 @@
      parent.append(link);const entry={link,search:(item.title+' '+group+' '+(item.description||'')).toLowerCase(),compact};entries.push(entry);return entry;
    }
    const quickGroups=[];
-   for(const [label,keys] of [['Pinned',navigation.pinned],['Recent in this tab',recent(user,options,pathname).filter(x=>x!==pathname)]]){
+   for(const [label,keys] of [['Pinned',navigation.pinned],['Recommended',Array.isArray(navigation.branding?.recommended)?navigation.branding.recommended:[]],['Recent in this tab',recent(user,options,pathname).filter(x=>x!==pathname)]]){
      const items=[...new Set(keys)].map(h=>options.find(a=>a.href===h)).filter(Boolean).slice(0,6);
      if(!items.length)continue;
      const heading=document.createElement('div');heading.className='crk-nav-group';heading.textContent=label;const grid=document.createElement('div');grid.className='crk-quick-grid';quick.append(heading,grid);
