@@ -142,7 +142,8 @@ const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 function unread(db,user){
  return db.prepare('SELECT m.sender_id AS peer,COUNT(*) AS n FROM connect_messages m JOIN users u ON u.id=m.sender_id AND u.office_id=m.office_id LEFT JOIN connect_read_receipts r ON r.message_id=m.id AND r.office_id=m.office_id AND r.recipient_id=m.recipient_id WHERE m.office_id=? AND m.recipient_id=? AND r.message_id IS NULL GROUP BY m.sender_id').all(user.office.id,user.id);
 }
-function inbox(db,user){const office=user.office.id;return {unread:unread(db,user),recent:db.prepare('SELECT sender_id AS senderId,recipient_id AS recipientId,created_at AS createdAt FROM connect_messages WHERE office_id=? AND (sender_id=? OR recipient_id=?) ORDER BY created_at DESC,id DESC LIMIT 100').all(office,user.id,user.id)};}
+function recentConversations(db,user){const office=user.office.id,id=user.id;return db.prepare("SELECT sender_id AS senderId,recipient_id AS recipientId,SUBSTR(body,1,120) AS body,created_at AS createdAt FROM (SELECT m.sender_id,m.recipient_id,m.body,m.created_at,m.id,ROW_NUMBER() OVER (PARTITION BY CASE WHEN m.sender_id=? THEN m.recipient_id ELSE m.sender_id END ORDER BY m.created_at DESC,m.id DESC) AS rn FROM connect_messages m JOIN users a ON a.id=m.sender_id AND a.office_id=m.office_id JOIN users b ON b.id=m.recipient_id AND b.office_id=m.office_id WHERE m.office_id=? AND (m.sender_id=? OR m.recipient_id=?)) ranked WHERE rn=1 ORDER BY created_at DESC,id DESC LIMIT 100").all(id,office,id,id);}
+function inbox(db,user){return {unread:unread(db,user),recent:recentConversations(db,user)};}
 function markRead(db,user,peer,ids){
  colleague(db,user,peer);
  if(!Array.isArray(ids)||ids.length>100||ids.some(x=>typeof x!=='string'||!UUID.test(x)))error(400,'Invalid message references');
@@ -184,8 +185,7 @@ async function route({p,req,res,user,db,send,readBody,hasAccess}){
  if(p==='/api/connect/bootstrap'&&verb==='GET'){
   const staff=db.prepare('SELECT id,display_name AS name,role FROM users WHERE office_id=? AND id<>? ORDER BY display_name COLLATE NOCASE LIMIT 500')
    .all(office,user.id).map(x=>({...x,online:isOnline(office,x.id)}));
-  const recent=db.prepare('SELECT id,sender_id AS senderId,recipient_id AS recipientId,body,created_at AS createdAt FROM connect_messages WHERE office_id=? AND (sender_id=? OR recipient_id=?) ORDER BY created_at DESC,id DESC LIMIT 100')
-   .all(office,user.id,user.id);
+  const recent=recentConversations(db,user);
   return send(res,200,{self:{id:user.id,name:user.displayName||user.email},
    office:{name:user.office.name},staff,recent,unread:unread(db,user),call:callView(db,active(user)),iceServers:iceServers()});
  }
@@ -252,4 +252,4 @@ async function route({p,req,res,user,db,send,readBody,hasAccess}){
  }
  return false;
 }
-module.exports={setup,route,disconnectOffice,closeAll,unread,markRead,history,storeMessage};
+module.exports={setup,route,disconnectOffice,closeAll,unread,markRead,history,storeMessage,recentConversations};

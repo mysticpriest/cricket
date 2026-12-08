@@ -137,7 +137,7 @@ test('Connect: tenant isolation, optional subscription, private messages and liv
 
   // Persistent unread counts, scoped read receipts, literal history search and retry keys.
   const unread=await http(base,'/api/connect/unread','GET',undefined,agent);
-  assert.equal(unread.body.unread.find(x=>x.peer===adminId).n,1);
+  assert.equal(unread.body.unread.find(x=>x.peer===adminId).n,1);assert.equal(unread.body.recent.length,1);assert.equal(unread.body.recent[0].body,'Hello from Connect!');
   const msgId=created.body.message.id;
   assert.equal((await http(base,'/api/connect/read','POST',{peer:agentId,ids:[msgId]},admin)).status,404);
   assert.equal((await http(base,'/api/connect/read','POST',{peer:adminId,ids:['bad']},agent)).status,400);
@@ -154,7 +154,7 @@ test('Connect: tenant isolation, optional subscription, private messages and liv
   const search=await http(base,'/api/connect/messages?peer='+adminId+'&q='+encodeURIComponent('%_'),'GET',undefined,agent);
   assert.equal(search.status,200);assert.equal(search.body.messages.length,1);
   assert.equal(search.body.messages[0].id,sent.body.message.id);
-  assert.equal((await http(base,'/api/connect/unread','GET',undefined,agent)).body.unread[0].n,1);
+  const latest=await http(base,'/api/connect/unread','GET',undefined,agent);assert.equal(latest.body.unread[0].n,1);assert.equal(latest.body.recent.length,1);assert.equal(latest.body.recent[0].body,'Progress 100%_complete');
   assert.equal((await http(base,'/api/connect/bootstrap','GET',undefined,agent)).body.unread[0].n,1);
 
   const invited=await http(base,'/api/connect/calls','POST',{recipientId:agentId,kind:'video'},admin);

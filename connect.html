@@ -36,7 +36,7 @@
       <span aria-hidden="true">⌕</span>
       <input id="coSearch" type="search" placeholder="Find a colleague…" autocomplete="off">
     </div>
-    <div class="co-inbox-filters"><button id="coAll" type="button" aria-pressed="true">All</button><button id="coUnread" type="button" aria-pressed="false">Unread</button></div><div class="connect-people-label"><span>People</span><span id="coPeopleCount">—</span></div>
+    <div class="co-inbox-filters"><button id="coAll" type="button" aria-pressed="true">All</button><button id="coUnread" type="button" aria-pressed="false">Unread</button><button id="coRecent" type="button" aria-pressed="false">Recent</button><button id="coOnline" type="button" aria-pressed="false">Online</button></div><div class="connect-people-label"><span>People</span><span id="coPeopleCount">—</span></div>
     <div id="coPeople" class="connect-people" role="list" aria-label="Colleagues">
       <p class="connect-hint">Loading colleagues…</p>
     </div>
@@ -45,7 +45,7 @@
 
   <section class="connect-conversation" aria-label="Direct messages">
     <header class="connect-chat-header">
-      <div class="connect-person-info">
+      <div class="connect-person-info"><button id="coBack" type="button" class="connect-icon-button co-mobile-back" aria-label="Back to inbox">‹</button>
         <span id="coPeerAvatar" class="connect-avatar" aria-hidden="true">C</span>
         <div><strong id="coPeerName">Select a colleague</strong><small id="coPeerMeta">Choose someone to start chatting or calling</small></div>
       </div>
