@@ -37,3 +37,31 @@ test('signed completion remains loggable when Quo call lookup is unavailable, on
  await assert.rejects(()=>req(b,'quo/leads/'+l.id+'/log','POST',payload));await assert.rejects(()=>req(a,'quo/leads/'+other.id+'/log','POST',payload));await assert.rejects(()=>req(outside,'quo/leads/'+l.id+'/log','POST',payload));
  await req(a,'quo/leads/'+l.id+'/log','POST',payload);assert.equal((await req(a,'quo/leads/'+l.id+'/log','POST',payload)).replay,true);assert.equal((await req(a,'quo/pending')).calls.length,0);assert.equal((await req(a,'leads/'+l.id+'/activity')).activity[0].duration_seconds,21);db.close();
 });
+
+test('Phone opt-outs survive edits, remain tenant scoped and are enforced at final call reservation',async()=>{
+ const db=new DatabaseSync(':memory:');db.exec("PRAGMA foreign_keys=ON;CREATE TABLE offices(id INTEGER PRIMARY KEY,slug TEXT,active INTEGER);CREATE TABLE users(id INTEGER PRIMARY KEY,office_id INTEGER,display_name TEXT);INSERT INTO offices VALUES(1,'test',1),(2,'other',1);INSERT INTO users VALUES(1,1,'Rep'),(2,2,'Other');");crm.setup(db);
+ const queue=require('../server/crm-phone-queue'),a={id:1,email:'rep@example.test',role:'admin',office:{id:1}},b={id:2,email:'other@example.test',role:'admin',office:{id:2}};
+ let mutate=null;
+ const q=quo.integration({env:{CRICKET_QUO_API_KEY:'mock-secret',CRICKET_QUO_OFFICE_SLUG:'test'},fetchImpl:async()=>{if(mutate){mutate();mutate=null;}return {ok:true,json:async()=>({data:[{id:'PNtest',number:'+13125550199',users:[{email:a.email,id:'UStest'}]}]})};}});
+ const req=async(user,path,method='GET',body={})=>{const url=new URL('https://test.local/api/crm/'+path),args={p:url.pathname,url,req:{method},res:{},user,office:user.office.id,db,send:(_,status,data)=>({status,...data}),readBody:async()=>body,audit:()=>{}};return path.startsWith('quo/')?q.route(args):crm.route(args);};
+ try{
+ const original={company:'Test prospect',phone:'3125550100',stage:'New'},l=(await req(a,'leads','POST',original)).lead;
+ await req(a,'leads/'+l.id+'/activity','POST',{outcome:'Do not contact'});
+ await req(a,'leads/'+l.id,'PATCH',{...original,phone:'3125550101'});
+ assert.equal(queue.classify(queue.snapshot(db,1),'+13125550100').queue_priority,'suppressed');
+ assert.equal(queue.classify(queue.snapshot(db,1),'+13125550101').queue_priority,'suppressed');
+ assert.equal(queue.classify(queue.snapshot(db,2),'+13125550100').queue_priority,'high');
+ const dup=(await req(a,'leads','POST',{...original,company:'Duplicate'})).lead;
+ // A phone number on another row remains suppressed even when that row is not individually marked.
+ await assert.rejects(()=>req(a,'quo/leads/'+dup.id+'/dial','POST',{line_id:'PNtest'}),e=>e.status===409);
+ const fresh=(await req(a,'leads','POST',{...original,phone:'3125550102'})).lead;
+ // Trigger a stale lead between reading the request and reserving it.
+ const race=quo.integration({env:{CRICKET_QUO_API_KEY:'mock-secret',CRICKET_QUO_OFFICE_SLUG:'test'},fetchImpl:async()=>{db.prepare('UPDATE clover_crm_leads SET phone=? WHERE id=?').run('3125550103',fresh.id);return {ok:true,json:async()=>({data:[{id:'PNtest',number:'+13125550199',users:[{email:a.email,id:'UStest'}]}]})};}});
+ const url=new URL('https://test.local/api/crm/quo/leads/'+fresh.id+'/dial');
+ await assert.rejects(()=>race.route({p:url.pathname,url,req:{method:'POST'},res:{},user:a,office:1,db,send:(_,status,data)=>({status,...data}),readBody:async()=>({line_id:'PNtest'}),audit:()=>{}}),e=>e.status===409&&/number changed/.test(e.message));
+ assert.equal(db.prepare('SELECT COUNT(*) AS n FROM crm_quo_attempts WHERE office_id=1').get().n,0);
+ const reserved=await req(a,'quo/leads/'+fresh.id+'/dial','POST',{line_id:'PNtest'});assert.equal(reserved.phone,'+13125550103');
+ assert.ok(reserved.attempt_id);
+ crm.setup(db);assert.equal(queue.classify(queue.snapshot(db,1),'+13125550100').queue_priority,'suppressed');
+ }finally{db.close();}
+});

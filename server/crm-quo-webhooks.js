@@ -26,8 +26,9 @@ async function register(db,office,env=process.env,fetchImpl=fetch){office=Number
  return summary(db,office,env);
  }finally{busy.delete(office);}}
 async function test(db,office,env=process.env,fetchImpl=fetch){const c=settings.read(db,office,env),r=row(db,office);if(!c.enabled||r?.state!=='registered'||r.key_hash!==digest(c.key))fail(409,'Register the webhook first');await api(c.key,'/webhooks/'+encodeURIComponent(r.provider_id)+'/events/test',{eventType:'call.completed'},fetchImpl);return {requested:true};}
-function prepare(db,office,lead,actor,line,phone,key,exclusive=false,concurrent=false,sessionKey=''){
+function prepare(db,office,lead,actor,line,phone,key,exclusive=false,concurrent=false,sessionKey='',validateCurrent=null){
  db.exec('BEGIN IMMEDIATE');try{
+  if(validateCurrent)validateCurrent();
   const nowMs=Date.now(),phoneHash=digest(phone),keyHash=digest(key);
   const active=db.prepare("SELECT * FROM crm_quo_attempts WHERE office_id=? AND ((state='prepared' AND created_at>=?) OR (state IN ('ringing','connected') AND event_at>=?))").all(office,new Date(nowMs-queue.RESERVATION).toISOString(),new Date(nowMs-queue.ACTIVE).toISOString());
   const shift=sessionKey?shifts.active(db,office,actor,sessionKey):null;if(sessionKey&&!shift)fail(409,'Clock in under your own worker name before preparing a call');
@@ -38,6 +39,7 @@ function prepare(db,office,lead,actor,line,phone,key,exclusive=false,concurrent=
   const freshLive=a=>['ringing','connected'].includes(a.state)&&nowMs-Date.parse(a.event_at)<120000;
   if(active.some(a=>!same(a)&&(own(a)&&freshLive(a)||(exclusive&&!concurrent&&a.provider_user_id===line.userId&&a.key_hash===keyHash&&(a.state==='prepared'||freshLive(a))))))fail(409,'A recent call is still active. Finish it in Quo or recover it after two minutes.');
   const snapshot=queue.snapshot(db,office,nowMs);if(snapshot.windowOpen===false)fail(409,'Outside the configured calling window.');const priority=queue.classify(snapshot,phone);if(priority.queue_priority==='reserved'&&!active.some(same))fail(409,'Number is temporarily reserved. Skip this prospect or retry after the reset hold.');if(priority.queue_priority==='suppressed')fail(409,'This phone number is marked do not contact in the workspace.');if(priority.queue_priority==='exhausted')fail(409,'Configured maximum calling attempts reached. Choose another prospect.');if(priority.queue_priority==='cooldown')fail(409,'Number is on cooldown until '+priority.queue_available_at+'. Choose another prospect.');
+  if(priority.queue_priority==='invalid')fail(400,'Invalid destination');
   const result=prepareAttempt(db,office,lead,actor,line,phone,key,sessionKey);shifts.attach(db,office,actor,result.attempt_id,sessionKey);db.exec('COMMIT');return result;
  }catch(e){db.exec('ROLLBACK');throw e;}
 }

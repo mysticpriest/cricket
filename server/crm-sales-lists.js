@@ -44,7 +44,8 @@ function route({p,req,res,user,office,db,send,readBody,audit,url}){
    const insert=db.prepare('INSERT INTO crm_sales_list_rows(office_id,list_id,row_number,lead_id,source_disposition,result) VALUES(?,?,?,?,?,?)');
    const create=db.prepare('INSERT INTO clover_crm_leads(id,office_id,company,contact,email,phone,campaign,stage,notes,do_not_contact,created_by,created_at,updated_at,campaign_id,job_title,industry,website,region,tags,owner_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
    for(const r of rows){if(done.has(r.row_number))continue;let result='invalid',leadId=null;const matches=[...new Map([...(phones.get(phoneKey(r.phone))||[]),...(emails.get(emailKey(r.email))||[])].map(x=>[x.id,x])).values()],dnc=suppressed(r.disposition);
-    if(dnc)for(const match of matches){if(!match.do_not_contact){db.prepare('UPDATE clover_crm_leads SET do_not_contact=1,updated_at=? WHERE office_id=? AND id=?').run(stamp,office,match.id);match.do_not_contact=1;}}
+    if(dnc)require('./crm-phone-queue').suppress(db,office,r.phone,stamp);
+    if(dnc)for(const match of matches){require('./crm-phone-queue').suppress(db,office,match.phone,stamp);if(!match.do_not_contact){db.prepare('UPDATE clover_crm_leads SET do_not_contact=1,updated_at=? WHERE office_id=? AND id=?').run(stamp,office,match.id);match.do_not_contact=1;}}
     if(r.company){if(matches.length){const match=matches.find(x=>x.campaign_id===c.id&&!members.has(x.id));if(match){leadId=match.id;members.add(leadId);result='linked';}else result='duplicate';}
      else{leadId=randomUUID();create.run(leadId,office,r.company,r.contact,r.email,r.phone,c.name,initialStage(r.disposition),r.notes,Number(dnc),user.id,stamp,stamp,c.id,r.job_title,r.industry,r.website,r.region,r.tags,current.owner_id);index({id:leadId,campaign_id:c.id,phone:r.phone,email:r.email,do_not_contact:Number(dnc)});members.add(leadId);result='added';}}
     insert.run(office,key,r.row_number,leadId,r.disposition,result);

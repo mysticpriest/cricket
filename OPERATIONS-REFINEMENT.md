@@ -1,0 +1,10 @@
+# Cricket Operations refinement — CRM/Flow safety pass
+Phase 2 project 04, first slice. Previous infrastructure CI completed successfully. No payment changes or production provider calls.
+
+## Implemented
+- Durable office-scoped phone suppression ledger. On startup, existing opted-out CRM rows are used to seed normalized destination hashes; new manual and verified call opt-outs and imported opt-out dispositions write the ledger. Editing an already opted-out record preserves the old and new destination blocks conservatively, atomically. Existing row-level flags still apply. Suppression is checked before queue reservations and persists across restarts. No automatic removal or expiry; opt-out history cannot be reconstructed for numbers changed before this migration. Hashes are pseudonymous, not anonymous.
+- Final Quo preparation revalidates current lead number, DNC flag, terminal stage, active campaign and smart-calling eligibility inside the same transaction as queue classification and reservation. Prevents a stale pre-provider-check snapshot from allowing a newly ineligible call. Existing calls can still be documented; do not erase actual call history. External dialing after a reservation cannot be physically stopped by this API.
+- Flow search uses literal wildcard escaping. Existing retry, destination deduplication and provider matching rules remain.
+- Add regression coverage for opt-out persistence, duplicate destination rejection, cross-office isolation and a simulated phone edit during provider lookup.
+## Outstanding
+Full queue scalability (office-wide history scans remain), recipient-local calling policy, authorized opt-out correction/retention, UI displaying destination-level suppression consistently outside Flow, session/entitlement revocation during asynchronous provider work, legacy named-shift neutrality, real two-agent/provider validation, individual identity migration and other Operations apps. This is not regulatory compliance certification or release approval. No automated calling to actual contacts.
