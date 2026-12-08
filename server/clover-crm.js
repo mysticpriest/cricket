@@ -66,6 +66,7 @@ function clientRoutes({p,req,res,user,db,send,readBody,audit,office}){
 }
 function route({p,req,res,url,user,db,send,readBody,audit}){
  const office=staff(user),verb=req.method;
+ if(p==='/api/crm/flow/settings')return require('./crm-flow-settings').route({req,res,user,office,db,send,readBody,audit});
  if(p==='/api/crm/directory'||p.startsWith('/api/crm/directory/'))return directory.route({p,req,res,url,user,office,db,send,readBody,audit});
  if(p==='/api/crm/operations'||p.startsWith('/api/crm/operations/'))return require('./crm-call-operations').route({p,req,res,user,office,db,send,readBody,audit});
  if(p==='/api/crm/shifts'||p==='/api/crm/shifts/current')return require('./crm-staff-shifts').route({p,req,res,user,office,db,send,readBody,audit});

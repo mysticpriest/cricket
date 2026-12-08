@@ -1,9 +1,10 @@
 'use strict';
 const {createHash}=require('node:crypto');
+const settings=require('./crm-flow-settings');
 const DAY=86400000,RESERVATION=15*60000,ACTIVE=48*3600000,RESET_HOLD=60000,SAME_DAY_GAP=3*3600000,MAX_ATTEMPTS=6;
 const hash=s=>createHash('sha256').update(String(s)).digest('hex');
 function normalize(v){const s=String(v||'').trim();if(!/^[+\d().\s-]+$/.test(s))return '';const d=s.replace(/\D/g,'');if(s.startsWith('+'))return /^[1-9]\d{6,14}$/.test(d)?'+'+d:'';return d.length===10?'+1'+d:d.length===11&&d.startsWith('1')?'+'+d:'';}
-function setup(db){db.exec("CREATE TABLE IF NOT EXISTS crm_quo_queue_cooldowns(office_id INTEGER NOT NULL REFERENCES offices(id),phone_hash TEXT NOT NULL,completed_at TEXT NOT NULL,PRIMARY KEY(office_id,phone_hash)); CREATE TABLE IF NOT EXISTS crm_phone_dials(office_id INTEGER NOT NULL,call_key TEXT NOT NULL,phone_hash TEXT NOT NULL,dial_at TEXT NOT NULL,PRIMARY KEY(office_id,call_key)); CREATE INDEX IF NOT EXISTS idx_crm_phone_dials ON crm_phone_dials(office_id,phone_hash,dial_at); CREATE INDEX IF NOT EXISTS idx_quo_queue_attempts ON crm_quo_attempts(office_id,state,phone_hash,created_at);");}
+function setup(db){settings.setup(db);db.exec("CREATE TABLE IF NOT EXISTS crm_quo_queue_cooldowns(office_id INTEGER NOT NULL REFERENCES offices(id),phone_hash TEXT NOT NULL,completed_at TEXT NOT NULL,PRIMARY KEY(office_id,phone_hash)); CREATE TABLE IF NOT EXISTS crm_phone_dials(office_id INTEGER NOT NULL,call_key TEXT NOT NULL,phone_hash TEXT NOT NULL,dial_at TEXT NOT NULL,PRIMARY KEY(office_id,call_key)); CREATE INDEX IF NOT EXISTS idx_crm_phone_dials ON crm_phone_dials(office_id,phone_hash,dial_at); CREATE INDEX IF NOT EXISTS idx_quo_queue_attempts ON crm_quo_attempts(office_id,state,phone_hash,created_at);");}
 function stamp(n){return new Date(n).toISOString();}
 function record(db,office,phoneHash,at){if(!Number.isFinite(Date.parse(at)))return;db.prepare("INSERT INTO crm_quo_queue_cooldowns(office_id,phone_hash,completed_at) VALUES(?,?,?) ON CONFLICT(office_id,phone_hash) DO UPDATE SET completed_at=CASE WHEN excluded.completed_at>crm_quo_queue_cooldowns.completed_at THEN excluded.completed_at ELSE crm_quo_queue_cooldowns.completed_at END").run(office,phoneHash,at);}
 function recordDial(db,office,key,phoneHash,at){const time=Date.parse(at);if(typeof key!=='string'||!key||!phoneHash||!Number.isFinite(time)||time>Date.now()+60000)return;db.prepare("INSERT INTO crm_phone_dials(office_id,call_key,phone_hash,dial_at) VALUES(?,?,?,?) ON CONFLICT(office_id,call_key) DO NOTHING").run(office,key,phoneHash,stamp(time));}
@@ -22,19 +23,20 @@ function snapshot(db,office,now=Date.now()){
  if(lc.has('phone')&&ac.has('source')&&ac.has('channel')&&ac.has('direction'))for(const a of db.prepare("SELECT a.id,l.phone,a.created_at FROM clover_crm_activity a JOIN clover_crm_leads l ON l.id=a.lead_id AND l.office_id=a.office_id WHERE a.office_id=? AND a.channel='call' AND a.direction='outbound' AND a.source<>'quo'").all(office)){const n=normalize(a.phone);if(n)add('manual:'+a.id,hash(n),a.created_at);}
  // An opt-out on any imported duplicate applies to the destination, not only its list row.
  if(lc.has('phone')&&lc.has('do_not_contact'))for(const row of db.prepare('SELECT phone FROM clover_crm_leads WHERE office_id=? AND do_not_contact=1').all(office)){const n=normalize(row.phone);if(n)suppressed.add(hash(n));}
- return {active,last,history,safety,suppressed,now};
+ const policy=settings.read(db,office);return {active,last,history,safety,suppressed,now,policy,windowOpen:settings.windowOpen(policy,now)};
 }
 function classify(s,phone){
- const n=normalize(phone);const result=(priority,rank,at,count=0,today=0,last=0)=>({queue_priority:priority,queue_available_at:at?stamp(at):null,queue_attempts:count,queue_today:today,rank,last});
+ const policy=s.policy||settings.DEFAULT;const n=normalize(phone);const result=(priority,rank,at,count=0,today=0,last=0)=>({queue_priority:priority,queue_available_at:at?stamp(at):null,queue_attempts:count,queue_today:today,rank,last});
  if(!n)return result('invalid',6,0);const k=hash(n),times=[...(s.history?.get(k)||[])].sort((a,b)=>a-b),count=times.length,last=times[count-1]||s.last.get(k)||0,day=Math.floor(s.now/DAY),today=times.filter(t=>Math.floor(t/DAY)===day).length;
- if(s.active.has(k))return result('reserved',7,0,count,today,last);
  if(s.suppressed?.has(k))return result('suppressed',6,0,count,today,last);
- if(count>=MAX_ATTEMPTS)return result('exhausted',5,0,count,today,last);
+ if(s.active.has(k))return result('reserved',7,0,count,today,last);
+ if(count>=policy.maxAttempts)return result('exhausted',5,0,count,today,last);
+ if(s.windowOpen===false)return result('cooldown',4,0,count,today,last);
  const safe=s.safety?.get(k)||0;if(safe>s.now)return result('cooldown',4,safe,count,today,last);
- if(!count){if(last&&last+DAY>s.now)return result('cooldown',4,last+DAY,0,0,last);return result('high',0,0,0,0,last);}
+ if(!count){if(last&&last+(policy.retryDays-1)*DAY>s.now)return result('cooldown',4,last+(policy.retryDays-1)*DAY,0,0,last);return result('high',0,0,0,0,last);}
  const lastDay=Math.floor(last/DAY);let next;
- if(lastDay===day&&today===1&&last+SAME_DAY_GAP<(day+1)*DAY){next=last+SAME_DAY_GAP;if(next<=s.now)return result('same_day',2,next,count,today,last);}
- else next=(lastDay+2)*DAY;
+ if(lastDay===day&&today<policy.perDay&&last+policy.gapHours*3600000<(day+1)*DAY){next=last+policy.gapHours*3600000;if(next<=s.now)return result('same_day',2,next,count,today,last);}
+ else next=(lastDay+policy.retryDays)*DAY;
  if(next>s.now)return result('cooldown',4,next,count,today,last);
  return result('retry',1,next,count,today,last);
 }
