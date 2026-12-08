@@ -13,6 +13,7 @@ const validId=s=>typeof s==='string'&&/^[a-f0-9-]{36}$/i.test(s);
 const validEmail=s=>typeof s==='string'&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 function field(v,max,min=1){if(typeof v!=='string'||v.trim().length<min||v.trim().length>max)fail(400,'Invalid or missing field');return v.trim();}
 const POLICY_VERSION="2026-12-07";
+const TERMS_VERSION="2026-12-08";
 function setup(db){
  db.exec("CREATE TABLE IF NOT EXISTS client_access_grants(id TEXT PRIMARY KEY,office_id INTEGER NOT NULL REFERENCES offices(id),campaign_id TEXT NOT NULL,label TEXT NOT NULL,secret_hash TEXT NOT NULL UNIQUE,created_by INTEGER NOT NULL REFERENCES users(id),created_at TEXT NOT NULL,expires_at INTEGER NOT NULL,revoked_at TEXT,FOREIGN KEY(office_id,campaign_id) REFERENCES clover_crm_campaigns(office_id,id));"+
  "CREATE INDEX IF NOT EXISTS idx_client_grants_office ON client_access_grants(office_id,campaign_id);"+
@@ -21,7 +22,7 @@ function setup(db){
  "CREATE TABLE IF NOT EXISTS signup_requests(id TEXT PRIMARY KEY,company TEXT NOT NULL,contact TEXT NOT NULL,email TEXT NOT NULL,plan TEXT NOT NULL CHECK(plan IN ('standard','business','enterprise')),status TEXT NOT NULL CHECK(status IN ('pending','provisioned','declined')),created_at TEXT NOT NULL,reviewed_at TEXT,office_id INTEGER REFERENCES offices(id));"+
  "CREATE INDEX IF NOT EXISTS idx_signup_status ON signup_requests(status,created_at);"+
  "CREATE TABLE IF NOT EXISTS office_plan_selection(office_id INTEGER PRIMARY KEY REFERENCES offices(id) ON DELETE CASCADE,plan TEXT NOT NULL CHECK(plan IN ('standard','business','enterprise')),status TEXT NOT NULL CHECK(status IN ('preview','manual_active','paused')),updated_at TEXT NOT NULL)");
- for(const [name,definition] of [["privacy_version","TEXT NOT NULL DEFAULT ''"],["privacy_ack_at","TEXT NOT NULL DEFAULT ''"]])if(!db.prepare("PRAGMA table_info(signup_requests)").all().some(c=>c.name===name))db.exec("ALTER TABLE signup_requests ADD COLUMN "+name+" "+definition);
+ for(const [name,definition] of [["privacy_version","TEXT NOT NULL DEFAULT ''"],["privacy_ack_at","TEXT NOT NULL DEFAULT ''"],["terms_version","TEXT NOT NULL DEFAULT ''"],["terms_ack_at","TEXT NOT NULL DEFAULT ''"]])if(!db.prepare("PRAGMA table_info(signup_requests)").all().some(c=>c.name===name))db.exec("ALTER TABLE signup_requests ADD COLUMN "+name+" "+definition);
  db.exec("CREATE TABLE IF NOT EXISTS privacy_requests(id TEXT PRIMARY KEY,email TEXT NOT NULL,category TEXT NOT NULL,message TEXT NOT NULL,privacy_version TEXT NOT NULL,created_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',resolved_at TEXT,resolved_by INTEGER REFERENCES platform_admins(id)); CREATE INDEX IF NOT EXISTS idx_privacy_requests_status ON privacy_requests(status,created_at)");
 }
 function cookie(value,secure,clear=false){return COOKIE+'='+value+'; Path=/api/client/; HttpOnly; SameSite=Strict'+(secure?'; Secure':'')+(clear?'; Max-Age=0':'');}
@@ -82,12 +83,13 @@ async function route({p,req,res,url,user,db,send,readBody,secure,audit}){
   const b=await readBody(req);
   if(b?.website)return send(res,202,{ok:true});
   if(b?.privacy_ack!==POLICY_VERSION)fail(400,'Read and acknowledge the current privacy notice');
+  if(b?.terms_ack!==TERMS_VERSION)fail(400,'Read and agree to the current Terms of Service');
   const company=field(b?.company,80,3),contact=field(b?.contact,80,2),email=field(b?.email,254).toLowerCase(),selected=b?.plan;
   if(!validEmail(email)||!Object.hasOwn(PLANS,selected)||!/^[\p{L}\p{M}][\p{L}\p{M} .'-]*$/u.test(contact))fail(400,'Enter a valid name, email and plan');
   db.exec('BEGIN IMMEDIATE');try{
    // Generic acknowledgement prevents account discovery; requests never provision accounts automatically.
    if(!db.prepare("SELECT id FROM signup_requests WHERE email=? AND status='pending'").get(email))
-    db.prepare("INSERT INTO signup_requests(id,company,contact,email,plan,status,created_at,privacy_version,privacy_ack_at) VALUES(?,?,?,?,?,'pending',?,?,?)").run(randomUUID(),company,contact,email,selected,stamp(),POLICY_VERSION,stamp());
+    db.prepare("INSERT INTO signup_requests(id,company,contact,email,plan,status,created_at,privacy_version,privacy_ack_at,terms_version,terms_ack_at) VALUES(?,?,?,?,?,'pending',?,?,?,?,?)").run(randomUUID(),company,contact,email,selected,stamp(),POLICY_VERSION,stamp(),TERMS_VERSION,stamp());
    db.exec('COMMIT');
   }catch(e){db.exec('ROLLBACK');throw e;}
   return send(res,202,{ok:true});
@@ -102,7 +104,7 @@ async function route({p,req,res,url,user,db,send,readBody,secure,audit}){
  if(p==='/api/platform/privacy-requests'&&verb==='GET'){platform(user);return send(res,200,{requests:db.prepare("SELECT id,email,category,message,privacy_version,created_at,status,resolved_at FROM privacy_requests ORDER BY CASE WHEN status='pending' THEN 0 ELSE 1 END,created_at DESC LIMIT 200").all()});}
  const privacyResolve=p.match(/^\/api\/platform\/privacy-requests\/([a-f0-9-]{36})\/resolve$/i);if(privacyResolve&&verb==='POST'){platform(user);const result=db.prepare("UPDATE privacy_requests SET status='resolved',resolved_at=?,resolved_by=? WHERE id=? AND status='pending'").run(stamp(),user.id,privacyResolve[1]);if(!result.changes)fail(404,'Pending request not found');return send(res,200,{ok:true});}
  if(p==='/api/platform/registration-requests'&&verb==='GET'){
-  platform(user);return send(res,200,{requests:db.prepare('SELECT id,company,contact,email,plan,status,created_at,office_id FROM signup_requests ORDER BY created_at DESC LIMIT 200').all()});
+  platform(user);return send(res,200,{requests:db.prepare('SELECT id,company,contact,email,plan,status,created_at,office_id,terms_version,terms_ack_at FROM signup_requests ORDER BY created_at DESC LIMIT 200').all()});
  }
  const decline=p.match(/^\/api\/platform\/registration-requests\/([a-f0-9-]{36})\/decline$/i);
  if(decline&&verb==='POST'){

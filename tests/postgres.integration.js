@@ -41,10 +41,11 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   assert.equal((await request('/api/platform/offices','GET',null,cc)).status,401);
   const grants=await request('/api/crm/client-access','GET',null,ac);assert.ok(!JSON.stringify(grants.data).includes(issue.data.code));assert.ok(!JSON.stringify(grants.data).includes('secret_hash'));
   assert.equal((await request('/api/crm/client-access/'+issue.data.id+'/revoke','POST',null,bc)).status,404);
-  assert.equal((await request('/api/register/request','POST',{company:'Approved business',contact:'Test Owner',email:'owner-new@example.test',plan:'business',privacy_ack:'2026-12-07'})).status,202);
-  assert.equal((await request('/api/register/request','POST',{company:'Approved business',contact:'Test Owner',email:'owner-new@example.test',plan:'business',privacy_ack:'2026-12-07'})).status,202);
+  assert.equal((await request('/api/register/request','POST',{company:'Approved business',contact:'Test Owner',email:'owner-new@example.test',plan:'business',privacy_ack:'2026-12-07',terms_ack:'2026-12-08'})).status,202);
+  assert.equal((await request('/api/register/request','POST',{company:'Approved business',contact:'Test Owner',email:'owner-new@example.test',plan:'business',privacy_ack:'2026-12-07',terms_ack:'2026-12-08'})).status,202);
   assert.equal((await request('/api/platform/registration-requests','GET',null,ac)).status,403);
   assert.equal((await request('/api/register/request','POST',{company:'No consent',contact:'Test Owner',email:'no-ack@example.test',plan:'business'})).status,400);
+  assert.equal((await request('/api/register/request','POST',{company:'No terms',contact:'Test Owner',email:'no-terms@example.test',plan:'business',privacy_ack:'2026-12-07'})).status,400);
   assert.equal((await request('/api/privacy/request','POST',{email:'privacy@example.test',category:'access',message:'Test request'})).status,400);
   const privacy=await request('/api/privacy/request','POST',{email:'privacy@example.test',category:'access',message:'Test request',privacy_ack:'2026-12-07'});assert.equal(privacy.status,202);assert.equal((await request('/api/platform/privacy-requests','GET',null,ac)).status,403);const inbox=await request('/api/platform/privacy-requests','GET',null,platform);assert.equal(inbox.data.requests[0].id,privacy.data.reference);assert.equal((await request('/api/platform/privacy-requests/'+privacy.data.reference+'/resolve','POST',{},platform)).status,200);
   const pending=await request('/api/platform/registration-requests','GET',null,platform);assert.equal(pending.data.requests.length,1);
