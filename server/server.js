@@ -197,6 +197,7 @@ calendar.setup(db);
 communities.setup(db);
 quality.setup(db);
 require('./coaching').setup(db);
+require('./analytics-targets').setup(db);
 crm.setup(db);
 staffProfiles.setup(db);
 connect.setup(db);
@@ -673,6 +674,7 @@ function processAPI(req, res, url) {
     return send(res,200,{events,total,limit,offset,serverTime:Date.now(),scope,actorId});
   }
 
+  if(p==='/api/analytics/targets')return require('./analytics-targets').route({req,res,user,db,url,send,readBody,audit});
   if(p==='/api/analytics/insights'&&req.method==='GET'){
     requireRole(user,'agent','qc','admin');
     return send(res,200,insights.report(db,user,url.searchParams,key=>modules.hasForUser(db,user,key)));

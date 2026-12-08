@@ -60,6 +60,15 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   assert.equal(draft.status,200,JSON.stringify(draft.data));assert.equal(draft.data.workflow.publishedVersion,1);
   assert.equal((await request(wfPath+'?view=published','GET',null,ac)).data.workflow.title,workflowDef.title);
   assert.equal((await request(wfPath+'/history','GET',null,bc)).status,404);
+  const month=new Date().toISOString().slice(0,7),targetPath='/api/analytics/targets',goal={month,metric:'cases',goal:75,revision:0};
+  const initialTargets=await request(targetPath+'?month='+month,'GET',null,ac);assert.equal(initialTargets.status,200,JSON.stringify(initialTargets.data));
+  assert.equal(initialTargets.data.targets.find(x=>x.key==='cases').goal,null);
+  assert.equal((await request(targetPath,'PUT',goal,ac)).status,200);
+  assert.equal((await request(targetPath,'PUT',goal,ac)).status,409);
+  const savedTargets=await request(targetPath+'?month='+month,'GET',null,ac);assert.equal(savedTargets.data.targets.find(x=>x.key==='cases').goal,75);
+  assert.equal((await request(targetPath+'?month='+month,'GET',null,bc)).data.targets.find(x=>x.key==='cases').goal,null);
+  assert.equal((await request(targetPath,'GET',null,platform)).status,403);
+  const qualityReport=await request('/api/analytics/insights','GET',null,ac);assert.equal(qualityReport.status,200,JSON.stringify(qualityReport.data));assert.equal(qualityReport.data.feedback.evaluations,0);
   const client=await request('/api/crm/clients','POST',{name:'Client A'},ac);assert.equal(client.status,201,JSON.stringify(client.data));
   const campaign=await request('/api/crm/campaigns','POST',{client_id:client.data.client.id,name:'Campaign',monthly_target:20},ac);assert.equal(campaign.status,201,JSON.stringify(campaign.data));
   const lead=await request('/api/crm/leads','POST',{company:'Example prospect',stage:'New',campaign_id:campaign.data.campaign.id},ac);assert.equal(lead.status,201,JSON.stringify(lead.data));
@@ -112,6 +121,9 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   await stop();await start();
   assert.equal((await request('/api/ready')).status,200);
   const again=await login(a.officeKey,'a@example.test','office-test-password');
+  assert.equal((await request(targetPath+'?month='+month,'GET',null,again)).data.targets.find(x=>x.key==='cases').goal,75);
+  assert.equal((await request(targetPath,'PUT',{...goal,goal:null,revision:1},again)).status,200);
+  const cleared=(await request(targetPath+'?month='+month,'GET',null,again)).data.targets.find(x=>x.key==='cases');assert.equal(cleared.goal,null);assert.equal(cleared.revision,2);
   assert.equal((await request(wfPath,'GET',null,again)).data.workflow.title,'Postgres draft');
   assert.equal((await request(wfPath+'?view=published','GET',null,again)).data.workflow.title,workflowDef.title);
   assert.equal((await request(wfPath+'/history','GET',null,again)).data.publications.length,1);

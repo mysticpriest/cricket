@@ -22,13 +22,19 @@ function periods(params,now){
  const end=Math.min(r.end,now),span=r.end-r.start,previousStart=r.start-span;
  return {current:{from,to,start:r.start,end},previous:{from:date(previousStart),to:date(r.start-DAY),start:previousStart,end:previousStart+Math.max(0,end-r.start)},partial:end<r.end};
 }
-function report(db,user,params,hasAccess,now=Date.now()){
+function feedbackSummary(db,office,employee,period,now){
+ const rows=db.prepare("SELECT COALESCE(s.revision,-1) AS revision,COUNT(*) AS n,SUM(r.score) AS points,SUM(CASE WHEN k.acknowledged_at IS NOT NULL THEN 1 ELSE 0 END) AS acknowledged,SUM(CASE WHEN r.decision='flagged' THEN 1 ELSE 0 END) AS flagged,SUM(CASE WHEN r.decision='coaching' THEN 1 ELSE 0 END) AS coaching,SUM(CASE WHEN k.status='open' THEN 1 ELSE 0 END) AS open_count,SUM(CASE WHEN k.status='submitted' THEN 1 ELSE 0 END) AS submitted,SUM(CASE WHEN k.status='completed' THEN 1 ELSE 0 END) AS completed,SUM(CASE WHEN k.status='open' AND k.due_date<? THEN 1 ELSE 0 END) AS overdue FROM reviews r JOIN cases c ON c.id=r.case_id AND c.office_id=r.office_id LEFT JOIN qc_review_scorecards s ON s.review_id=r.id AND s.office_id=r.office_id LEFT JOIN qc_coaching k ON k.review_id=r.id AND k.office_id=r.office_id WHERE r.office_id=? AND c.deleted_at IS NULL AND r.created_at>=? AND r.created_at<?"+(employee===null?'':' AND c.agent_id=?')+" GROUP BY COALESCE(s.revision,-1) ORDER BY COALESCE(s.revision,-1)").all(date(now),office,iso(period.start),iso(period.end),...(employee===null?[]:[employee]));
+ const totals={evaluations:0,acknowledged:0,flagged:0,coaching:0,open:0,submitted:0,completed:0,overdue:0};
+ const standards=rows.map(r=>{totals.evaluations+=Number(r.n);for(const k of ['acknowledged','flagged','coaching','submitted','completed','overdue'])totals[k]+=Number(r[k]||0);totals.open+=Number(r.open_count||0);return {revision:r.revision===-1?null:r.revision,count:Number(r.n),average:Math.round(Number(r.points)/Number(r.n)*10)/10};});
+ return {...totals,standards,cohort:'review_created_in_selected_period',stateAsOf:iso(now)};
+}
+function report(db,user,params,hasAccess,now=Date.now(),options={}){
  if(!user?.office?.id||!['admin','agent','qc'].includes(user.role))fail(403,'Office employee account required');
  const office=user.office.id,admin=user.role==='admin',p=periods(params,now);
  const roster=db.prepare('SELECT id,display_name AS name,role FROM users WHERE office_id=?'+(admin?'':' AND id=?')+' ORDER BY display_name,id').all(...(admin?[office]:[office,user.id]));
  const raw=params.get('employee')||'';let employee=admin?null:user.id;
  if(raw){if(!/^[1-9]\d{0,14}$/.test(raw)||!Number.isSafeInteger(Number(raw))||!roster.some(r=>r.id===Number(raw)))fail(400,'Employee is not in your reporting scope');employee=Number(raw);}
- const available={crm:['admin','agent'].includes(user.role)&&hasAccess('clover_crm'),cases:hasAccess('case_management'),quality:['admin','qc'].includes(user.role)&&hasAccess('quality_control'),workforce:hasAccess('workforce')};
+ const available={crm:['admin','agent'].includes(user.role)&&hasAccess('clover_crm'),cases:hasAccess('case_management'),quality:['admin','qc'].includes(user.role)&&hasAccess('quality_control')&&hasAccess('case_management'),workforce:hasAccess('workforce')};
  const metrics=DEFINITIONS.filter(m=>available[m.source]),zero=()=>Object.fromEntries(metrics.map(m=>[m.key,0]));
  const people=roster.filter(x=>employee===null||x.id===employee);
  function aggregate(period){
@@ -50,6 +56,6 @@ function report(db,user,params,hasAccess,now=Date.now()){
   }
   return {totals,daily:days,employees:[...byEmployee.values()]};
  }
- return {generatedAt:iso(now),scope:admin?'organization':'personal',employee,roster,available,metrics,periods:p,current:aggregate(p.current),previous:aggregate(p.previous)};
+ return {generatedAt:iso(now),scope:admin?'organization':'personal',employee,roster,available,metrics,periods:p,current:aggregate(p.current),previous:aggregate(p.previous),feedback:options.includeFeedback!==false&&hasAccess('quality_control')&&hasAccess('case_management')?feedbackSummary(db,office,employee,p.current,now):null};
 }
-module.exports={periods,report,DEFINITIONS};
+module.exports={periods,report,feedbackSummary,DEFINITIONS};
