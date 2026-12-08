@@ -42,6 +42,7 @@
    return node;
  }
  const moduleItems=[
+  {title:'Cricket To-Do',href:'todo.html',icon:'cases',module:'todo',roles:['agent','qc','admin']},
   {title:'Cricket Cloud',href:'cloud.html',icon:'cases',module:'cloud',roles:['agent','qc','admin']},
   {title:'Cricket Lists',href:'lists.html',icon:'overview',module:'lists',roles:['agent','qc','admin']},
   {title:'Cricket Flow',href:'flow.html',icon:'outbound',module:'clover_crm',roles:['agent','admin']},
@@ -65,7 +66,7 @@
   {title:'Staff accounts',href:'staff.html',icon:'staff',roles:['admin']},
   {title:'My modules',href:'subscription.html',icon:'apps',roles:['admin']}
  ];
- const groupFor=item=>['cloud.html','lists.html','team-hub.html','connect.html'].includes(item.href)?'Office': ['staff.html','subscription.html','platform.html'].includes(item.href)?'Administration':item.href==='index.html'?'Workspace':'Operations';
+ const groupFor=item=>['todo.html','cloud.html','lists.html','team-hub.html','connect.html'].includes(item.href)?'Office': ['staff.html','subscription.html','platform.html'].includes(item.href)?'Administration':item.href==='index.html'?'Workspace':'Operations';
  const hrefIcon=Object.freeze(Object.fromEntries(moduleItems.map(x=>[x.href,x.icon])));
  function insertNavIcons(){
    for(const link of document.querySelectorAll('#appSidebar .nav-item')){
