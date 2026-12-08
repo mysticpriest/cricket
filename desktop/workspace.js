@@ -1,6 +1,7 @@
 'use strict';
 const PANELS=['cricket','research','quo'];
 const PALETTES={
+ studio:{bg:'#f7f8fa',panel:'#ffffff',bar:'#e7ebee',border:'#d1d8e0',ink:'#20262d',muted:'#59636e',accent:'#1268e9',input:'#ffffff',button:'#f7f9fc',light:true,crm:'#1268e9'},
  cricket:{bg:'#13232c',panel:'#20343d',bar:'#192d36',border:'#425b64',ink:'#edf6f6',muted:'#b3c8cd',accent:'#89d9d8',input:'#14272f',button:'#29434d',light:false,crm:'#176b73'},
  pearl:{bg:'#f3f6f7',panel:'#ffffff',bar:'#e5eeee',border:'#c3d1d6',ink:'#1c2c35',muted:'#526671',accent:'#176b73',input:'#ffffff',button:'#e4eeee',light:true,crm:'#176b73'},
  midnight:{bg:'#101725',panel:'#202c3e',bar:'#182335',border:'#42516a',ink:'#edf2fb',muted:'#aab9ce',accent:'#a795ff',input:'#121c2d',button:'#29384e',light:false,crm:'#46558b'},

@@ -119,3 +119,12 @@ body[data-crk-office=connect] .co-notice-row a{color:var(--crk-blue-dark);text-d
 @media(max-width:1349px){body[data-crk-office=connect] .co-notice-panel{position:fixed;right:0;top:var(--crk-header-height,60px);bottom:0;width:min(360px,100%);z-index:30;box-shadow:-7px 0 24px #13243a25}}
 @media(max-width:900px){body[data-crk-office=connect] .connect-shell{grid-template-columns:minmax(220px,275px) minmax(0,1fr);min-height:calc(100dvh - 112px)}}
 @media(max-width:680px){body[data-crk-office=connect] .connect-shell{display:flex;flex-direction:column}body[data-crk-office=connect] .connect-sidebar{max-height:295px}body[data-crk-office=connect] .connect-people{min-height:78px;max-height:90px}body[data-crk-office=connect] .connect-person{width:185px;flex-basis:185px;padding:10px;min-height:70px;border-bottom:0;border-right:1px solid var(--crk-line)}body[data-crk-office=connect] .connect-sidebar-heading{padding:10px 12px}body[data-crk-office=connect] .connect-sidebar-heading h1{font-size:21px}body[data-crk-office=connect] .connect-top-right .connect-environment{display:none}body[data-crk-office=connect] .connect-chat-body{min-height:240px}.connect-app[data-crk-office=connect] .connect-top-right{justify-content:flex-end}}
+
+/* Explicit organization branding remains supported, including previous teal/ocean choices. */
+body[data-crk-office][data-crk-office-brand=teal]{--crk-blue:#176b73;--crk-blue-dark:#12565d;--crk-soft:#e4f3f3}
+body[data-crk-office][data-crk-office-brand=ocean]{--crk-blue:#245b92;--crk-blue-dark:#204b76;--crk-soft:#e7eff9}
+body[data-crk-office=home][data-crk-office-brand]{--teal:var(--crk-blue);--soft:var(--crk-soft)}
+body[data-crk-office=connect] [hidden]{display:none!important}
+body[data-crk-office=connect] .co-notice-row a{flex:1;min-width:0;overflow-wrap:anywhere}
+body[data-crk-office=connect] .connect-person-meta small{max-width:100%}
+body[data-crk-office] .crk-office-rail a:focus-visible{outline-offset:-2px}

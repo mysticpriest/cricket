@@ -46,7 +46,7 @@
    }
    return node;
  }
- const glyphMap={home:'apps',dashboard:'overview',table:'cases',cloud:'apps',people:'team',chat:'chat',check:'qc',calendar:'calendar',contact:'staff',phone:'outbound',clock:'calendar',workflow:'workflow',shield:'qc',chart:'analytics',settings:'settings'};
+ const glyphMap={home:'apps',dashboard:'overview',table:'cases',cloud:'cloud',people:'team',chat:'chat',check:'qc',calendar:'calendar',contact:'staff',phone:'outbound',clock:'calendar',workflow:'workflow',shield:'qc',chart:'analytics',settings:'settings'};
  const hrefIcon=Object.freeze({'workspace.html':'apps','index.html':'overview','crm.html':'cases','analytics.html':'analytics','inbound.html':'inbound','outbound.html':'outbound','cases.html':'cases','qc.html':'qc','operations.html':'operations','workflow-runner.html':'workflow','team-hub.html':'team','connect.html':'chat','workforce.html':'calendar','workflow-builder.html':'workflow','staff.html':'staff','subscription.html':'apps','integrations.html':'settings'});
  const core=user=>user.role==='platform_admin'?[{title:'Platform Console',href:'platform.html',group:'Administration',icon:'dashboard'},{title:'Account security',href:'identity.html',group:'Administration',icon:'shield'}]:[{title:'Cricket Workspace',href:'workspace.html',group:'Workspace',icon:'home'},{title:'Overview',href:'index.html',group:'Workspace',icon:'dashboard'},{title:'Account security',href:'identity.html',group:'Administration',icon:'shield'}];
  function recentKey(user){return 'cricket_nav_recent_v1:'+user.role+':'+(user.office?.id??'platform')+':'+user.id;}
@@ -93,7 +93,7 @@
  ];
  function createOfficeRail(navigation,page){
    const body=document.body;if(!body?.dataset.crkOffice||!navigation.confirmed||document.querySelector('.crk-office-rail'))return;
-   const palette=navigation.branding?.palette;if(['violet','forest','slate'].includes(palette))body.dataset.crkOfficeBrand=palette;
+   const palette=navigation.branding?.palette;if(navigation.branding?.revision>0&&['teal','ocean','violet','forest','slate'].includes(palette))body.dataset.crkOfficeBrand=palette;
    const allowed=new Set(navigation.options.map(a=>a.href)),host=body.querySelector(':scope > header')||body.querySelector('.shell > .content > header');
    if(!host)return;
    if(body.dataset.crkOffice!=='home'){
@@ -114,7 +114,7 @@
    function group(title){const section=make('section',undefined,'co-notice-group');section.append(make('h3',title));body.append(section);return section;}
    async function load(){if(panel.hidden||busy)return;busy=true;refresh.disabled=true;const token=++epoch;body.replaceChildren();status.textContent='Loading your authorized notifications…';try{const r=await fetch('/api/workspace/inbox?state=unread&type=all',{credentials:'same-origin',cache:'no-store'});if(!r.ok)throw Error('Notifications unavailable. Open Notification Center to retry.');const d=await r.json();if(token!==epoch||panel.hidden)return;const actions=group('Action required');const pending=(Array.isArray(d.actions)?d.actions:[]).filter(a=>Number.isFinite(a.count)&&a.count>0);for(const a of pending){const row=make('div',undefined,'co-notice-row'),link=safeHref(a.href),text=make(link?'a':'strong',a.title);if(link)text.href=link;row.append(text,make('span',a.count,'co-notice-count'));actions.append(row);}if(!pending.length)actions.append(make('p','No outstanding actions.','co-notice-caption'));const inbox=group('Unread notifications');const notices=Array.isArray(d.notifications)?d.notifications:[];for(const n of notices.slice(0,12)){const row=make('div',undefined,'co-notice-row'),link=safeHref(n.href),text=make(link?'a':'strong',n.title);if(link)text.href=link;row.append(text,make('small',new Date(n.createdAt).toLocaleDateString()));inbox.append(row);}if(!notices.length)inbox.append(make('p','You are up to date.','co-notice-caption'));status.textContent=Number.isFinite(d.unread)?d.unread+' unread · '+Math.min(notices.length,12)+' shown':'Current notifications';}catch(e){if(token===epoch&&!panel.hidden){body.replaceChildren();status.textContent=e.message;}}finally{if(token===epoch){busy=false;refresh.disabled=false;}}}
    function toggle(open,focus=true){panel.hidden=!open;trigger.setAttribute('aria-expanded',String(open));if(open){void load();if(focus)close.focus();}else{++epoch;busy=false;refresh.disabled=false;body.replaceChildren();status.textContent='';if(focus)trigger.focus();}}
-   trigger.onclick=()=>toggle(panel.hidden);close.onclick=()=>toggle(false);refresh.onclick=()=>void load();document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden&&!document.querySelector('#coCall:not([hidden])')){toggle(false);}});
+   trigger.onclick=()=>toggle(panel.hidden);close.onclick=()=>toggle(false);refresh.onclick=()=>void load();document.addEventListener('cricket:connect-unavailable',()=>{toggle(false,false);trigger.hidden=true;});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden&&!document.querySelector('#coCall:not([hidden])')){toggle(false);}});
    if(window.innerWidth>=1500)toggle(true,false);
  }
 

@@ -35,3 +35,29 @@ html[data-sales-theme=dark] .crm-main .crm-sub,html[data-sales-theme=dark] .crm-
 
 /* Embedded prospect dialler: keep contrast in both CRM themes. */
 .crm-phone-tracker{background:var(--sales-panel,#f3f8f0);color:var(--crm-ink)}html[data-sales-theme=dark] .crm-phone-tracker{background:#19222f;color:var(--crm-ink)}.quo-panel{margin:0 0 6px;display:grid;gap:10px}.quo-panel .crm-panel-head{align-items:flex-start;flex-wrap:wrap}.quo-panel .crm-panel-head h3{margin:0 0 4px}.quo-panel label,.quo-panel .crm-actions{margin:0}.quo-connection{padding:9px 11px;border:1px solid var(--crm-line);border-radius:7px;overflow-wrap:anywhere}.quo-connection[data-state=ready]{color:#217344;border-color:#79b98a}.quo-connection[data-state=blocked]{color:#9b481d;border-color:#bf855e}html[data-sales-theme=dark] .quo-connection[data-state=ready]{color:#a6e5bc;border-color:#457b59}html[data-sales-theme=dark] .quo-connection[data-state=blocked]{color:#ffd0a6;border-color:#976544}.quo-number{display:grid;gap:4px;padding:14px;border-radius:9px;border:1px solid var(--crm-line);background:rgba(120,130,150,.08);min-width:0}.quo-number span,.quo-number small{font-size:12px;overflow-wrap:anywhere}.quo-number strong{font-size:clamp(18px,3vw,27px);overflow-wrap:anywhere;letter-spacing:0}.quo-actions>*{flex:1 1 130px}.quo-launch{display:inline-flex;align-items:center;justify-content:center;padding:10px;border-radius:7px;background:#23764a;color:#fff;text-decoration:none;font-weight:600;min-height:40px}.quo-launch:focus-visible{outline:2px solid currentColor;outline-offset:3px}.quo-panel button:disabled{cursor:not-allowed}
+
+/* Blue Office light theme. Dark choice remains unchanged. */
+html:not([data-sales-theme=dark]){color-scheme:light;--crm-forest:#1268e9;--crm-ink:#20262d;--crm-line:#d1d8e0;--sales-panel:#fff;--sales-muted:#59636e;--sales-accent:#1268e9;--sales-track:#e7ebee;--sales-positive:#22704a;background:#f7f8fa}
+html:not([data-sales-theme=dark]) body{background:#f7f8fa}
+html:not([data-sales-theme=dark]) .crm-top{background:#fff;color:#20262d;border-bottom:1px solid var(--crm-line);min-height:60px;padding:10px 16px;flex-wrap:wrap}
+html:not([data-sales-theme=dark]) .crm-top-links{flex-wrap:wrap;gap:10px}
+html:not([data-sales-theme=dark]) .crm-top-links button{border-color:var(--crm-line);border-radius:5px}
+html:not([data-sales-theme=dark]) .crm-main{padding:18px 18px 32px}
+html:not([data-sales-theme=dark]) :is(.crm-panel,.crm-metric,.sales-kpi,.sales-smart-panel,.sales-column,.sales-card,.quo-panel,.crm-tabs){border-color:var(--crm-line);border-radius:6px;box-shadow:none}
+html:not([data-sales-theme=dark]) :is(.crm-notice,.sales-lead-identity,.crm-phone-tracker){background:#f2f5f9;color:#394957;border-color:var(--crm-line)}
+html:not([data-sales-theme=dark]) :is(.crm-main .crm-sub,.crm-record small,.crm-metric small,.sales-card small,.sales-empty){color:var(--sales-muted)}
+html:not([data-sales-theme=dark]) .crm-main :is(input,select,textarea,button){border-color:var(--crm-line);border-radius:5px}
+html:not([data-sales-theme=dark]) .crm-main .primary,html:not([data-sales-theme=dark]) .crm-main .crm-access-button,html:not([data-sales-theme=dark]) .crm-tabs [aria-current=page]{background:var(--crm-forest);border-color:var(--crm-forest);color:#fff}
+html:not([data-sales-theme=dark]) .crm-tabs{background:#fff;border:1px solid var(--crm-line)}
+html:not([data-sales-theme=dark]) .crm-tabs button:not([aria-current=page]){background:transparent;color:#3d4855}
+html:not([data-sales-theme=dark]) :is(.crm-record:hover,.crm-table tr:hover td,.sales-column.is-drop){background:#eaf2ff}
+html:not([data-sales-theme=dark]) .crm-table th{background:#edf0f3;color:#364252}
+html:not([data-sales-theme=dark]) .crm-table td{border-color:var(--crm-line)}
+html:not([data-sales-theme=dark]) .sales-column{background:#edf0f3}
+html:not([data-sales-theme=dark]) .sales-column>header{border-color:var(--crm-line)}
+html:not([data-sales-theme=dark]) .sales-smart strong{background:#edf2f8}
+html:not([data-sales-theme=dark]) .crm-main .sales-smart[aria-pressed=true]{background:#eaf2ff;border-color:#8eb8f4;color:#0d55c6}
+html:not([data-sales-theme=dark]) .sales-stage:not([data-stage=Won]):not([data-stage=Lost]):not([data-stage=blocked]){background:#eaf2ff;color:#184f9e}
+html:not([data-sales-theme=dark]) .sales-timeline{border-color:var(--crm-line)}
+html:not([data-sales-theme=dark]) .sales-timeline .crm-history:before{background:var(--crm-forest)}
+html:not([data-sales-theme=dark]) .crm-main :is(a,button,input,select,textarea):focus-visible{outline:2px solid var(--crm-forest);outline-offset:2px}

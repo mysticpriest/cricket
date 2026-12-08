@@ -65,7 +65,7 @@
  }
  function updateInbox(d){state.unread=new Map((d.unread||[]).map(x=>[x.peer,Number(x.n)]));if(d.recent){for(const m of d.recent){rememberPreview(m);const peer=m.senderId===state.self.id?m.recipientId:m.senderId;state.activity.set(peer,Math.max(state.activity.get(peer)||0,m.createdAt));}}roster();}
  async function refreshInbox(){const ticket=++state.inboxTicket;try{const d=await api('/api/connect/unread');if(ticket===state.inboxTicket)updateInbox(d);}catch(e){if(e.status===401||e.status===403)disableConnect(e.message);}}
- function disableConnect(message){state.stream?.close();state.connected=false;clearCall();++state.request;++state.inboxTicket;state.peer=null;state.staff=[];state.unread.clear();state.activity.clear();state.previews.clear();state.sendKey=null;$('coMessages').replaceChildren();$('coMessage').value='';$('coHistoryQuery').value='';$('coHistorySearch').hidden=true;$('coEmpty').hidden=false;$('coPeerName').textContent='Connect unavailable';$('coPeerMeta').textContent='Sign in again or check module access';for(const id of ['coSend','coAudio','coVideo','coMessage'])$(id).disabled=true;$('coConnection').textContent='Access unavailable';roster();toast(message,true);}
+ function disableConnect(message){document.dispatchEvent(new Event('cricket:connect-unavailable'));state.stream?.close();state.connected=false;clearCall();++state.request;++state.inboxTicket;state.peer=null;state.staff=[];state.unread.clear();state.activity.clear();state.previews.clear();state.sendKey=null;$('coMessages').replaceChildren();$('coMessage').value='';$('coHistoryQuery').value='';$('coHistorySearch').hidden=true;$('coEmpty').hidden=false;$('coPeerName').textContent='Connect unavailable';$('coPeerMeta').textContent='Sign in again or check module access';for(const id of ['coSend','coAudio','coVideo','coMessage'])$(id).disabled=true;$('coConnection').textContent='Access unavailable';roster();toast(message,true);}
  async function loadMessages(id=state.peer){
   if(!id)return;
   const ticket=++state.request;
@@ -85,10 +85,10 @@
     const outer=elem('article','connect-message'+(own?' own':''));
     if(!own)outer.append(elem('span','connect-avatar',short(peerName(id))));
     const bubble=elem('div','connect-message-bubble');
-    rememberPreview(item);bubble.append(elem('p','',item.body),elem('div','connect-message-time',time(item.createdAt)));
+    rememberPreview(item);state.activity.set(id,Math.max(state.activity.get(id)||0,item.createdAt));bubble.append(elem('p','',item.body),elem('div','connect-message-time',time(item.createdAt)));
     outer.append(bubble);box.append(outer);
    }
-   const container=$('coChatBody');container.scrollTop=container.scrollHeight;
+   roster();const container=$('coChatBody');container.scrollTop=container.scrollHeight;
    if(!document.hidden&&document.hasFocus()&&state.peer===id&&ticket===state.request){const ids=(state.unread.get(id)||0)>0?result.messages.filter(m=>m.recipientId===state.self.id).map(m=>m.id):[];if(ids.length){const token=++state.inboxTicket;const d=await api('/api/connect/read',json({peer:id,ids}));if(token===state.inboxTicket)updateInbox(d);}}
   }catch(e){if(ticket!==state.request)return;if(e.status===401||e.status===403)disableConnect(e.message);else toast(e.message,true);}
  }
@@ -100,8 +100,8 @@
   const peer=state.peer;if(!state.sendKey||state.sendKey.peer!==peer||state.sendKey.body!==body)state.sendKey={peer,body,key:crypto.randomUUID()};
   state.busy=true;$('coSend').disabled=true;input.disabled=true;
   try{
-   await api('/api/connect/messages',json({recipientId:peer,body,requestKey:state.sendKey.key}));
-   state.sendKey=null;input.value='';state.activity.set(peer,Date.now());state.query='';$('coHistoryQuery').value='';await loadMessages(peer);roster();
+   const sent=await api('/api/connect/messages',json({recipientId:peer,body,requestKey:state.sendKey.key}));
+   state.sendKey=null;input.value='';if(sent.message){rememberPreview(sent.message);state.activity.set(peer,Math.max(state.activity.get(peer)||0,sent.message.createdAt));}state.query='';$('coHistoryQuery').value='';await loadMessages(peer);roster();
   }catch(e){if(e.status===401||e.status===403)disableConnect(e.message);else toast(e.message+' · Draft retained; retry when connected.',true);}
   finally{state.busy=false;$('coSend').disabled=!state.peer||!state.connected;input.disabled=!state.peer;if(state.peer)input.focus();}
  }
@@ -325,7 +325,7 @@
    }else if(packet.type==='message'){
     window.CricketConnectAlerts?.handle(packet);
     const other=packet.from===state.self.id?packet.to:packet.from;
-    state.activity.set(other,Date.now());void refreshInbox().then(()=>{if(other===state.peer&&state.connected)void loadMessages(other);});
+    void refreshInbox().then(()=>{if(other===state.peer&&state.connected)void loadMessages(other);});
     if(other!==state.peer&&packet.from!==state.self.id)toast('New message from '+peerName(packet.from));
    }else if(packet.type==='call')void callEvent(packet);
    else if(packet.type==='signal')void onSignal(packet);

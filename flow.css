@@ -11,3 +11,25 @@
 .resource-actions,.booking-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}.booking-actions p{flex-basis:100%;margin:0}.resource-actions a{color:var(--purple)}#shared-objections{white-space:pre-wrap;overflow-wrap:anywhere}.booking-actions a{text-decoration:none}#smart-start{font-weight:750}
 
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #b9d6ff;outline-offset:3px} @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Browser light theme; a selected Desktop palette remains authoritative. */
+html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)){color-scheme:light;--bg:#f7f8fa;--panel:#fff;--bar:#fff;--border:#d1d8e0;--ink:#20262d;--muted:#59636e;--purple:#1268e9;--green:#16834d;--orange:#bd500a}
+html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) .top{background:#fff;border-color:var(--border)}
+html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) :is(.top a.active,.tabs button.on,.progress-label,.subbar #counts,.resource-actions a){color:var(--purple)}
+html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) :is(label,.sessionbar b){color:var(--ink)}
+html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) :is(button:not(.green):not(.red):not(.orange):not(.purple),a.callbtn:not(.green),#next-card){background:#f7f9fc;color:var(--ink);border-color:var(--border)}
+html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) :is(input:not([type=checkbox]),select,textarea,.tabbody pre){background:white;border-color:var(--border);color:var(--ink)}
+html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) :is(th,tr:hover td){background:#edf0f3;color:var(--ink)}
+html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) :is(th,td,.recovery-row){border-color:var(--border)}
+html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) :is(tr.selected td,.quick-outcomes button.chosen,.company,.avatar,#pending-count){background:#eaf2ff;color:#0d55c6;border-color:#8eb8f4}
+html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) :is(.pill,.priority-retry){color:#0d55c6;border-color:var(--border)}
+html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) :is(.yes,.priority-high,#queue-live,.pill[data-state=connected],.pill[data-state=completed]){color:#176c3e}
+html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) :is(.priority-cooldown,.priority-same_day,.pill[data-state=ringing],#message){color:#8a5000}
+html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) .tablewrap td.priority-cooldown{background:#fff3df}
+html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) :is(.priority-exhausted,.priority-suppressed){color:#a52a36}
+html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) :is(.no,.priority-invalid){color:var(--muted)}
+html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) .session-summary{background:#e5f5eb;color:#176c3e;border-color:#a4cdb4}
+html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) :is(.panel,.tablewrap,.callbar){border-radius:6px;box-shadow:none}
+html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) .tablewrap:has(+.pager){scrollbar-color:#9caab8 #f0f2f5}
+html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) .crk-switcher{--cn-surface:#fff;--cn-canvas:#f7f8fa;--cn-ink:#20262d;--cn-muted:#59636e;--cn-border:#d1d8e0;--cn-accent:#1268e9;--cn-accent-ink:#0d55c6;--cn-soft:#eaf2ff;color-scheme:light}
+html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) :is(a,button,input,select,textarea):focus-visible{outline:2px solid var(--purple);outline-offset:2px}
