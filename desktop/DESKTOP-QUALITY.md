@@ -8,7 +8,7 @@
 - Window placement restoration, clamped to available monitor work area, stored separately from employee layouts. Existing shared login, Quo partitions, secrets and call logic remain untouched.
 
 ## Visual refresh (development)
-- Optional Studio palette uses a white/light-gray shell, crisp borders and blue accent. Existing saved themes are unchanged. Select Studio in Workspace Studio to apply it; native controls and calling workflows remain the same.
+- Studio is now the default for new profiles and uses a white/light-gray shell, crisp borders and blue accent. Existing saved themes are unchanged. Select Studio in Workspace Studio to apply it; native controls and calling workflows remain the same.
 
 ## Launcher improvements (development)
 - The native app menu groups confirmed Workspace-pinned apps, up to five recently visited apps in the current authenticated employee session, and other authorized applications. It stores no document IDs, record data or full URLs. Recent history is cleared on account change; unauthorized destinations are filtered again in the main process. Pins are read from the existing server preference, not a separate local setting.
