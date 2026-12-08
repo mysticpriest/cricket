@@ -15,6 +15,7 @@ const META=Object.freeze({
  'connect.html':['Office','chat','Direct messaging and communication.'],
  'todo.html':['Office','check','Tasks, deadlines and personal focus.'],
  'calendar.html':['Office','calendar','Plan meetings and manage invitations.'],
+ 'knowledge.html':['Office','table','Published internal policies, training and procedures.'],
  'communities.html':['Office','people','Share knowledge and ideas.'],
  'crm.html':['Operations','contact','Contacts, prospects and campaigns.'],
  'flow.html':['Operations','phone','Manage your calling queue and follow-ups.'],

@@ -36,6 +36,7 @@ const NAV=[
  ['Cricket Cloud','cloud.html','cloud',STAFF],
  ['Cricket To-Do','todo.html','todo',STAFF],
  ['Cricket Calendar','calendar.html','calendar',STAFF],
+ ['Cricket Knowledge','knowledge.html','communities',STAFF],
  ['Cricket Communities','communities.html','communities',STAFF]
 ];
 const NOTICES=[
