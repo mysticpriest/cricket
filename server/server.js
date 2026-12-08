@@ -8,6 +8,7 @@ const path = require('node:path');
 const os = require('node:os');
 const crypto = require('node:crypto');
 const { openDatabase } = require('./database');
+const {createRuntime}=require('./runtime-health');
 const customers=require('./customers');
 const { workbookXlsx } = require('./xlsx');
 const lists=require('./lists');
@@ -456,10 +457,12 @@ function sendXlsx(res, filename, sheets) {
 function processAPI(req, res, url) {
   requireOrigin(req);
   const p = url.pathname;
+  if (p === '/api/health' && req.method === 'GET') return send(res,200,{ok:true,mode:SECURE?'production':'development'});
+  if (p === '/api/ready' && req.method === 'GET'){const ready=runtime.readiness();return send(res,ready.ok?200:503,{ok:ready.ok});}
   // Polling/monitoring endpoints are read-only and must not extend idle sessions.
   const touch=req.method !== 'GET'&&p!=='/api/presence';
   const user = currentUser(req,touch)||currentPlatform(req,touch);
-  if (p === '/api/health' && req.method === 'GET') return send(res, 200, { ok: true, mode: SECURE?'production':'development' });
+  if (p === '/api/platform/diagnostics' && req.method === 'GET'){requireRole(user,'platform_admin');return send(res,200,runtime.diagnostics());}
   if (p === '/api/auth/me' && req.method === 'GET') return send(res, 200, { user });
   if(p.startsWith('/api/identity/')){
     requireRole(user,'agent','qc','admin','platform_admin');
@@ -1144,6 +1147,7 @@ const PUBLIC_FILES = new Set(['/login.html','/login.js','/login.css','/workspace
   '/office.html','/office.js','/office.css','/assets/neutrauma-logo.webp',
   '/assets/cricket-support.webp','/client.html','/client.js','/customer.css','/register.html','/register.js','/legal.html','/terms.html','/privacy.html','/refund.html','/cookies.html','/accessibility.html','/business.html','/trust.css','/privacy-ui.css','/privacy-request.html','/privacy-request.js']);
 const PAGE_ROLES = new Map([
+  ...['diagnostics.html','diagnostics.js','diagnostics.css'].map(x=>['/'+x,['platform_admin']]),
   ...['identity.html','identity.js','identity.css'].map(x=>['/'+x,['agent','qc','admin','platform_admin']]),
   ...['communities.html','communities.js','communities.css'].map(x=>['/'+x,['agent','qc','admin']]),
   ...['calendar.html','calendar.js','calendar.css'].map(x=>['/'+x,['agent','qc','admin']]),
@@ -1352,7 +1356,12 @@ if(process.env.CRICKET_SEED_DEMO_OFFICE==='1'){
     }catch(error){db.exec('ROLLBACK');throw error;}
   }
 }
+const runtime=createRuntime({probe:()=>db.prepare('SELECT 1 AS ok').get()?.ok===1,databaseStats:()=>db.diagnostics?.()||{engine:'sqlite',adapter:'local_sync'}});
+let activeHandlers=0,serverClosed=false,shutdownTimer=null,finishedShutdown=false;
 const requestHandler = async (req, res) => {
+  const requestId=crypto.randomUUID();res.setHeader('X-Request-ID',requestId);runtime.observe(res);
+  if(runtime.isDraining()){res.setHeader('Connection','close');return send(res,503,{error:'Service restarting; reconnect shortly',requestId});}
+  activeHandlers++;
   try {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const webhookPath=url.pathname.match(/^\/api\/webhooks\/quo\/([a-f0-9]{48})$/);
@@ -1360,9 +1369,11 @@ const requestHandler = async (req, res) => {
     else if (url.pathname.startsWith('/api/')) await processAPI(req, res, url);
     else serveStatic(req, res, url.pathname);
   } catch (error) {
-    if (!res.headersSent && !res.destroyed) send(res, error.status || 500, { error: error.status ? error.message : 'Internal server error' });
-    if (!error.status) console.error('[Cricket QC]', error);
-  }
+    const status=Number.isInteger(error.status)&&error.status>=400&&error.status<=599?error.status:500;
+    if (!res.headersSent && !res.destroyed) send(res,status,{error:status<500?error.message:'Internal server error',requestId});
+    else if(!res.writableEnded&&!res.destroyed)res.destroy();
+    if(status>=500)console.error(JSON.stringify({event:'request_failed',requestId,status,code:/^[A-Z0-9_]{1,40}$/.test(error.code||'')?error.code:'INTERNAL'}));
+  }finally{activeHandlers--;finishShutdown();}
 };
 const tlsOptions = TLS_ENABLED ? {
   pfx: fs.readFileSync(path.resolve(TLS_PFX)),
@@ -1375,9 +1386,9 @@ server.listen(PORT, HOST, () => process.stdout.write(
   `Cricket QC available at ${TLS_ENABLED ? 'https' : 'http'}://${HOST}:${PORT}\n`));
 quo.probe();
 quoHooks.bootstrap(db);
-process.on('SIGTERM', () => {
-  // Active EventSource connections would otherwise prevent the HTTP server
-  // from closing during a service restart or Azure container deployment.
-  connect.closeAll();
-  server.close(() => { db.close(); process.exit(0); });
-});
+function finishShutdown(){if(!runtime.isDraining()||!serverClosed||activeHandlers||finishedShutdown)return;finishedShutdown=true;clearTimeout(shutdownTimer);try{db.close();process.exit(0);}catch{console.error('Database close failed during shutdown');process.exit(1);}}
+function shutdown(){if(runtime.isDraining())return;runtime.beginShutdown();console.info('Cricket draining connections');
+  shutdownTimer=setTimeout(()=>{console.error('Shutdown deadline exceeded; terminating without retry');server.closeAllConnections?.();process.exit(1);},15000);
+  connect.closeAll();server.close(()=>{serverClosed=true;finishShutdown();});server.closeIdleConnections?.();
+}
+process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);

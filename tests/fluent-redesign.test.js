@@ -107,7 +107,7 @@ test('Accessible app switcher filters unavailable modules and role-restricted pa
  const admin=mock({role:'platform_admin'});
  await new Promise(resolve=>setImmediate(resolve));
  const adminLinks=admin.host.children[0].children[1].children.filter(x=>x.tagName==='a');
- assert.deepEqual(adminLinks.map(x=>x.href),['platform.html']);
+ assert.deepEqual(adminLinks.map(x=>x.href),['identity.html','platform.html']);
 });
 
 test('Navigator search respects entitlements and fails closed when module data is unavailable',async()=>{
@@ -117,7 +117,7 @@ test('Navigator search respects entitlements and fails closed when module data i
  search.value='flow';search.listeners.input();assert.ok(links.find(x=>x.href==='flow.html').hidden===false);assert.ok(links.find(x=>x.href==='index.html').hidden===true);
  search.value='no such application';search.listeners.input();assert.ok(links.every(x=>x.hidden));
  const failed=mock({moduleFailure:true});await new Promise(resolve=>setImmediate(resolve));
- assert.deepEqual(failed.host.children[0].children[1].children.filter(x=>x.tagName==='a').map(x=>x.href),['index.html']);
+ assert.deepEqual(failed.host.children[0].children[1].children.filter(x=>x.tagName==='a').map(x=>x.href),['index.html','identity.html']);
 });
 test('Navigator is shared with the standalone sales screens without importing global Fluent overrides',()=>{
  const nav=fs.readFileSync(path.join(ROOT,'cricket-navigator.css'),'utf8');assert.match(nav,/data-sales-theme=dark/);assert.match(nav,/@media\(forced-colors:active\)/);assert.match(nav,/focus-visible/);

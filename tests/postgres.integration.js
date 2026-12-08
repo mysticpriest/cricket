@@ -17,9 +17,17 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
  try{
   await start();
   const platform=await login(PKEY,env.CRICKET_PLATFORM_ADMIN_EMAIL,env.CRICKET_PLATFORM_ADMIN_PASSWORD);
+  // Public readiness is minimal; operational diagnostics require platform identity.
+  const ready=await request('/api/ready');assert.equal(ready.status,200);assert.deepEqual(ready.data,{ok:true});
+  assert.equal((await request('/api/platform/diagnostics')).status,401);
+  const health=await request('/api/platform/diagnostics','GET',null,platform);
+  assert.equal(health.status,200);assert.equal(health.data.database.engine,'postgresql');assert.equal(health.data.database.ready,true);assert.ok(health.data.database.operations>0);assert.equal(health.data.scope,'single_process_since_start');
+  assert.ok(!JSON.stringify(health.data).includes(url));
+  const requestId=(await fetch(base+'/api/ready')).headers.get('x-request-id');assert.match(requestId,/^[a-f0-9-]{36}$/);
   const a=await office(platform,'CRM test A','a@example.test'),b=await office(platform,'CRM test B','b@example.test');
   for(const o of [a,b]){const r=await request('/api/platform/offices/'+o.office.id+'/modules/clover_crm','PATCH',{enabled:true},platform);assert.equal(r.status,200,JSON.stringify(r.data));}
   const ac=await login(a.officeKey,'a@example.test','office-test-password'),bc=await login(b.officeKey,'b@example.test','office-test-password');
+  assert.equal((await request('/api/platform/diagnostics','GET',null,ac)).status,403);
   // Exercise shared authorization and new Office routes on actual PostgreSQL.
   const task=await request('/api/todo/tasks','POST',{title:'Postgres private deadline',priority:'normal',due:'2030-01-05',assigneeId:(await request('/api/auth/me','GET',null,ac)).data.user.id},ac);
   assert.equal(task.status,201,JSON.stringify(task.data));assert.equal((await request('/api/todo/tasks','GET',null,bc)).data.tasks.length,0);
@@ -87,6 +95,7 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   assert.equal((await request(adminPath+'/refund','POST',{refund_sent:true,amount_cents:3500,refund_reference:'TEST-REFUND'},newAdmin)).status,403);
   assert.equal((await request(adminPath+'/refund','POST',{refund_sent:true,amount_cents:3500,refund_reference:'TEST-REFUND'},platform)).data.order.state,'refunded');
   await stop();await start();
+  assert.equal((await request('/api/ready')).status,200);
   const again=await login(a.officeKey,'a@example.test','office-test-password');
   assert.equal((await request('/api/crm/report','GET',null,again)).data.totals.outbound_calls,1);
   assert.equal((await request('/api/crm/leads','GET',null,again)).data.leads.length,1);

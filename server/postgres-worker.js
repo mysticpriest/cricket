@@ -19,7 +19,7 @@ async function connect(){
  if(client&&!broken)return client;
  if(inTransaction)throw Object.assign(Error('Database connection lost during transaction'),{fatal:true});
  if(client)await client.end().catch(()=>{});
- const next=new Client({connectionString:url.toString(),connectionTimeoutMillis:12000,query_timeout:20000,enableChannelBinding:neon,keepAlive:true});
+ const next=new Client({connectionString:url.toString(),connectionTimeoutMillis:12000,query_timeout:20000,statement_timeout:18000,enableChannelBinding:neon,keepAlive:true});
  broken=false;client=next;
  next.on('error',()=>{if(client===next)broken=true;});
  next.on('end',()=>{if(client===next)broken=true;});
@@ -41,7 +41,11 @@ async function handle(msg){
   return null;
  }catch(e){
   // Never retry a write after an ambiguous network failure.
-  if(broken||/timeout|connection terminated/i.test(e.message||'')||/^08/.test(e.code||''))e.fatal=true;
+  // SQLSTATE 57014 means PostgreSQL confirmed cancellation; a client-side timeout is ambiguous.
+  if(broken||(/^08/.test(e.code||''))||(['ECONNRESET','EPIPE','ETIMEDOUT','ECONNABORTED','ENOTCONN'].includes(e.code))||(!e.code&&/timeout|connection terminated/i.test(e.message||'')))e.fatal=true;
+  // BEGIN plus advisory lock is a multi-statement operation; a failed lock can leave an aborted transaction.
+  if(starting&&!e.fatal){try{await c.query('ROLLBACK');inTransaction=false;}catch{e.fatal=true;}}
+  if(ending)e.fatal=true;
   throw e;
  }
 }
