@@ -1,5 +1,5 @@
 /* Cricket office access — restrained enterprise entry experience */
-.office-access-page{--access-accent:#21629b;background:#fff;color:#192a3a}
+.office-access-page{--access-accent:var(--cricket-design-blue,#1268e9);background:#fff;color:#192a3a}
 .office-access-shell{min-height:100svh;display:grid;grid-template-rows:auto 1fr auto}
 .office-access-header{height:86px;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(26px,5vw,92px);border-bottom:1px solid #e7ebef}
 .office-header-label{font:700 10px 'DM Sans',system-ui;letter-spacing:.17em;color:#8a99a8}

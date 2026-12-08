@@ -1,6 +1,7 @@
+@import url("cricket-design.css");
 /* Cricket Office: clean operational workspace. Intentionally scoped to opted-in employee pages. */
 html:has(body[data-crk-office]){background:#fff;scroll-behavior:auto}
-body[data-crk-office]{--crk-blue:#1268e9;--crk-blue-dark:#0d55c6;--crk-soft:#eaf2ff;--crk-line:#d1d8e0;--crk-gray:#e7ebee;--crk-canvas:#f7f8fa;--crk-ink:#20262d;--crk-muted:#59636e;--accent:var(--crk-blue);--teal:var(--crk-blue);--blue:var(--crk-blue);--blue-dark:var(--crk-blue-dark);--ink:var(--crk-ink);--muted:var(--crk-muted);--line:var(--crk-line);--soft:var(--crk-soft);font-family:"Segoe UI",system-ui,sans-serif;color:var(--crk-ink);background:var(--crk-canvas);font-size:14px;min-width:0}
+body[data-crk-office]{--crk-blue:var(--cricket-design-blue);--crk-blue-dark:var(--cricket-design-blue-hover);--crk-soft:var(--cricket-design-blue-soft);--crk-line:var(--cricket-design-line);--crk-gray:var(--cricket-design-rail);--crk-canvas:var(--cricket-design-canvas);--crk-ink:var(--cricket-design-ink);--crk-muted:var(--cricket-design-muted);--accent:var(--crk-blue);--teal:var(--crk-blue);--blue:var(--crk-blue);--blue-dark:var(--crk-blue-dark);--ink:var(--crk-ink);--muted:var(--crk-muted);--line:var(--crk-line);--soft:var(--crk-soft);font-family:"Segoe UI",system-ui,sans-serif;color:var(--crk-ink);background:var(--crk-canvas);font-size:14px;min-width:0}
 body[data-crk-office][data-crk-office-brand=violet]{--crk-blue:#67469b;--crk-blue-dark:#54367e;--crk-soft:#eee8f7}
 body[data-crk-office][data-crk-office-brand=forest]{--crk-blue:#286a4a;--crk-blue-dark:#20543a;--crk-soft:#e5f1e8}
 body[data-crk-office][data-crk-office-brand=slate]{--crk-blue:#4a5a70;--crk-blue-dark:#39485b;--crk-soft:#e9edf2}

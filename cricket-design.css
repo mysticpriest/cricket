@@ -1,0 +1,18 @@
+/* Cricket design foundation — public and authenticated light defaults.
+   Semantic statuses, explicit organization branding and saved dark themes are separate. */
+:root{
+  --cricket-design-blue:#1268e9;
+  --cricket-design-blue-hover:#0d55c6;
+  --cricket-design-blue-soft:#eaf2ff;
+  --cricket-design-ink:#20262d;
+  --cricket-design-muted:#59636e;
+  --cricket-design-line:#d1d8e0;
+  --cricket-design-rail:#e7ebee;
+  --cricket-design-canvas:#f7f8fa;
+  --cricket-design-white:#fff;
+  --cricket-design-radius:6px;
+  --cricket-design-font:"Segoe UI",system-ui,-apple-system,BlinkMacSystemFont,sans-serif;
+  --cricket-design-success:#176c3e;
+  --cricket-design-warning:#8a5000;
+  --cricket-design-danger:#a52a36;
+}
