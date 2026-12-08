@@ -1,0 +1,5 @@
+# Cricket Docs & Forms — development preview
+
+First Docs increment: private text editor, three starter templates, title search, text export, optimistic saves and up to 30 immutable revisions per document. Restore creates a new revision. Maximum 30 documents/account, 12,000 characters/document. Authorization uses existing Cloud entitlement, office and account scope; no new paid module or billing changes. No rich text, public links, document deletion, collaboration, organization sharing, Word export or Cloud attachment integration in this increment. UI and routes are intended for review; no production data or production schema changes made by this branch.
+
+Next: explicit employee sharing and revocation; safe rich text, DOCX interoperability, retention/deletion and accessibility acceptance; Forms builder with immutable published schema, authenticated submissions, aggregated analytics, CSV export and Lists integration. Define quotas and tenant isolation before external forms or automations. Payments remain deferred.
