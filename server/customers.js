@@ -3,6 +3,7 @@
 const {randomBytes,randomUUID,createHash}=require('node:crypto');
 const {snapshot}=require('./crm-appointments');
 const modules=require('./modules');
+const space=require('./client-space');
 const PLANS={standard:10,business:15,enterprise:35};
 const DAY=86400000,COOKIE='cricket_client_session';
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -24,6 +25,7 @@ function setup(db){
  "CREATE TABLE IF NOT EXISTS office_plan_selection(office_id INTEGER PRIMARY KEY REFERENCES offices(id) ON DELETE CASCADE,plan TEXT NOT NULL CHECK(plan IN ('standard','business','enterprise')),status TEXT NOT NULL CHECK(status IN ('preview','manual_active','paused')),updated_at TEXT NOT NULL)");
  for(const [name,definition] of [["privacy_version","TEXT NOT NULL DEFAULT ''"],["privacy_ack_at","TEXT NOT NULL DEFAULT ''"],["terms_version","TEXT NOT NULL DEFAULT ''"],["terms_ack_at","TEXT NOT NULL DEFAULT ''"]])if(!db.prepare("PRAGMA table_info(signup_requests)").all().some(c=>c.name===name))db.exec("ALTER TABLE signup_requests ADD COLUMN "+name+" "+definition);
  db.exec("CREATE TABLE IF NOT EXISTS privacy_requests(id TEXT PRIMARY KEY,email TEXT NOT NULL,category TEXT NOT NULL,message TEXT NOT NULL,privacy_version TEXT NOT NULL,created_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',resolved_at TEXT,resolved_by INTEGER REFERENCES platform_admins(id)); CREATE INDEX IF NOT EXISTS idx_privacy_requests_status ON privacy_requests(status,created_at)");
+ space.setup(db);
 }
 function cookie(value,secure,clear=false){return COOKIE+'='+value+'; Path=/api/client/; HttpOnly; SameSite=Strict'+(secure?'; Secure':'')+(clear?'; Max-Age=0':'');}
 function token(req){const item=String(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(COOKIE+'='));const value=item?.slice(COOKIE.length+1);return /^[A-Za-z0-9_-]{43}$/.test(value||'')?value:null;}
@@ -52,7 +54,16 @@ async function route({p,req,res,url,user,db,send,readBody,secure,audit}){
   return send(res,200,{ok:true},{'Set-Cookie':cookie(t,secure)});
  }
  if(p==='/api/client/logout'&&verb==='POST'){const t=token(req);if(t)db.prepare('DELETE FROM client_access_sessions WHERE token_hash=?').run(hash(t));return send(res,200,{ok:true},{'Set-Cookie':cookie('',secure,true)});}
- if(p==='/api/client/report'&&verb==='GET'){rate('client-report',360,60000);const g=clientSession(db,req);return send(res,200,{...snapshot(db,g.office_id,g.campaign_id,url),provider:{name:g.office_name,brand:g.office_slug==='clover'?'clover':'cricket'}});}
+ if(p==='/api/client/report'&&verb==='GET'){rate('client-report',360,60000);const g=clientSession(db,req),settings=space.read(db,g.office_id,g.campaign_id);return send(res,200,{...space.redact(snapshot(db,g.office_id,g.campaign_id,url),settings),provider:{name:g.office_name,brand:settings.theme},portal:{title:settings.title||g.office_name,welcome:settings.welcome,theme:settings.theme}});}
+ if(p==='/api/client/requests'&&['GET','POST'].includes(verb)){rate('client-requests',360,60000);const g=clientSession(db,req);if(!space.read(db,g.office_id,g.campaign_id).requests)fail(403,'Client requests are disabled');if(verb==='GET')return send(res,200,{requests:space.clientRequests(db,g)});const body=await readBody(req);const live=clientSession(db,req);if(live.id!==g.id)fail(401,'Client access changed');const result=space.createRequest(db,live,body);return send(res,result.duplicate?200:201,result);}
+ const portal=p.match(/^\/api\/crm\/client-access\/space\/([a-f0-9-]{36})(?:\/(requests)(?:\/([a-f0-9-]{36})\/resolve)?)?$/i);
+ if(portal){const office=officeAdmin(user),campaign=portal[1];space.ensureCampaign(db,office,campaign);
+  if(!portal[2]&&verb==='GET')return send(res,200,{settings:space.read(db,office,campaign)});
+  if(!portal[2]&&verb==='PUT')return send(res,200,{settings:space.save(db,office,campaign,user.id,await readBody(req),audit)});
+  if(portal[2]&&!portal[3]&&verb==='GET')return send(res,200,{requests:space.inbox(db,office,campaign)});
+  if(portal[3]&&verb==='POST')return send(res,200,space.resolve(db,office,campaign,portal[3],user.id,await readBody(req),audit));
+  fail(405,'Method not allowed');
+ }
  if(p.startsWith('/api/client/'))fail(404,'Unknown client endpoint');
  if(p==='/api/crm/client-access'&&verb==='GET'){
   const office=officeAdmin(user);
