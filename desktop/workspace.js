@@ -29,6 +29,8 @@ const DESTINATIONS=Object.freeze({
  cloud:{module:'cloud',path:'/cloud.html',label:'Cloud',roles:["agent","admin","qc"]},
  focus:{module:'todo',path:'/todo.html',label:'Focus',roles:["agent","admin","qc"]},
  calendar:{module:'calendar',path:'/calendar.html',label:'Calendar',roles:["agent","admin","qc"]},
+ docs:{module:'cloud',path:'/docs.html',label:'Docs',roles:['agent','admin','qc']},
+ forms:{module:'communities',path:'/forms.html',label:'Forms',roles:['agent','admin','qc']},
  knowledge:{module:'communities',path:'/knowledge.html',label:'Knowledge',roles:['agent','admin','qc']},
  communities:{module:'communities',path:'/communities.html',label:'Communities',roles:["agent","admin","qc"]},
  workforce:{module:'workforce',path:'/workforce.html',label:'Workforce',roles:["agent","admin","qc"]},

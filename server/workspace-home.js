@@ -12,6 +12,7 @@ const META=Object.freeze({
  'lists.html':['Office','table','Create workbooks, calculate and import data.'],
  'cloud.html':['Office','cloud','Limited file storage and sharing preview.'],
  'docs.html':['Office','table','Write private documents and revisit saved versions.'],
+ 'forms.html':['Office','check','Create internal surveys and submit structured feedback.'],
  'team-hub.html':['Office','people','Channels and team discussions.'],
  'connect.html':['Office','chat','Direct messaging and communication.'],
  'todo.html':['Office','check','Tasks, deadlines and personal focus.'],

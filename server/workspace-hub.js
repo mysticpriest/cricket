@@ -2,7 +2,7 @@
 const access=require('./access'),home=require('./workspace-home'),ops=require('./operations-suite');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status});};
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
-const TYPES=['page','task','workbook','file','event','contact','workflow','case','reminder','knowledge'];
+const TYPES=['page','task','workbook','file','event','contact','workflow','case','reminder','knowledge','document','form'];
 const NOTICE_TYPES=['reminder','qc','announcement','message','schedule','correction'];
 function scope(u){if(!u)fail(401,'Sign in required');if(!u.office?.id||!['agent','qc','admin'].includes(u.role))fail(403,'Employee account required');return u.office.id;}
 function literal(q){return '%'+q.toLowerCase().replace(/[!%_]/g,x=>'!'+x)+'%';}
@@ -13,6 +13,8 @@ function search(db,u,params){
  const pattern=literal(q),groups=[],wanted=k=>kind==='all'||kind===k,add=(type,label,rows)=>{if(rows.length)groups.push({type,label,limited:rows.length>8,results:rows.slice(0,8)});};
  const run=(sql,args,href,detail)=>db.prepare(sql).all(...args).map(r=>({title:r.title,href:typeof href==='function'?href(r):href,detail:typeof detail==='function'?detail(r):detail}));
  if(wanted('page'))add('page','Applications',home.navigation(db,u).apps.filter(x=>(x.title+' '+(x.description||'')).toLowerCase().includes(q.toLowerCase())).map(x=>({title:x.title,href:x.href,detail:x.group})));
+ if(wanted('document')&&policy.has('cloud'))add('document','Documents',run("SELECT id,title FROM cricket_documents WHERE office_id=? AND owner_id=? AND LOWER(title) LIKE ? ESCAPE '!' ORDER BY updated_at DESC,id LIMIT 9",[office,u.id,pattern],r=>'docs.html?id='+encodeURIComponent(r.id),'Private document'));
+ if(wanted('form')&&policy.has('communities'))add('form','Published forms',require('./forms').search(db,u,pattern).map(r=>({title:r.title,detail:'Internal form',href:'forms.html?id='+encodeURIComponent(r.id)})));
  if(wanted('knowledge')&&policy.has('communities'))add('knowledge','Knowledge articles',require('./knowledge').search(db,u,pattern).map(r=>({title:r.title,detail:r.category,href:'knowledge.html?id='+encodeURIComponent(r.id)})));
  if(wanted('task')&&policy.has('todo'))add('task','Tasks',run("SELECT title FROM cricket_tasks WHERE office_id=? AND (creator_id=? OR assignee_id=?) AND archived_at IS NULL AND LOWER(title) LIKE ? ESCAPE '!' ORDER BY updated_at DESC,id LIMIT 9",[office,u.id,u.id,pattern],'todo.html','Focus · open app to find task'));
  if(wanted('workbook')&&policy.has('lists'))add('workbook','Workbooks',run("SELECT id,title FROM cricket_workbooks WHERE office_id=? AND owner_id=? AND archived_at IS NULL AND LOWER(title) LIKE ? ESCAPE '!' ORDER BY updated_at DESC,id LIMIT 9",[office,u.id,pattern],r=>'lists.html?id='+encodeURIComponent(r.id),'Private workbook'));

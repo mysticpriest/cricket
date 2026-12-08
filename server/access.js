@@ -35,6 +35,7 @@ const NAV=[
  ['Cricket Lists','lists.html','lists',STAFF],
  ['Cricket Cloud','cloud.html','cloud',STAFF],
  ['Cricket Docs','docs.html','cloud',STAFF],
+ ['Cricket Forms','forms.html','communities',STAFF],
  ['Cricket To-Do','todo.html','todo',STAFF],
  ['Cricket Calendar','calendar.html','calendar',STAFF],
  ['Cricket Knowledge','knowledge.html','communities',STAFF],
