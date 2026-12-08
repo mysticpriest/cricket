@@ -1,17 +1,29 @@
 'use strict';
 (function(){
  const $=id=>document.getElementById(id),nav=$('navlinks'),menu=document.querySelector('.menu');
- function setMenu(open){nav.classList.toggle('open',open);menu.setAttribute('aria-expanded',String(open));menu.textContent=open?'Close':'Menu';}
- menu.addEventListener('click',()=>setMenu(!nav.classList.contains('open')));nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>setMenu(false)));document.addEventListener('keydown',e=>{if(e.key==='Escape'&&nav.classList.contains('open')){setMenu(false);menu.focus();}});
+ const header=document.querySelector('.site-header'),desktop=matchMedia('(min-width: 981px) and (hover: hover) and (pointer: fine)'),wide=matchMedia('(min-width: 981px)');
+ const mega=[...nav.querySelectorAll('.mega')];let closeTimer=0,openTimer=0,hovered=null;
+ function clearTimers(){clearTimeout(closeTimer);clearTimeout(openTimer);}
+ function closeMenus(){clearTimers();hovered=null;mega.forEach(other=>other.open=false);}
+ function setMenu(open){if(!open)closeMenus();nav.classList.toggle('open',open);menu.setAttribute('aria-expanded',String(open));menu.setAttribute('aria-label',open?'Close navigation':'Open navigation');menu.querySelector('.nav-menu-label').textContent=open?'Close':'Menu';}
+ function show(item){mega.forEach(other=>{if(other!==item)other.open=false;});item.open=true;}
+ menu.addEventListener('click',()=>setMenu(!nav.classList.contains('open')));
+ for(const item of mega){
+   item.addEventListener('toggle',()=>{if(item.open)mega.forEach(other=>{if(other!==item)other.open=false;});});
+   item.addEventListener('pointerenter',e=>{if(!desktop.matches||e.pointerType!=='mouse')return;clearTimers();hovered=item;openTimer=setTimeout(()=>{if(hovered===item&&desktop.matches)show(item);},85);});
+   item.addEventListener('pointerleave',e=>{if(!desktop.matches||e.pointerType!=='mouse')return;clearTimers();hovered=null;closeTimer=setTimeout(()=>{if(!item.contains(document.activeElement))item.open=false;},180);});
+   item.querySelector('summary').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();clearTimers();show(item);item.querySelector('.mega-link')?.focus();}});
+ }
+ for(const link of nav.querySelectorAll('a'))link.addEventListener('click',()=>setMenu(false));
+ document.addEventListener('pointerdown',e=>{if(!header.contains(e.target))setMenu(false);});
+ document.addEventListener('focusin',e=>{if(!header.contains(e.target)&&wide.matches)closeMenus();});
+ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const open=mega.find(d=>d.open);if(open){e.preventDefault();clearTimers();open.open=false;open.querySelector('summary').focus();}else if(nav.classList.contains('open')){e.preventDefault();setMenu(false);menu.focus();}});
+ wide.addEventListener('change',()=>setMenu(false));
+ desktop.addEventListener('change',()=>closeMenus());
+ header.dataset.navReady='true';
  $('year').textContent=new Date().getFullYear();
  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
  if('IntersectionObserver' in window&&!reduce.matches){const observer=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('animate-in');observer.unobserve(e.target);}}),{threshold:.12});document.querySelectorAll('.reveal').forEach(e=>observer.observe(e));}
- // Solution tabs and first-party mega menus: no third-party tracking.
- const mega=[...nav.querySelectorAll('.mega')];
- mega.forEach(d=>d.addEventListener('toggle',()=>{if(d.open)mega.forEach(other=>{if(other!==d)other.open=false;});}));
- nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>mega.forEach(d=>d.open=false)));
- document.addEventListener('click',e=>{if(!nav.contains(e.target))mega.forEach(d=>d.open=false);});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'){const open=mega.find(d=>d.open);if(open){open.open=false;open.querySelector('summary').focus();}}});
  const benefits=[...document.querySelectorAll('[data-benefit]')];
  function selectBenefit(index,focus=false){benefits.forEach((b,i)=>{const active=i===index;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;$(b.getAttribute('aria-controls')).hidden=!active;if(active&&focus)b.focus({preventScroll:true});});}
  benefits.forEach((b,i)=>{b.addEventListener('click',()=>selectBenefit(i));b.addEventListener('keydown',e=>{let next=i;if(e.key==='ArrowRight')next=(i+1)%benefits.length;else if(e.key==='ArrowLeft')next=(i+benefits.length-1)%benefits.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=benefits.length-1;else return;e.preventDefault();selectBenefit(next,true);});});
