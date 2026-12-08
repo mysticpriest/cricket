@@ -1,5 +1,5 @@
 /* Per-client sign-in. The office's verified brand metadata supplies the accent. */
-.client-login{--client-accent:#24679f;background:white;color:#233547}
+.client-login{--client-accent:var(--cricket-design-blue,#1268e9);background:white;color:#233547}
 .client-login-shell{display:grid;grid-template-columns:minmax(390px,.94fr) minmax(450px,1.06fr);min-height:100svh}
 .client-identity-panel{background:#f6f8fa;border-right:1px solid #e5ebef;display:grid;grid-template-rows:auto 1fr auto;min-height:100vh;padding:32px clamp(32px,4.3vw,72px)}
 .client-identity-top{display:flex;align-items:center;justify-content:space-between;gap:12px}

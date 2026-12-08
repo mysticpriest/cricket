@@ -2,7 +2,7 @@
 const access=require('./access'),home=require('./workspace-home'),ops=require('./operations-suite');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status});};
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
-const TYPES=['page','task','workbook','file','event','contact','workflow','case','reminder','knowledge'];
+const TYPES=['page','task','workbook','file','event','contact','workflow','case','reminder','knowledge','document','form'];
 const NOTICE_TYPES=['reminder','qc','announcement','message','schedule','correction'];
 function scope(u){if(!u)fail(401,'Sign in required');if(!u.office?.id||!['agent','qc','admin'].includes(u.role))fail(403,'Employee account required');return u.office.id;}
 function literal(q){return '%'+q.toLowerCase().replace(/[!%_]/g,x=>'!'+x)+'%';}
@@ -13,6 +13,8 @@ function search(db,u,params){
  const pattern=literal(q),groups=[],wanted=k=>kind==='all'||kind===k,add=(type,label,rows)=>{if(rows.length)groups.push({type,label,limited:rows.length>8,results:rows.slice(0,8)});};
  const run=(sql,args,href,detail)=>db.prepare(sql).all(...args).map(r=>({title:r.title,href:typeof href==='function'?href(r):href,detail:typeof detail==='function'?detail(r):detail}));
  if(wanted('page'))add('page','Applications',home.navigation(db,u).apps.filter(x=>(x.title+' '+(x.description||'')).toLowerCase().includes(q.toLowerCase())).map(x=>({title:x.title,href:x.href,detail:x.group})));
+ if(wanted('document')&&policy.has('cloud'))add('document','Documents',require('./docs').search(db,u,pattern).map(r=>({title:r.title,href:'docs.html?id='+encodeURIComponent(r.id),detail:r.shared?'Shared document':'Private document'})));
+ if(wanted('form')&&policy.has('communities'))add('form','Published forms',require('./forms').search(db,u,pattern).map(r=>({title:r.title,detail:'Internal form',href:'forms.html?id='+encodeURIComponent(r.id)})));
  if(wanted('knowledge')&&policy.has('communities'))add('knowledge','Knowledge articles',require('./knowledge').search(db,u,pattern).map(r=>({title:r.title,detail:r.category,href:'knowledge.html?id='+encodeURIComponent(r.id)})));
  if(wanted('task')&&policy.has('todo'))add('task','Tasks',run("SELECT title FROM cricket_tasks WHERE office_id=? AND (creator_id=? OR assignee_id=?) AND archived_at IS NULL AND LOWER(title) LIKE ? ESCAPE '!' ORDER BY updated_at DESC,id LIMIT 9",[office,u.id,u.id,pattern],'todo.html','Focus · open app to find task'));
  if(wanted('workbook')&&policy.has('lists'))add('workbook','Workbooks',run("SELECT id,title FROM cricket_workbooks WHERE office_id=? AND owner_id=? AND archived_at IS NULL AND LOWER(title) LIKE ? ESCAPE '!' ORDER BY updated_at DESC,id LIMIT 9",[office,u.id,pattern],r=>'lists.html?id='+encodeURIComponent(r.id),'Private workbook'));
@@ -40,6 +42,7 @@ function inbox(db,u,params){
  actions.push({title:'Unacknowledged evaluations',href:'coaching.html',count:count('SELECT COUNT(*) AS n'+base+' AND k.acknowledged_at IS NULL',office,u.id)});
  actions.push({title:'Open coaching plans',href:'coaching.html',count:count('SELECT COUNT(*) AS n'+base+" AND k.status='open'",office,u.id)});
  }
+ if(policy.has('communities'))actions.push({title:'Available forms not yet submitted',href:'forms.html',count:require('./forms').pendingCount(db,u)});
  if(policy.has('communications'))actions.push({title:'Unread Connect messages',href:'connect.html',count:count("SELECT COUNT(*) AS n FROM connect_messages m JOIN users u ON u.id=m.sender_id AND u.office_id=m.office_id LEFT JOIN connect_read_receipts r ON r.message_id=m.id AND r.office_id=m.office_id AND r.recipient_id=m.recipient_id WHERE m.office_id=? AND m.recipient_id=? AND r.message_id IS NULL",office,u.id)});
  return {notifications:rows.slice(0,80),limited:rows.length>80,unread,actions,today};
 }

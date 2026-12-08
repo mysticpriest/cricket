@@ -14,29 +14,29 @@
 <script defer src="sound-engine.js"></script>
 <script defer src="connect-alerts.js"></script>
 <script defer src="connect.js"></script>
-</head>
-<body class="connect-app">
+<link rel="stylesheet" href="cricket-office.css"></head>
+<body data-crk-office="connect" class="connect-app">
 <header class="connect-top">
   <div class="connect-top-left">
     <a href="index.html" class="logo" aria-label="Cricket dashboard"><span class="logo-mark">C</span>cricket<span class="logo-period">.</span></a>
     <span class="connect-product-divider" aria-hidden="true"></span>
     <div class="connect-product"><strong>Connect</strong><span>Team communications</span></div>
   </div>
-  <div class="connect-top-right"><span class="connect-environment">Office-only · Preview</span><a href="index.html" class="button button-outline small-button">Back to dashboard</a></div>
+  <div class="connect-top-right"><span class="connect-environment">Office-only · Preview</span><button id="coNoticeToggle" type="button" class="connect-icon-button" aria-expanded="false" aria-controls="coNoticePanel" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5z M10 20h4"/></svg> Notifications</button><a href="index.html" class="button button-outline small-button">Back to dashboard</a></div>
 </header>
 <main class="connect-shell">
   <aside class="connect-sidebar" aria-label="Office colleagues">
     <div class="connect-sidebar-heading">
       <span class="connect-eyebrow">YOUR ORGANIZATION</span>
-      <h1>Messages<span class="logo-period">.</span></h1>
+      <div class="co-inbox-title"><h1>Inbox</h1><button id="coNewMessage" type="button" class="co-new-message"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14 M5 12h14"/></svg> New message</button></div>
       <p id="coOffice">Your private team workspace</p>
     </div>
     <div class="connect-search-wrap">
       <label class="connect-sr-only" for="coSearch">Search colleagues</label>
-      <span aria-hidden="true">⌕</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10.5 3a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z M16 16l5 5"/></svg>
       <input id="coSearch" type="search" placeholder="Find a colleague…" autocomplete="off">
     </div>
-    <div class="co-inbox-filters"><button id="coAll" type="button" aria-pressed="true">All conversations</button><button id="coUnread" type="button" aria-pressed="false">Unread</button></div><div class="connect-people-label"><span>People</span><span id="coPeopleCount">—</span></div>
+    <div class="co-inbox-filters"><button id="coAll" type="button" aria-pressed="true">All</button><button id="coUnread" type="button" aria-pressed="false">Unread</button><button id="coRecent" type="button" aria-pressed="false">Recent</button><button id="coOnline" type="button" aria-pressed="false">Online</button></div><div class="connect-people-label"><span>People</span><span id="coPeopleCount">—</span></div>
     <div id="coPeople" class="connect-people" role="list" aria-label="Colleagues">
       <p class="connect-hint">Loading colleagues…</p>
     </div>
@@ -45,13 +45,13 @@
 
   <section class="connect-conversation" aria-label="Direct messages">
     <header class="connect-chat-header">
-      <div class="connect-person-info">
+      <div class="connect-person-info"><button id="coBack" type="button" class="connect-icon-button co-mobile-back" aria-label="Back to inbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg></button>
         <span id="coPeerAvatar" class="connect-avatar" aria-hidden="true">C</span>
         <div><strong id="coPeerName">Select a colleague</strong><small id="coPeerMeta">Choose someone to start chatting or calling</small></div>
       </div>
       <div class="connect-header-actions">
-        <button type="button" id="coAudio" class="connect-icon-button" title="Start voice call" aria-label="Voice call" disabled>♩ <span>Voice</span></button>
-        <button type="button" id="coVideo" class="connect-icon-button" title="Start video call" aria-label="Video call" disabled>▣ <span>Video</span></button>
+        <button type="button" id="coAudio" class="connect-icon-button" title="Start voice call" aria-label="Voice call" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-3 2a13 13 0 0 0 6 6l2-3 5 2v4c0 1-1 2-2 2A17 17 0 0 1 3 5c0-1 1-2 2-2z"/></svg><span>Voice</span></button>
+        <button type="button" id="coVideo" class="connect-icon-button" title="Start video call" aria-label="Video call" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h13v12H3zM16 10l5-3v10l-5-3z"/></svg><span>Video</span></button>
       </div>
     </header>
     <form id="coHistorySearch" class="co-history-search" hidden><label class="connect-sr-only" for="coHistoryQuery">Search this conversation</label><input id="coHistoryQuery" type="search" maxlength="100" placeholder="Search this conversation…"><button type="submit">Search</button><button type="button" id="coHistoryClear">Clear</button><span id="coHistoryStatus" role="status"></span></form>
@@ -67,10 +67,11 @@
     <form class="connect-compose" id="coMessageForm">
       <label class="connect-sr-only" for="coMessage">Write a message</label>
       <textarea id="coMessage" rows="2" maxlength="2000" placeholder="Choose someone to start a conversation…" disabled></textarea>
-      <button type="submit" class="connect-send" id="coSend" disabled aria-label="Send message">Send <span aria-hidden="true">➤</span></button>
+      <button type="submit" class="connect-send" id="coSend" disabled aria-label="Send message">Send <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 11l18-8-7 18-3-8z M11 13l10-10"/></svg></button>
     </form>
     <div class="connect-security-note">Messages stay within this office. Calls are not recorded by Cricket. Use fictional information during testing.</div>
   </section>
+  <aside class="co-notice-panel" id="coNoticePanel" aria-label="Notification Center" hidden><div class="co-notice-head"><h2>Notification Center</h2><button id="coNoticeClose" class="connect-icon-button" type="button" aria-label="Close notifications">×</button></div><div class="co-notice-tools"><a href="notifications.html">Open full center</a><button id="coNoticeRefresh" class="connect-icon-button" type="button">Refresh</button></div><p id="coNoticeStatus" class="co-notice-caption" role="status"></p><div id="coNoticeContent"></div></aside>
 </main>
 <div id="coToast" class="connect-toast" role="status" aria-live="polite" hidden></div>
 

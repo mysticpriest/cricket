@@ -7,6 +7,17 @@
 (()=>{
  const NS='http://www.w3.org/2000/svg';
  const GLYPHS=Object.freeze({
+   home:['M3 10l9-7 9 7v11H3z M9 21v-8h6v8'],
+   table:['M3 4h18v16H3z M3 9h18 M3 15h18 M9 9v11 M15 9v11'],
+   document:['M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h6'],
+   book:['M12 6v15 M3 4h5a4 4 0 0 1 4 3 4 4 0 0 1 4-3h5v15h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3z'],
+   check:['M4 4h16v16H4z M7 12l3 3 7-7'],
+   clock:['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 7v5l3 2'],
+   chat:['M4 4h16v12H9l-5 4z','M8 9h8','M8 12h5'],
+   phone:['M5 3h4l2 5-3 2a13 13 0 0 0 6 6l2-3 5 2v4c0 1-1 2-2 2A17 17 0 0 1 3 5c0-1 1-2 2-2z'],
+   cloud:['M6 18h12a4 4 0 0 0 0-8h-1a5 5 0 0 0-10-1 4 4 0 0 0-1 9z'],
+   bell:['M6 17h12l-2-3V9a4 4 0 0 0-8 0v5z','M10 20h4'],
+   form:['M5 3h14v18H5z','M8 8h8','M8 12h8','M8 16h5'],
    apps:['M4 4h6v6H4z','M14 4h6v6h-6z','M4 14h6v6H4z','M14 14h6v6h-6z'],
    overview:['M3 3h8v8H3z','M13 3h8v5h-8z','M13 10h8v11h-8z','M3 13h8v8H3z'],
    analytics:['M4 20V10','M10 20V4','M16 20v-7','M22 20V8','M2 20h21'],
@@ -41,8 +52,8 @@
    }
    return node;
  }
- const glyphMap={home:'apps',dashboard:'overview',table:'cases',cloud:'apps',people:'team',chat:'team',check:'qc',calendar:'calendar',contact:'staff',phone:'outbound',clock:'calendar',workflow:'workflow',shield:'qc',chart:'analytics',settings:'settings'};
- const hrefIcon=Object.freeze({'workspace.html':'apps','index.html':'overview','crm.html':'cases','analytics.html':'analytics','inbound.html':'inbound','outbound.html':'outbound','cases.html':'cases','qc.html':'qc','operations.html':'operations','workflow-runner.html':'workflow','team-hub.html':'team','connect.html':'video','workforce.html':'calendar','workflow-builder.html':'workflow','staff.html':'staff','subscription.html':'apps','integrations.html':'settings'});
+ const glyphMap={home:'home',dashboard:'overview',table:'table',cloud:'cloud',people:'team',chat:'chat',check:'check',calendar:'calendar',contact:'staff',phone:'phone',clock:'clock',workflow:'workflow',shield:'qc',chart:'analytics',settings:'settings'};
+ const hrefIcon=Object.freeze({'workspace.html':'apps','index.html':'overview','crm.html':'cases','analytics.html':'analytics','inbound.html':'inbound','outbound.html':'outbound','cases.html':'cases','qc.html':'qc','operations.html':'operations','workflow-runner.html':'workflow','team-hub.html':'team','connect.html':'chat','workforce.html':'calendar','workflow-builder.html':'workflow','staff.html':'staff','subscription.html':'apps','integrations.html':'settings'});
  const core=user=>user.role==='platform_admin'?[{title:'Platform Console',href:'platform.html',group:'Administration',icon:'dashboard'},{title:'Account security',href:'identity.html',group:'Administration',icon:'shield'}]:[{title:'Cricket Workspace',href:'workspace.html',group:'Workspace',icon:'home'},{title:'Overview',href:'index.html',group:'Workspace',icon:'dashboard'},{title:'Account security',href:'identity.html',group:'Administration',icon:'shield'}];
  function recentKey(user){return 'cricket_nav_recent_v1:'+user.role+':'+(user.office?.id??'platform')+':'+user.id;}
  function recent(user,options,pathname){const allowed=new Set(options.map(x=>x.href));let prior=[];try{const value=JSON.parse(sessionStorage.getItem(recentKey(user))||'[]');if(Array.isArray(value))prior=value.filter(x=>typeof x==='string'&&allowed.has(x));}catch(_){}const list=[...new Set([...(allowed.has(pathname)?[pathname]:[]),...prior])].slice(0,6);try{sessionStorage.setItem(recentKey(user),JSON.stringify(list));}catch(_){}return list;}
@@ -82,12 +93,65 @@
      return {options:data.apps.filter(a=>typeof a.href==='string'&&/^[a-z][a-z0-9-]*\.html$/.test(a.href)&&typeof a.title==='string'&&['Workspace','Office','Operations','Administration'].includes(a.group)),pinned:data.pinned,branding:data.branding,confirmed:true};
    }catch(_){return {options:core(user),pinned:[],confirmed:false};}
  }
+
+ const OFFICE_RAIL=[
+ ['workspace.html','Home','home'],['connect.html','Messages','chat'],['crm.html','CRM','briefcase'],['flow.html','Calls','phone'],['calendar.html','Schedule','calendar'],['todo.html','Tasks','check'],['lists.html','Lists','table'],['docs.html','Docs','document'],['forms.html','Forms','form'],['cloud.html','Cloud','cloud'],['team-hub.html','Teams','team'],['communities.html','Commons','team'],['knowledge.html','Knowledge','book'],['notifications.html','Alerts','bell'],['spotlight.html','Search','search'],['identity.html','Account','settings']
+ ];
+ function createOfficeRail(navigation,page){
+   const body=document.body;if(!body?.dataset.crkOffice||!navigation.confirmed||document.querySelector('.crk-office-rail'))return;
+   const palette=navigation.branding?.palette;if(navigation.branding?.revision>0&&['teal','ocean','violet','forest','slate'].includes(palette))body.dataset.crkOfficeBrand=palette;
+   const allowed=new Set(navigation.options.map(a=>a.href)),host=body.querySelector(':scope > header')||body.querySelector('.shell > .content > header');
+   if(!host)return;
+   if(body.dataset.crkOffice!=='home'){
+     const rail=document.createElement('nav');rail.className='crk-office-rail';rail.setAttribute('aria-label','Cricket application rail');
+     for(const [href,title,icon] of OFFICE_RAIL){if(!allowed.has(href))continue;const a=document.createElement('a');a.href=href;a.title=title;a.setAttribute('aria-label',title);if(href===page)a.setAttribute('aria-current','page');if(href==='identity.html')a.classList.add('crk-rail-end');const label=document.createElement('span');label.textContent=title;a.append(svg(icon),label);rail.append(a);}
+     if(rail.children.length){host.after(rail);body.classList.add('crk-has-rail');}
+   }
+   const resize=()=>body.style.setProperty('--crk-header-height',Math.ceil(host.getBoundingClientRect().height)+'px');resize();if(window.ResizeObserver)new ResizeObserver(resize).observe(host);else window.addEventListener('resize',resize);
+   const actions=host.querySelector('.connect-top-right')||host;
+   if(allowed.has('spotlight.html')&&page!=='spotlight.html'&&page!=='workspace.html'){const a=document.createElement('a');a.href='spotlight.html';a.className='crk-header-link';a.setAttribute('aria-label','Search workspace');const label=document.createElement('span');label.textContent='Search';a.append(svg('search'),label);actions.append(a);}
+   if(allowed.has('notifications.html')&&page!=='notifications.html'&&page!=='connect.html'){const a=document.createElement('a');a.href='notifications.html';a.className='crk-header-link';a.setAttribute('aria-label','Notification Center');const label=document.createElement('span');label.textContent='Alerts';a.append(svg('bell'),label);actions.append(a);}
+ }
+ function connectNotificationDrawer(navigation,page){
+   if(!document.body?.dataset?.crkOffice||!navigation.confirmed||!navigation.options.some(a=>a.href==='notifications.html')||page==='notifications.html')return;
+   const make=(tag,value,cls)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=String(value);if(cls)n.className=cls;return n;};
+   let panel=document.getElementById('coNoticePanel'),trigger=document.getElementById('coNoticeToggle');
+   if(!panel){
+     const old=document.querySelector('.crk-header-link[aria-label="Notification Center"]'),header=document.querySelector('body > header, .shell > .content > header');
+     if(!header)return;
+     trigger=make('button',undefined,'crk-header-link');trigger.type='button';trigger.setAttribute('aria-label','Notification Center');trigger.append(svg('bell'),make('span','Alerts'));if(old)old.replaceWith(trigger);else header.append(trigger);
+     panel=make('aside',undefined,'co-notice-panel crk-global-notice');panel.id='coNoticePanel';panel.hidden=true;panel.setAttribute('aria-label','Notification Center');
+     const head=make('div',undefined,'co-notice-head'),close=make('button','×','crk-notice-button');close.id='coNoticeClose';close.type='button';close.setAttribute('aria-label','Close notifications');head.append(make('h2','Notification Center'),close);
+     const tools=make('div',undefined,'co-notice-tools'),full=make('a','Open full center'),refresh=make('button','Refresh','crk-notice-button');full.href='notifications.html';refresh.id='coNoticeRefresh';refresh.type='button';tools.append(full,refresh);
+     const status=make('p',undefined,'co-notice-caption');status.id='coNoticeStatus';status.setAttribute('role','status');const content=make('div');content.id='coNoticeContent';panel.append(head,tools,status,content);document.body.append(panel);
+   }
+   if(!trigger)return;trigger.hidden=false;trigger.setAttribute('aria-controls',panel.id);trigger.setAttribute('aria-expanded','false');
+   const allowed=new Set(navigation.options.map(a=>a.href)),body=document.getElementById('coNoticeContent'),status=document.getElementById('coNoticeStatus'),close=document.getElementById('coNoticeClose'),refresh=document.getElementById('coNoticeRefresh');
+   const filters=make('div',undefined,'crk-notice-tabs'),unread=make('button','For you','crk-notice-button'),timeline=make('button','Timeline','crk-notice-button');unread.type=timeline.type='button';filters.append(unread,timeline);panel.insertBefore(filters,status);
+   let epoch=0,busy=false,mode='unread',enabled=true;
+   function safeHref(raw){if(typeof raw!=='string')return null;const base=raw.split('?')[0];return allowed.has(base)&&(raw===base||/^(?:workflow-runner|knowledge|lists|docs|forms)\.html\?id=[a-f0-9-]{36}$/i.test(raw))?raw:null;}
+   function group(title){const section=make('section',undefined,'co-notice-group');section.append(make('h3',title));body.append(section);return section;}
+   function controls(){unread.setAttribute('aria-pressed',String(mode==='unread'));timeline.setAttribute('aria-pressed',String(mode==='all'));unread.disabled=timeline.disabled=refresh.disabled=busy;}
+   async function load(){if(panel.hidden||busy||!enabled)return;busy=true;controls();const token=++epoch;body.replaceChildren();status.textContent='Loading your notifications…';try{const r=await fetch('/api/workspace/inbox?state='+mode+'&type=all',{credentials:'same-origin',cache:'no-store'});if(!r.ok)throw Object.assign(Error('Notifications unavailable. Open Notification Center to retry.'),{status:r.status});const d=await r.json();if(token!==epoch||panel.hidden)return;
+     if(mode==='unread'){const actions=group('Action required'),pending=(Array.isArray(d.actions)?d.actions:[]).filter(a=>Number.isFinite(a.count)&&a.count>0);for(const a of pending){const row=make('div',undefined,'co-notice-row'),link=safeHref(a.href),label=make(link?'a':'strong',a.title);if(link)label.href=link;row.append(label,make('span',a.count,'co-notice-count'));actions.append(row);}if(!pending.length)actions.append(make('p','No outstanding actions.','co-notice-caption'));}
+     const inbox=group(mode==='unread'?'Unread notifications':'Recent notifications'),notices=Array.isArray(d.notifications)?d.notifications:[];
+     for(const n of notices.slice(0,20)){const row=make('div',undefined,'co-notice-row crk-notice-detail'),link=safeHref(n.href),label=make(link?'a':'strong',n.title),content=make('div',undefined,'crk-notice-text');if(link)label.href=link;content.append(label,make('small',new Date(n.createdAt).toLocaleString()));row.dataset.unread=String(!n.readAt);row.append(content);if(typeof n.id==='string'&&/^[a-f0-9-]{36}$/i.test(n.id)){const mark=make('button',n.readAt?'Unread':'Read','crk-notice-button');mark.type='button';mark.setAttribute('aria-label',n.readAt?'Mark notification unread':'Mark notification read');mark.onclick=()=>void change(n.id,!n.readAt);row.append(mark);}inbox.append(row);}
+     if(!notices.length)inbox.append(make('p','No matching notifications.','co-notice-caption'));status.textContent=Number.isFinite(d.unread)?d.unread+' unread · '+Math.min(notices.length,20)+' shown':'Current notifications';
+   }catch(e){if(token===epoch&&!panel.hidden){body.replaceChildren();status.textContent=e.message;if(e.status===401||e.status===403){enabled=false;toggle(false,false);trigger.hidden=true;}}}finally{if(token===epoch){busy=false;controls();}}}
+   async function change(id,read){if(busy||panel.hidden||!enabled)return;busy=true;controls();const token=++epoch;for(const b of body.querySelectorAll('button'))b.disabled=true;try{const r=await fetch('/api/workspace/inbox/read',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:[id],read})});if(!r.ok)throw Object.assign(Error('Could not update notification.'),{status:r.status});if(token===epoch){busy=false;await load();}}catch(e){if(token===epoch&&!panel.hidden){status.textContent=e.message;if(e.status===401||e.status===403){enabled=false;toggle(false,false);trigger.hidden=true;}}}finally{if(token===epoch){busy=false;controls();for(const b of body.querySelectorAll('button'))b.disabled=false;}}}
+   function toggle(open,focus=true){if(open&&!enabled)return;panel.hidden=!open;trigger.setAttribute('aria-expanded',String(open));if(open){void load();if(focus)close.focus();}else{++epoch;busy=false;controls();body.replaceChildren();status.textContent='';if(focus)trigger.focus();}}
+   function filter(next){if(busy||mode===next)return;mode=next;void load();}
+   unread.onclick=()=>filter('unread');timeline.onclick=()=>filter('all');trigger.onclick=()=>toggle(panel.hidden);close.onclick=()=>toggle(false);refresh.onclick=()=>void load();
+   document.addEventListener('cricket:connect-unavailable',()=>{enabled=false;toggle(false,false);trigger.hidden=true;});
+   panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();toggle(false);}});
+   controls();if(page==='connect.html'&&window.innerWidth>=1500)toggle(true,false);
+ }
  function createSwitcher(user,navigation){
    if(document.querySelector('.crk-switcher'))return;
    const host=document.querySelector('#dashboard .topbar .topbar-actions, .connect-top-right, .crm-top-links')||document.querySelector('body > header, body > .topbar, .shell > .content > header');
    const mount=host||document.body;if(!mount)return;
    const shell=document.createElement('div');shell.className='crk-switcher'+(!host?' crk-floating':'');
-   if(['teal','ocean','violet','forest','slate'].includes(navigation.branding?.palette))shell.setAttribute('data-crk-brand',navigation.branding.palette);
+   if(navigation.branding?.revision>0&&['teal','ocean','violet','forest','slate'].includes(navigation.branding?.palette))shell.setAttribute('data-crk-brand',navigation.branding.palette);
    const trigger=button('Open Cricket app switcher');
    trigger.setAttribute('aria-haspopup','true');
    trigger.setAttribute('aria-expanded','false');
@@ -119,7 +183,7 @@
    function addLink(item,parent,group,compact=false){
      const link=document.createElement('a');link.href=item.href;link.className=compact?'crk-quick-link':'crk-switcher-item';
      if(item.href===pathname)link.setAttribute('aria-current','page');
-     const icon=document.createElement('span');icon.className='crk-nav-icon';icon.append(svg(glyphMap[item.icon]||'apps'));
+     const icon=document.createElement('span');icon.className='crk-nav-icon';icon.append(svg(({ 'docs.html':'document','knowledge.html':'book','forms.html':'form','notifications.html':'bell','spotlight.html':'search','crm.html':'briefcase' })[item.href]||glyphMap[item.icon]||'apps'));
      const label=document.createElement('span');label.className='crk-nav-name';label.textContent=item.title;
      link.append(icon,label);
      if(!compact){const arrow=svg('arrow');arrow.setAttribute('class','crk-nav-arrow');link.append(arrow);}
@@ -221,7 +285,7 @@
      const style=document.createElement('link');style.rel='stylesheet';style.href='cricket-navigator.css';document.head.append(style);
    }
    const navigation=await getNavigation(user);
-   createSwitcher(user,navigation);
+   createSwitcher(user,navigation);createOfficeRail(navigation,page);connectNotificationDrawer(navigation,page);
    const salesPages=['crm.html','flow.html','shift-tracker.html','call-operations.html','client-access.html'];
    if(navigation.confirmed&&navigation.options.some(x=>x.href==='connect.html')&&page!=='connect.html'&&!salesPages.includes(page))
      void startConnectAlerts();

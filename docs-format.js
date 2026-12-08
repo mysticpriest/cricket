@@ -1,0 +1,7 @@
+'use strict';
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.CricketDocFormat=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
+function inline(s){const out=[],re=/\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|__([^_\n]+)__/g;let pos=0,m;while((m=re.exec(s))){if(m.index>pos)out.push({text:s.slice(pos,m.index)});out.push({text:m[1]??m[2]??m[3],style:m[1]!==undefined?'bold':m[2]!==undefined?'italic':'underline'});pos=re.lastIndex;}if(pos<s.length)out.push({text:s.slice(pos)});return out;}
+function parse(body,format='plain'){return String(body??'').replace(/\r\n?/g,'\n').split('\n').map(line=>{if(format!=='formatted')return {kind:'paragraph',runs:[{text:line}]};let kind='paragraph',prefix='';const h=/^(#{1,3}) (.*)$/.exec(line),bullet=/^- (.*)$/.exec(line),num=/^(\d{1,3})\. (.*)$/.exec(line);if(h){kind='heading'+h[1].length;line=h[2];}else if(bullet){kind='bullet';prefix='• ';line=bullet[1];}else if(num){kind='number';prefix=num[1]+'. ';line=num[2];}return {kind,prefix,runs:inline(line)};});}
+function plain(body,format){return parse(body,format).map(p=>(p.prefix||'')+p.runs.map(r=>r.text).join('')).join('\n');}
+return {parse,plain};
+});

@@ -20,13 +20,15 @@ const CATALOG=Object.freeze([
 ]);
 const BY_KEY=new Map(CATALOG.map(m=>[m.key,m]));
 const ACCESS_PATHS=Object.freeze({
+  '/forms.html':'communities','/forms.js':'communities','/forms.css':'communities','/forms-logic.js':'communities',
+  '/docs.html':'cloud','/docs.js':'cloud','/docs.css':'cloud','/docs-format.js':'cloud',
   '/knowledge.html':'communities','/knowledge.js':'communities','/knowledge.css':'communities',
   '/communities.html':'communities','/communities.js':'communities','/communities.css':'communities',
   '/calendar.html':'calendar','/calendar.js':'calendar','/calendar.css':'calendar',
   '/automate.html':'todo','/automate.js':'todo','/automate.css':'todo',
   '/todo.html':'todo','/todo.js':'todo','/todo.css':'todo',
   '/cloud.html':'cloud','/cloud.js':'cloud','/cloud.css':'cloud',
-  '/lists.html':'lists','/lists.js':'lists','/lists.css':'lists','/lists-engine.js':'lists','/lists-import.js':'lists',
+  '/lists.html':'lists','/lists.js':'lists','/lists.css':'lists','/lists-engine.js':'lists','/lists-import.js':'lists','/lists-analysis.js':'lists',
   '/shift-tracker.html':'clover_crm','/shift-tracker.js':'clover_crm',
   '/call-assist.js':'clover_crm',
   '/call-operations.html':'clover_crm','/call-operations.js':'clover_crm',
@@ -46,6 +48,8 @@ const ACCESS_PATHS=Object.freeze({
   '/connect-alerts.js':'communications','/connect-alerts.css':'communications'
 });
 function moduleForApi(p){
+  if(p.startsWith('/api/forms/'))return 'communities';
+  if(p.startsWith('/api/docs/'))return 'cloud';
   if(p.startsWith('/api/knowledge/'))return 'communities';
   if(p.startsWith('/api/automate/'))return 'todo';
   if(p.startsWith('/api/communities/'))return 'communities';

@@ -1,6 +1,8 @@
 'use strict';
 const $=id=>document.getElementById(id),text=(id,v)=>{$(id).textContent=v??'';},el=(tag,v,cls)=>{const n=document.createElement(tag);if(v!=null)n.textContent=v;if(cls)n.className=cls;return n;};
 let policy={maxAttempts:6,perDay:2,gapHours:3,retryDays:2},policyConfig=null;let campaigns=[],lists=[],lines=[],rows=[],page=0,total=0,limit=100,selected=new Set(),session=null,epoch=0,timer=null,loading=false,polling=false,busy=false,request=0,pending=[],pendingRequest=0,searchTimer=null,hiddenReserved=0,cooldownCount=0,exhaustedCount=0,duplicateCount=0,queueReady=false,playbook=null,workerShift=null,opsEnabled=false;
+function flowTheme(mode){document.documentElement.dataset.flowTheme=mode;$('flow-theme').textContent=mode==='dark'?'Light mode':'Dark mode';try{localStorage.setItem('cricket-sales-theme',mode);}catch{}}
+let flowInitial='light';try{if(localStorage.getItem('cricket-sales-theme')==='dark')flowInitial='dark';}catch{}flowTheme(flowInitial);$('flow-theme').onclick=()=>flowTheme(document.documentElement.dataset.flowTheme==='dark'?'light':'dark');
 const outcomes=['No answer','Conversation','Qualified','Meeting booked','Not interested','Do not contact','Busy','Voicemail','Wrong number','Callback requested','Gatekeeper','Hang-up','Failed'];
 const message=v=>text('message',v);
 async function api(path,method='GET',body){const r=await fetch('/api/crm/'+path,{credentials:'same-origin',cache:'no-store',method,...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});let d;try{d=await r.json();}catch{throw Error('Invalid response');}if(r.status===401){location.replace('office.html');throw Error('Sign in required');}if(!r.ok)throw Error(d.error||'Request failed');return d;}

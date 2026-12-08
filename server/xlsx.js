@@ -122,4 +122,4 @@ function workbookXlsx(sheets){
   sheets.forEach((sheet,i)=>entries.push(['xl/worksheets/sheet'+(i+1)+'.xml',xlsxSheet(sheet.rows)]));
   return zip(entries);
 }
-module.exports={workbookXlsx};
+module.exports={workbookXlsx,zip,esc};

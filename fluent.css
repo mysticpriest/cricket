@@ -1,3 +1,4 @@
+@import url("cricket-design.css");
 /*
  * CRICKET / Fluent-inspired design system — UI refresh 2026.
  * Clean enterprise look, no gradients, no framework dependency.
@@ -712,3 +713,32 @@ body:has(.call-intake-screen) .intake-footnote{color:var(--crk-muted)}
 :is(.app-shell .stat,.qc-stat,.an-stat,.sub-summary>div,.platform-overview-stat) strong{font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 @media(forced-colors:active){.app-shell .sidebar .nav-item.active{outline:2px solid Highlight;outline-offset:-2px}}
+
+
+/* Office/operations shared light theme: preserve explicit personal accent rules. */
+:root{--crk-canvas:var(--cricket-design-canvas);--crk-surface:var(--cricket-design-white);--crk-subtle:#f7f8fa;--crk-ink:var(--cricket-design-ink);--crk-text:#34404d;--crk-muted:var(--cricket-design-muted);--crk-muted-2:#59636e;--crk-border:var(--cricket-design-line);--crk-strong-border:var(--cricket-design-line);--crk-primary:var(--cricket-design-blue);--crk-primary-hover:var(--cricket-design-blue-hover);--crk-primary-press:#09449f;--crk-soft-blue:var(--cricket-design-blue-soft);--crk-ring:#1268e929;--crk-radius:6px;--crk-radius-lg:8px;--crk-shadow:none;--crk-shadow-hover:none;--blue-light:#3b82e8}
+.app-shell .sidebar{background:var(--cricket-design-rail)}
+.app-shell .sidebar .nav-item{min-height:39px;border-radius:5px}
+.app-shell .sidebar .nav-item.active{background:white;color:var(--crk-primary)}
+.app-shell .sidebar .nav-item:hover{background:#f7f8fa}
+:is(.simple-topbar,.qc-topbar,.an-topbar,.platform-bar,.sub-topbar){background:#fff;border-color:var(--crk-border);box-shadow:none}
+:is(.button,.qc-btn,.op-button,.an-apply-filter,.intake-submit,.office-continue,.cricket-primary-button,.cricket-primary-action){border-radius:5px}
+:is(.button,.qc-btn,.op-button,.an-apply-filter,.intake-submit,.office-continue,.cricket-primary-button,.cricket-primary-action):hover:not(:disabled){transform:none;box-shadow:none}
+:is(.ut-panel,.cricket-settings-drawer,.cc-panel,.ut-search-dialog){border-radius:8px;border-color:var(--crk-border)}
+:is(.ut-note,.ut-task,.ut-notification,.cricket-settings-section,.cricket-settings-preview){border-radius:6px;border-color:var(--crk-border)}
+.crk-switcher{--cn-accent:var(--crk-primary);--cn-accent-ink:var(--crk-primary-hover);--cn-soft:var(--crk-soft-blue);--cn-border:var(--crk-border)}
+.client-login .client-identity-panel,.office-access-page .office-access-aside{background:var(--cricket-design-canvas);border-color:var(--cricket-design-line)}
+.client-login .client-brand-monogram{border-radius:8px}
+.client-login .client-signin-card h2,.office-access-page .office-access-content h1{font-family:var(--cricket-design-font);color:var(--cricket-design-ink)}
+.client-login .client-office-indicator,.office-access-page .office-key-field{border-color:var(--cricket-design-line);border-radius:6px}
+.client-login .client-login-button{background:var(--client-accent,var(--cricket-design-blue));border-color:var(--client-accent,var(--cricket-design-blue))}
+
+
+/* Use shared gradients only on the application chrome and sign-in backdrop. */
+.app-shell .sidebar{background-image:var(--cricket-rail-gradient)}
+:is(.simple-topbar,.qc-topbar,.an-topbar,.platform-bar,.sub-topbar){background-image:var(--cricket-surface-gradient)}
+.client-login .client-identity-panel,.office-access-page .office-access-aside{background-image:var(--cricket-hero-gradient)}
+:is(.ut-panel,.cricket-settings-drawer,.cc-panel):not([hidden]){animation:cricket-soft-fade var(--cricket-motion-standard) ease both}
+:is(.button,.qc-btn,.op-button,.an-apply-filter,.intake-submit,.office-continue,.client-login-button){transition:background-color var(--cricket-motion-fast) ease,border-color var(--cricket-motion-fast) ease,color var(--cricket-motion-fast) ease}
+:is(.nav-item,.ut-search-item,.sub-filters button){transition:background-color var(--cricket-motion-fast) ease,color var(--cricket-motion-fast) ease}
+@media(prefers-reduced-motion:reduce){:is(.ut-panel,.cricket-settings-drawer,.cc-panel){animation:none!important}body *,body *::before,body *::after{transition:none!important;scroll-behavior:auto!important}}
