@@ -17,6 +17,7 @@
        $('subError').textContent='Only your office administrator can view subscription details.';
        $('subModules').replaceChildren();return;
      }
+     try{const r=await fetch('/api/subscription/suites',{credentials:'same-origin'});if(!r.ok)throw Error('Could not load suite allocations.');window.CricketSuiteConsole.render($('subSuiteLicenses'),await r.json());}catch(e){$('subSuiteLicenses').replaceChildren(create('p',e.message));}
      const response=await fetch('/api/modules/me',{credentials:'same-origin'});
      if(!response.ok)throw Error('Could not load module details.');
      const data=await response.json();

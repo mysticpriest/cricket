@@ -1,0 +1,9 @@
+# Cricket Platform Console — suite licensing foundation
+
+The proposed suites are Office ($6.99), Operations ($19.99), One ($24.99) per seat/month. Amounts use integer USD cents; no payment or invoice is created. Existing module draft prices, billing records, organization access and seat limits remain unchanged.
+
+Platform administrators can search organizations, enter quantities, assign a suite to each employee, save an audited revision, and reload stale changes. Office administrators have read-only visibility within their own organization. Employees cannot access the roster or commercial information. Only existing employee IDs in that organization may be assigned; counts cannot exceed allocated seats.
+
+Storage is additive (office_suite_policies). No existing organization is migrated automatically. A draft allocation never changes access. Isolated development-only pilot mode requires CRICKET_SUITE_PILOT=1 and NODE_ENV other than production. In pilot, mapped module API and asset guards intersect office-level entitlement with assigned suite; new unassigned employees have no mapped noncore module access. Existing role checks remain. Production activation is disabled. Pilot access changes disconnect existing Connect signaling streams in that organization. No call interruption is triggered by draft saves.
+
+Release gates: complete authorization inventory (including shared dashboard, search, notifications, internal messaging and exports), test permission changes with in-flight requests and realtime sessions, independent per-user identities, admin MFA and reset flows, PostgreSQL migration/rollback validation, end-to-end billing and provisioning. Do not use pilot enforcement as a production license boundary until these gates pass. No unfinished Office applications are granted by suite assignment. Existing manual payment workflows are unaffected. Enterprise stays custom-quoted; no automatic Enterprise pricing is introduced.

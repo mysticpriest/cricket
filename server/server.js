@@ -14,6 +14,7 @@ const { analyticsAgents, analyticsQc } = require('./analytics');
 const {setup:setupPersonalWorkspace,route:personalWorkspaceRoute} = require('./personal-workspace');
 const {setup:setupOpsSuite,route:opsSuiteRoute,notify:opsNotify} = require('./operations-suite');
 const modules=require('./modules');
+const suites=require('./suites');
 const crm=require('./clover-crm');
 const staffProfiles=require('./staff-login-profiles');
 const quo=require('./crm-quo');
@@ -439,6 +440,7 @@ function processAPI(req, res, url) {
   const user = currentUser(req,touch)||currentPlatform(req,touch);
   if (p === '/api/health' && req.method === 'GET') return send(res, 200, { ok: true, mode: SECURE?'production':'development' });
   if (p === '/api/auth/me' && req.method === 'GET') return send(res, 200, { user });
+  if(p==='/api/subscription/suites'||/^\/api\/platform\/offices\/\d+\/suites$/.test(p))return suites.route({p,req,res,user,db,send,readBody,onAccessChange:officeId=>connect.disconnectOffice(officeId)});
   // Tenant entitlements are enforced before any module API is invoked.
   if(p==='/api/modules/me'||p==='/api/platform/modules'||
       /^\/api\/platform\/offices\/\d+\/(modules(?:\/[a-z_]+)?|seats)$/.test(p))
@@ -455,7 +457,7 @@ function processAPI(req, res, url) {
   if(p.startsWith('/api/crm/'))return crm.route({p,req,res,url,user,db,send,readBody,audit});
   if(p.startsWith('/api/connect/'))
     return connect.route({p,req,res,user,db,send,readBody,
-      hasAccess:officeId=>modules.has(db,officeId,'communications')&&Boolean(currentUser(req,false))});
+      hasAccess:officeId=>{const active=currentUser(req,false);return active?.office?.id===officeId&&modules.hasForUser(db,active,'communications');}});
   if (p.startsWith('/api/ops/')) {
     return opsSuiteRoute({p,req,res,url,user,db,readBody,send,audit});
   }
@@ -1207,7 +1209,7 @@ function denyWorkspaceAccess(req, res, decoded) {
   // Hiding a nav link is not an authorization boundary: protect HTML and
   // per-module browser scripts on the server as well.
   const assetModule=modules.moduleForAsset(decoded);
-  if(assetModule && user.office?.id && !modules.has(db,user.office.id,assetModule)){
+  if(assetModule && user.office?.id && !modules.hasForUser(db,user,assetModule)){
     if(isPage){
       res.writeHead(403,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
       if(req.method==='HEAD')res.end();

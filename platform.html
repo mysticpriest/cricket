@@ -2,9 +2,9 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cricket | Platform Administration</title>
 <link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="platform.css">
-<script src="session-guard.js"></script><script defer src="platform.js"></script>
+<script src="session-guard.js"></script><script defer src="suite-console.js"></script><script defer src="platform.js"></script>
 
-<link rel="stylesheet" href="fluent.css">
+<link rel="stylesheet" href="fluent.css"><link rel="stylesheet" href="suite-console.css">
 <script defer src="fluent-shell.js"></script>
 </head><body>
 <header class="platform-bar"><a class="logo" href="platform.html"><span class="logo-mark">C</span>cricket<span class="logo-period">.</span></a><span class="pill">PLATFORM ADMIN</span><button id="platformLogout" class="button button-outline small-button" type="button">Sign out</button></header>
@@ -12,7 +12,7 @@
   <div class="platform-header">
     <div>
       <span class="eyebrow">CRICKET / PLATFORM CONTROL CENTER</span>
-      <h1>Client portfolio<span class="logo-period">.</span></h1>
+      <h1>Organization center<span class="logo-period">.</span></h1>
       <p>Manage workspaces, subscriptions, access, and branding from one secure place.</p>
     </div>
     <span class="pill"><span class="dot"></span>Development environment</span>
@@ -47,8 +47,8 @@
       </div>
     </div>
     <div class="platform-card">
-      <div class="platform-card-heading"><h2>Organizations</h2><p>Manage clients individually. Use Modules &amp; seats to configure each subscription.</p></div>
-      <div id="platformOfficeList" class="platform-list"><p>Loading offices…</p></div>
+      <div class="platform-card-heading"><h2>Organizations</h2><p>Manage organizations, proposed suite licenses and existing module settings.</p></div>
+      <div class="suite-directory-tools"><label for="platformOfficeSearch">Find an organization</label><input id="platformOfficeSearch" type="search" placeholder="Search organization name…" autocomplete="off"><p id="platformOfficeCount" role="status"></p></div><div id="platformOfficeList" class="platform-list"><p>Loading offices…</p></div>
       <p id="platformListStatus" class="platform-status" role="status"></p>
     </div>
   </section>

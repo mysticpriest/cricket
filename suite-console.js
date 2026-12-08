@@ -1,0 +1,27 @@
+'use strict';
+(()=>{const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);if(cls)n.className=cls;return n;};
+const money=c=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(c/100);
+function render(host,data,actions={}){
+ host.replaceChildren();const policy=data.policy,keys=Object.keys(data.plans),editable=typeof actions.save==='function';
+ const title=el('h3','Suite licensing'),note=el('p',policy.mode==='pilot'?'Isolated pilot access enforcement enabled.':'Draft allocation · existing access is unchanged.','suite-note');
+ const detail=el('p','Allocate seats and assign them to employees. Proposed prices are not charges or invoices. Existing module settings remain separate.','suite-note');
+ const summary=el('div',undefined,'suite-seat-grid'),controls={},assignments=new Map(policy.assignments.map(a=>[a.userId,a.plan])),labels={};
+ for(const key of keys){const plan=data.plans[key],card=el('div',undefined,'suite-seat-card'),label=el('label',plan.label),input=el('input');input.type='number';input.min='0';input.max='100000';input.step='1';input.value=String(policy.allocation[key]);input.disabled=!editable;label.append(input);controls[key]=input;const usage=el('p',undefined,'suite-seat-usage');labels[key]=usage;card.append(label,el('small',money(plan.monthlyCents)+' / seat / month · proposed'),usage);summary.append(card);}
+ const total=el('strong',undefined,'suite-total'),unassigned=el('p',undefined,'suite-note'),status=el('p',undefined,'suite-note');status.setAttribute('role','status');
+ const filter=el('input');filter.type='search';filter.placeholder='Search employee or role…';filter.setAttribute('aria-label','Search employee licenses');
+ const rows=el('div',undefined,'suite-roster'),entries=[];
+ for(const employee of data.employees){const row=el('div',undefined,'suite-roster-row'),info=el('div');info.append(el('strong',employee.name||'Employee'),el('small',employee.role+' · #'+employee.id));const select=el('select');select.setAttribute('aria-label','License for '+employee.name+' #'+employee.id);select.disabled=!editable;for(const key of ['',...keys]){const opt=el('option',key?data.plans[key].label:'Unassigned');opt.value=key;select.append(opt);}select.value=assignments.get(employee.id)||'';select.addEventListener('change',()=>{if(select.value)assignments.set(employee.id,select.value);else assignments.delete(employee.id);refresh();});row.append(info,select);rows.append(row);entries.push({row,select,query:(employee.name+' '+employee.role+' '+employee.id).toLowerCase()});}
+ if(!entries.length)rows.append(el('p','No staff accounts yet.'));
+ filter.addEventListener('input',()=>{const q=filter.value.trim().toLowerCase();for(const e of entries)e.row.hidden=!e.query.includes(q);});
+ const mode=el('select');mode.setAttribute('aria-label','Licensing mode');for(const v of ['draft',...(data.pilotAvailable||policy.mode==='pilot'?['pilot']:[])]){const option=el('option',v==='draft'?'Draft · no access changes':'Isolated test pilot');option.value=v;mode.append(option);}mode.value=policy.mode;mode.disabled=!editable;
+ const save=el('button','Save licensing allocation');save.type='button';const reload=el('button','Reload');reload.type='button';
+ const body=()=>({revision:policy.revision,mode:mode.value,allocation:Object.fromEntries(keys.map(k=>[k,Number(controls[k].value)])),assignments:[...assignments].map(([userId,plan])=>({userId,plan}))});
+ let busy=false;
+ function refresh(){const b=body(),counts=Object.fromEntries(keys.map(k=>[k,0]));for(const plan of assignments.values())counts[plan]++;let valid=true;for(const key of keys){const n=b.allocation[key],ok=controls[key].value.trim()!==''&&Number.isSafeInteger(n)&&n>=0&&n<=100000&&counts[key]<=n;valid=valid&&ok;labels[key].textContent=counts[key]+' assigned / '+(Number.isSafeInteger(n)?n:'—')+' allocated';labels[key].dataset.invalid=String(!ok);controls[key].disabled=!editable||busy;}
+ const missing=data.employees.length-assignments.size;unassigned.textContent=missing+' unassigned employee'+(missing===1?'':'s');if(mode.value==='pilot'&&missing)valid=false;total.textContent=valid?money(keys.reduce((n,k)=>n+b.allocation[k]*data.plans[k].monthlyCents,0))+' / month · estimate':'Check seat quantities and assignments';save.disabled=!editable||!valid||busy;mode.disabled=!editable||busy;for(const e of entries)e.select.disabled=!editable||busy;reload.disabled=busy;}
+ for(const input of Object.values(controls))input.addEventListener('input',refresh);mode.addEventListener('change',refresh);
+ const bar=el('div',undefined,'suite-actions');if(editable){bar.append(mode,save,reload);save.onclick=async()=>{if(busy)return;const b=body();if(b.mode==='pilot'&&!confirm('Enable restrictions in this isolated test environment? Existing Connect streams may disconnect.'))return;busy=true;refresh();try{render(host,await actions.save(b),actions);host.append(el('p','Licensing allocation saved.','suite-note'));}catch(e){status.textContent=e.message;busy=false;refresh();}};reload.onclick=async()=>{if(busy||!confirm('Reload licensing and discard unsaved edits?'))return;busy=true;refresh();try{render(host,await actions.reload(),actions);}catch(e){status.textContent=e.message;busy=false;refresh();}};}
+ host.append(title,note,detail,summary,total,unassigned,el('h4','Employee licenses'),filter,rows,bar,status);refresh();
+}
+window.CricketSuiteConsole={render};
+})();

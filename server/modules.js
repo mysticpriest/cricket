@@ -1,6 +1,7 @@
 'use strict';
 // Cricket modular SaaS foundation. Catalog prices are DRAFT USD/month,
 // not charges or subscriptions. No payment processor is connected.
+const suites=require('./suites');
 const CATALOG=Object.freeze([
   {key:'clover_crm',name:'Clover CRM',description:'Office-scoped sales pipeline and outbound activity (staging preview)',status:'available',priceUsd:null,unit:'office'},
   {key:'workflow_builder',name:'Workflow Builder',description:'Inbound, outbound and guided workflows (requires Case Management)',status:'available',priceUsd:400,unit:'office'},
@@ -46,6 +47,7 @@ function moduleForApi(p){
 function moduleForAsset(path){return ACCESS_PATHS[path]||null;}
 function fail(status,message){const e=Error(message);e.status=status;throw e;}
 function install(db){
+  suites.install(db);
   db.exec("CREATE TABLE IF NOT EXISTS office_modules ("+
     "office_id INTEGER NOT NULL REFERENCES offices(id) ON DELETE CASCADE,"+
     "module_key TEXT NOT NULL,enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),"+
@@ -72,10 +74,11 @@ function has(db,officeId,key){
   const row=db.prepare('SELECT enabled FROM office_modules WHERE office_id=? AND module_key=?').get(officeId,key);
   return row?.enabled===1;
 }
+function hasForUser(db,user,key){return Boolean(user?.office?.id)&&has(db,user.office.id,key)&&suites.allows(db,user,key);}
 function requireModule(db,user,key){
   if(!user)fail(401,'Sign in required');
   if(!user.office?.id)fail(403,'Office employee account required');
-  if(!has(db,user.office.id,key))fail(403,'Module not enabled for this office: '+(BY_KEY.get(key)?.name||key));
+  if(!hasForUser(db,user,key))fail(403,'Module not available to this account: '+(BY_KEY.get(key)?.name||key));
 }
 function seats(db,officeId){
   const limits=db.prepare('SELECT seat_limit AS seatLimit,billing_state AS billingState FROM office_subscription_settings WHERE office_id=?').get(officeId);
@@ -113,6 +116,7 @@ async function route({p,req,res,user,db,send,readBody,onModuleChange}){
     if(!user)fail(401,'Sign in required');
     if(!user.office?.id)fail(403,'Office account required');
     const data=preview(db,user.office.id);
+    const policy=suites.read(db,user.office.id);data.modules=data.modules.map(m=>({...m,enabled:m.enabled&&suites.allowsPolicy(policy,user.id,m.key)}));
     // Employees only need their own module flags to build navigation.
     // Commercial draft prices and seat allocations are client-admin-only.
     if(user.role!=='admin')
@@ -170,5 +174,5 @@ async function route({p,req,res,user,db,send,readBody,onModuleChange}){
   }
   fail(405,'Method not allowed');
 }
-module.exports={CATALOG,install,ensureOffice,has,requireModule,requireSeat,
+module.exports={CATALOG,install,ensureOffice,has,hasForUser,requireModule,requireSeat,
   moduleForApi,moduleForAsset,preview,route};

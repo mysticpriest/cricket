@@ -47,7 +47,7 @@ test('Modular subscriptions isolate offices, preserve existing access and enforc
       CRICKET_NEUTRAUMA_OFFICE_KEY:NKEY,
       CRICKET_PLATFORM_ADMIN_EMAIL:'platform-mod@example.test',
       CRICKET_PLATFORM_ADMIN_PASSWORD:'platform-module-very-secure-password',
-      CRICKET_PLATFORM_OFFICE_KEY:PKEY,NODE_ENV:'development'},
+      CRICKET_PLATFORM_OFFICE_KEY:PKEY,NODE_ENV:'development',CRICKET_SUITE_PILOT:'0'},
     stdio:['ignore','pipe','pipe']
   });
   let stderr='';child.stderr.on('data',data=>stderr+=String(data));
@@ -160,6 +160,17 @@ test('Modular subscriptions isolate offices, preserve existing access and enforc
     assert.equal((await http(origin,'/api/platform/offices/'+id+'/seats',
       json('PATCH',{limit:1},platform))).status,409,
       'Do not under-provision an office with existing staff accounts');
+    const suitePath='/api/platform/offices/'+id+'/suites';
+    const draft=await http(origin,suitePath,headers(platform));assert.equal(draft.status,200);assert.equal(draft.data.policy.revision,0);
+    const assign=draft.data.employees.map((u,i)=>({userId:u.id,plan:i?'operations':'office'}));
+    const allocation={revision:0,mode:'draft',allocation:{office:1,operations:1,one:0},assignments:assign};
+    assert.equal((await http(origin,suitePath,json('PUT',allocation,client))).status,403);
+    const saved=await http(origin,suitePath,json('PUT',allocation,platform));assert.equal(saved.status,200,JSON.stringify(saved.data));assert.equal(saved.data.policy.monthlyEstimateCents,2698);
+    assert.equal((await http(origin,suitePath,json('PUT',allocation,platform))).status,409);
+    assert.equal((await http(origin,'/api/subscription/suites',headers(client))).data.policy.revision,1);
+    assert.equal((await http(origin,'/api/subscription/suites',headers(employee))).status,403);
+    assert.equal((await http(origin,suitePath,json('PUT',{...allocation,revision:1,mode:'pilot'},platform))).status,403);
+    assert.equal((await http(origin,'/api/ops/team',headers(client))).status,200,'Draft suite must not change legacy access');
     const summary=await http(origin,'/api/platform/offices/'+id+'/modules',headers(platform));
     assert.equal(summary.data.seats.used,2);
     assert.equal(summary.data.seats.limit,2);

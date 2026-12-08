@@ -2,6 +2,8 @@
 const byId=id=>document.getElementById(id);
 let lastKey='';
 let registrationId=null;
+function filterOffices(){const q=byId('platformOfficeSearch').value.trim().toLowerCase(),cards=[...byId('platformOfficeList').querySelectorAll('[data-office-id]')];let visible=0;for(const card of cards){card.hidden=!String(card.dataset.officeName||'').toLowerCase().includes(q);if(!card.hidden)visible++;}announce('platformOfficeCount',visible+' of '+cards.length+' organizations');}
+byId('platformOfficeSearch').addEventListener('input',filterOffices);
 (async()=>{const id=new URLSearchParams(location.search).get('registration');if(!id)return;try{const d=await api('/api/platform/registration-requests');const r=d.requests.find(x=>x.id===id&&x.status==='pending');if(!r)throw Error('Registration is no longer pending');registrationId=r.id;byId('platformOfficeName').value=r.company;byId('platformAdminName').value=r.contact;byId('platformAdminEmail').value=r.email;announce('platformCreateStatus','Review registration; choose a strong temporary password and create the office. Share credentials privately.');}catch(e){announce('platformCreateStatus',e.message);}})();
 const announce=(id,text)=>{byId(id).textContent=text;};
 async function api(path,opts={}){
@@ -52,7 +54,7 @@ async function displayOffices(){
   }
   const list=byId('platformOfficeList');list.replaceChildren();
   for(const office of offices){
-    const panel=make('article');panel.className='platform-office-card';panel.dataset.officeId=String(office.id);
+    const panel=make('article');panel.className='platform-office-card';panel.dataset.officeId=String(office.id);panel.dataset.officeName=office.name;
     const title=make('div');title.className='platform-office-title';
     title.append(make('strong',office.name));
     const status=make('small',office.active?'Active':'Inactive');status.className=office.active?'platform-office-active':'platform-office-inactive';title.append(status);
@@ -87,8 +89,11 @@ async function displayOffices(){
         renderModules(office,modulePanel,data);
       }catch(error){modulePanel.replaceChildren(make('p','Could not load modules: '+error.message));}
     });
-    actions.append(rotate,activate,manage);
-    panel.append(title,desc,actions,modulePanel);
+    const suiteButton=make('button','Suite licensing');suiteButton.type='button';suiteButton.setAttribute('aria-expanded','false');
+    const suitePanel=make('section');suitePanel.className='platform-subscription suite-console';suitePanel.hidden=true;
+    suiteButton.addEventListener('click',async()=>{if(!suitePanel.hidden){suitePanel.hidden=true;suiteButton.setAttribute('aria-expanded','false');return;}suitePanel.hidden=false;suiteButton.setAttribute('aria-expanded','true');suitePanel.replaceChildren(make('p','Loading suite licensing…'));try{const path='/api/platform/offices/'+office.id+'/suites';window.CricketSuiteConsole.render(suitePanel,await api(path),{save:body=>api(path,payload('PUT',body)),reload:()=>api(path)});}catch(e){suitePanel.replaceChildren(make('p',e.message));}});
+    actions.append(rotate,activate,manage,suiteButton);
+    panel.append(title,desc,actions,suitePanel,modulePanel);
     if(office.workflowTemplate==='starter'){
       const editor=make('div');editor.className='platform-office-editor';
       const label=make('label','Starter routes (Name | Instructions)');const text=make('textarea');
@@ -132,6 +137,7 @@ async function displayOffices(){
     panel.append(editBrand);
     list.append(panel);
   }
+  filterOffices();
 }
 
 function money(usd){return new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(usd);}
