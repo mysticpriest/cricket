@@ -262,7 +262,7 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   assert.equal((await request(conditionalPath,'PUT',{action:'publish',revision:1},ac)).status,200);
   assert.equal((await request(conditionalPath+'/submit','POST',{revision:2,answers:['No','Hidden']},ac)).status,400);
   assert.equal((await request(conditionalPath+'/submit','POST',{revision:2,answers:['No',null]},ac)).status,200);
-  const conditionalReport=await request(conditionalPath+'/results?revision=2','GET',null,ac);assert.equal(conditionalReport.data.summaries[1].eligible,0);assert.equal(conditionalReport.data.summaries[1].skipped,1);
+  assert.ok((await request('/api/workspace/inbox','GET',null,ac)).data.actions.some(x=>x.href==='forms.html'&&Number.isInteger(x.count)));const conditionalReport=await request(conditionalPath+'/results?revision=2','GET',null,ac);assert.equal(conditionalReport.data.summaries[1].eligible,0);assert.equal(conditionalReport.data.summaries[1].skipped,1);
   await stop();await start();
   assert.equal((await request('/api/ready')).status,200);
   const again=await login(a.officeKey,'a@example.test','office-test-password');

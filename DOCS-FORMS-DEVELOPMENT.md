@@ -21,3 +21,6 @@ Local authenticated workbook analysis of a user-selected rectangular range: head
 
 ## Calendar recurring events
 Daily/weekly series of 2–30 materialized occurrences, counted against existing 500-event quota. Creation and remaining-series cancellation are transactional. Each event retains its own edit revision, guest RSVP and visibility; owner-only cancellation of current and later original ordinals (including individually rescheduled occurrences). One-occurrence editing/cancellation remains available. Timed recurrence uses fixed UTC intervals, not wall-clock DST adjustments. No monthly patterns, indefinite schedules, series-wide editing or recurring external invites. Existing events remain unchanged. SQLite and PostgreSQL restart/API tests added.
+
+## Desktop launcher and action center
+Desktop app menu groups server-pinned apps, five session-recent authorized destinations and other available apps. No new remote IPC, arbitrary URL support, saved record URLs or multi-view lifecycle. Current profile changes clear recent activity. Notifications action center counts available unsubmitted current Forms versions, only when Communities entitlement is active. No new billing or live deployment. Desktop installer testing remains required.

@@ -42,6 +42,7 @@ function inbox(db,u,params){
  actions.push({title:'Unacknowledged evaluations',href:'coaching.html',count:count('SELECT COUNT(*) AS n'+base+' AND k.acknowledged_at IS NULL',office,u.id)});
  actions.push({title:'Open coaching plans',href:'coaching.html',count:count('SELECT COUNT(*) AS n'+base+" AND k.status='open'",office,u.id)});
  }
+ if(policy.has('communities'))actions.push({title:'Available forms not yet submitted',href:'forms.html',count:require('./forms').pendingCount(db,u)});
  if(policy.has('communications'))actions.push({title:'Unread Connect messages',href:'connect.html',count:count("SELECT COUNT(*) AS n FROM connect_messages m JOIN users u ON u.id=m.sender_id AND u.office_id=m.office_id LEFT JOIN connect_read_receipts r ON r.message_id=m.id AND r.office_id=m.office_id AND r.recipient_id=m.recipient_id WHERE m.office_id=? AND m.recipient_id=? AND r.message_id IS NULL",office,u.id)});
  return {notifications:rows.slice(0,80),limited:rows.length>80,unread,actions,today};
 }
