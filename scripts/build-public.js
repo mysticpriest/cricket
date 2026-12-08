@@ -10,3 +10,27 @@ fs.writeFileSync(path.join(dest,'index.html'),'<!doctype html><meta charset="utf
 fs.mkdirSync(path.join(dest,'portal'),{recursive:true});fs.writeFileSync(path.join(dest,'portal','index.html'),'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=https://app.getcricketapp.online/client.html"><title>Cricket client portal</title><a href="https://app.getcricketapp.online/client.html">Private client portal</a>');
 
 for(const d of ['demo','crm-demo']){const target=path.join(dest,d);fs.mkdirSync(target,{recursive:true});fs.copyFileSync(path.join(root,d,'index.html'),path.join(target,'index.html'));}
+
+// Public-only discoverability and navigation validation; never crawl private application routes.
+const origin='https://getcricketapp.online',marketing=fs.readdirSync(path.join(dest,'landing')).filter(n=>/^(?:index|product-[a-z-]+)\.html$/.test(n)).sort();
+const policyPages=['legal.html','terms.html','privacy.html','refund.html','cookies.html','accessibility.html','business.html'];
+const canonical=(name)=>origin+(name==='index.html'?'/landing/':'/landing/'+name);
+const attr=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+for(const name of marketing){
+ const file=path.join(dest,'landing',name),html=fs.readFileSync(file,'utf8'),title=html.match(/<title>([^<]+)<\/title>/i)?.[1],description=html.match(/<meta name="description" content="([^"]+)"/i)?.[1];
+ if(!title||!description||!html.includes('</head>'))throw Error('Missing page metadata: '+name);
+ const url=canonical(name),meta='<link rel="canonical" href="'+url+'"><meta property="og:type" content="website"><meta property="og:site_name" content="Cricket"><meta property="og:title" content="'+attr(title)+'"><meta property="og:description" content="'+description+'"><meta property="og:url" content="'+url+'"><meta name="twitter:card" content="summary">';
+ fs.writeFileSync(file,html.replace('</head>',meta+'</head>'));
+}
+const urls=[...marketing.map(canonical),...policyPages.map(n=>origin+'/'+n)];
+fs.writeFileSync(path.join(dest,'sitemap.xml'),'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+urls.map(u=>'  <url><loc>'+u+'</loc></url>').join('\n')+'\n</urlset>\n');
+fs.writeFileSync(path.join(dest,'robots.txt'),'User-agent: *\nAllow: /\nDisallow: /demo/\nDisallow: /crm-demo/\nDisallow: /portal/\nSitemap: '+origin+'/sitemap.xml\n');
+// Restrict this check to the shared navbar: all local links and linked fragments must resolve.
+const home=fs.readFileSync(path.join(dest,'landing','index.html'),'utf8');
+const header=home.match(/<header class="site-header">[\s\S]*?<\/header>/)?.[0];if(!header)throw Error('Missing public navigation');
+for(const [,href] of header.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)){
+ if(!href.startsWith('./')&&!href.startsWith('#'))continue;
+ const url=new URL(href,origin+'/landing/index.html'),local=path.resolve(dest,'.'+url.pathname);
+ if(!local.startsWith(dest+path.sep)||!fs.existsSync(local)||!fs.statSync(local).isFile())throw Error('Broken navbar destination: '+href);
+ if(url.hash){const target=decodeURIComponent(url.hash.slice(1)),html=fs.readFileSync(local,'utf8');if(![...html.matchAll(/\bid="([^"]+)"/g)].some(m=>m[1]===target))throw Error('Broken navbar fragment: '+href);}
+}
