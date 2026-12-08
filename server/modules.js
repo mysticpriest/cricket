@@ -20,8 +20,8 @@ const CATALOG=Object.freeze([
 ]);
 const BY_KEY=new Map(CATALOG.map(m=>[m.key,m]));
 const ACCESS_PATHS=Object.freeze({
-  '/forms.html':'communities','/forms.js':'communities','/forms.css':'communities',
-  '/docs.html':'cloud','/docs.js':'cloud','/docs.css':'cloud',
+  '/forms.html':'communities','/forms.js':'communities','/forms.css':'communities','/forms-logic.js':'communities',
+  '/docs.html':'cloud','/docs.js':'cloud','/docs.css':'cloud','/docs-format.js':'cloud',
   '/knowledge.html':'communities','/knowledge.js':'communities','/knowledge.css':'communities',
   '/communities.html':'communities','/communities.js':'communities','/communities.css':'communities',
   '/calendar.html':'calendar','/calendar.js':'calendar','/calendar.css':'calendar',

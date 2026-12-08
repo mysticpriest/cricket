@@ -1166,8 +1166,8 @@ const PUBLIC_FILES = new Set(['/login.html','/login.js','/login.css','/workspace
   '/office.html','/office.js','/office.css','/assets/neutrauma-logo.webp',
   '/assets/cricket-support.webp','/client.html','/client.js','/customer.css','/register.html','/register.js','/legal.html','/terms.html','/privacy.html','/refund.html','/cookies.html','/accessibility.html','/business.html','/trust.css','/privacy-ui.css','/privacy-request.html','/privacy-request.js']);
 const PAGE_ROLES = new Map([
-  ...['forms.html','forms.js','forms.css'].map(x=>['/'+x,['agent','qc','admin']]),
-  ...['docs.html','docs.js','docs.css'].map(x=>['/'+x,['agent','qc','admin']]),
+  ...['forms.html','forms.js','forms.css','forms-logic.js'].map(x=>['/'+x,['agent','qc','admin']]),
+  ...['docs.html','docs.js','docs.css','docs-format.js'].map(x=>['/'+x,['agent','qc','admin']]),
   ...['knowledge.html','knowledge.js','knowledge.css'].map(x=>['/'+x,['agent','qc','admin']]),
   ...['automate.html','automate.js','automate.css'].map(x=>['/'+x,['admin']]),
   ...['organization-studio.html','organization-studio.js','organization-studio.css'].map(x=>['/'+x,['admin']]),
