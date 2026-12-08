@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="universal-tools.css">
 <link rel="stylesheet" href="portrait-layout.css">
 <script src="session-guard.js"></script>
-<script defer src="ops-pages.js"></script>
+<script defer src="workflow-engine.js"></script><script defer src="ops-pages.js"></script><link rel="stylesheet" href="workflow-studio.css">
 <script defer src="sound-engine.js"></script>
 <script defer src="universal-tools.js"></script>
 <link rel="stylesheet" href="captions.css">
@@ -21,8 +21,8 @@
 <nav><a href="index.html">Overview</a><a href="team-hub.html">Team Hub</a>
 <a href="workforce.html">Workforce</a><a href="workflow-builder.html">Workflow Builder</a></nav>
 </header><main class="op-page">
-<div class="op-eyebrow">CRICKET / CLIENT WORKSPACE</div>
-<div class="op-page-heading"><div><h1>Office Workflows</h1><p>Complete a published office route and generate structured case documentation automatically.</p></div>
+<div class="op-eyebrow">CRICKET / WORKFLOW STUDIO</div>
+<div class="op-page-heading"><div><h1>Guided Workflows</h1><p>Follow a published decision route and generate structured case documentation automatically.</p></div>
 <a class="op-back" href="index.html">← Overview</a></div>
 <p id="opStatus" class="op-status" role="status" aria-live="polite"></p>
 
@@ -32,7 +32,7 @@
 <section class="op-panel"><div class="op-panel-heading"><h2 id="wrTitle">Select a workflow</h2><span class="op-tag">Guided route</span></div>
 <p id="wrDescription" class="op-muted">Choose a published route to begin.</p>
 <form id="wrForm" class="op-form" hidden>
-<div id="wrSteps" class="op-steps"></div>
+<p id="wrProgress" class="op-muted" role="status"></p><div id="wrSteps" class="op-steps"></div>
 <label>Additional documentation<textarea id="wrNote" maxlength="2000" rows="3" placeholder="Fictional demonstration details"></textarea></label>
 <label>Case outcome<select id="wrOutcome"><option value="resolved">Resolved</option><option value="pending">Pending follow-up</option></select></label>
 <button id="wrComplete" type="submit" class="op-button">Complete route & save case</button></form>

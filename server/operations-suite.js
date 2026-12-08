@@ -3,6 +3,7 @@
 // keep fictional data only until a production security/compliance review.
 const crypto=require('node:crypto');
 const workforce=require('./workforce-overview');
+const engine=require('../workflow-engine');
 const uid=()=>crypto.randomUUID();
 const now=()=>Date.now();
 const iso=()=>new Date().toISOString();
@@ -66,20 +67,7 @@ function workflowPayload(body){
   assert(description.length<=500,'Description is too long');
   assert(['draft','published'].includes(body.status),'Invalid workflow status');
   assert(Array.isArray(body.steps)&&body.steps.length>=1&&body.steps.length<=12,'Add 1–12 workflow steps');
-  const steps=body.steps.map((step,i)=>{
-    assert(step&&typeof step==='object','Invalid step');
-    const label=name(step.label,100);
-    assert(label.length>=2&&label.length<=100,'Each step needs a label (2–100 characters)');
-    assert(['text','yesno','select'].includes(step.type),'Invalid step type');
-    assert(typeof step.required==='boolean','Step required setting missing');
-    let options=[];
-    if(step.type==='select'){
-      assert(Array.isArray(step.options)&&step.options.length>=2&&step.options.length<=10,'Select step needs 2–10 choices');
-      options=step.options.map(x=>name(x,80));
-      assert(options.every(x=>x.length>=1&&x.length<=80)&&new Set(options).size===options.length,'Invalid or duplicated choices');
-    }
-    return {id:'s'+(i+1),label,type:step.type,required:step.required,options};
-  });
+  const steps=engine.normalize(body.steps);
   return {title,description,status:body.status,steps};
 }
 function notify(db,officeId,userId,type,title,body,href,sourceKey=null){
@@ -188,14 +176,15 @@ function route(ctx){
   }
   if(workflow&&verb==='PUT')return readBody(req).then(body=>{
     requireAdmin(user);const value=workflowPayload(body);
-    const r=db.prepare("UPDATE ops_workflows SET title=?,description=?,steps_json=?,status=?,version=version+1,updated_at=? WHERE id=? AND office_id=?")
-      .run(value.title,value.description,JSON.stringify(value.steps),value.status,iso(),workflow[1],office);
-    if(!r.changes)fail(404,'Workflow not found');
+    assert(Number.isSafeInteger(body.version)&&body.version>=1,'Workflow version required');
+    const r=db.prepare("UPDATE ops_workflows SET title=?,description=?,steps_json=?,status=?,version=version+1,updated_at=? WHERE id=? AND office_id=? AND version=?")
+      .run(value.title,value.description,JSON.stringify(value.steps),value.status,iso(),workflow[1],office,body.version);
+    if(!r.changes){if(!db.prepare('SELECT id FROM ops_workflows WHERE id=? AND office_id=?').get(workflow[1],office))fail(404,'Workflow not found');fail(409,'Workflow changed. Reload before saving.');}
     audit(null,user.id,'workflow_updated',value.title);
     send(res,200,{ok:true});return true;
   });
   if(workflow&&verb==='DELETE'){
-    requireAdmin(user);const r=db.prepare("UPDATE ops_workflows SET status='draft',updated_at=? WHERE id=? AND office_id=?")
+    requireAdmin(user);const r=db.prepare("UPDATE ops_workflows SET status='draft',version=version+1,updated_at=? WHERE id=? AND office_id=?")
       .run(iso(),workflow[1],office);
     if(!r.changes)fail(404,'Workflow not found');
     audit(null,user.id,'workflow_unpublished',workflow[1]);
@@ -204,29 +193,24 @@ function route(ctx){
   const complete=p.match(/^\/api\/ops\/workflows\/([a-f0-9-]{36})\/complete$/i);
   if(complete&&verb==='POST')return readBody(req).then(body=>{
     if(!['agent','admin'].includes(user.role))fail(403,'Agents or office administrators only');
-    const wf=db.prepare("SELECT * FROM ops_workflows WHERE id=? AND office_id=? AND status='published'").get(complete[1],office);
-    if(!wf)fail(404,'Published workflow not found');
     assert(body&&typeof body==='object'&&!Array.isArray(body),'Invalid submission');
     assert(['resolved','pending'].includes(body.outcome),'Choose a case outcome');
-    const steps=JSON.parse(wf.steps_json),answers=body.answers;
-    assert(answers&&typeof answers==='object'&&!Array.isArray(answers),'Invalid answers');
-    const events=[],sections=[];
-    for(const step of steps){
-      const value=answers[step.id];
-      const text=typeof value==='string'?value.trim():'';
-      assert(text.length<=350,'Step answer is too long');
-      if(step.required)assert(text.length>0,'Complete all required steps');
-      if(step.type==='yesno'&&text)assert(['Yes','No'].includes(text),'Invalid yes/no answer');
-      if(step.type==='select'&&text)assert(step.options.includes(text),'Invalid selection');
-      if(text){sections.push(step.label+': '+text);events.push(step.label+' completed');}
-    }
-    const extra=name(body.note,2000);
-    assert(extra.length<=2000,'Note too long');
-    const note=['Workflow: '+wf.title,...sections,extra?'Additional notes: '+extra:''].filter(Boolean).join('\n').slice(0,4000);
-    assert(note.length>=15,'Complete the workflow before saving');
-    const created=iso(),record=uid();
     db.exec('BEGIN IMMEDIATE');
     try{
+    const wf=db.prepare("SELECT * FROM ops_workflows WHERE id=? AND office_id=? AND status='published'").get(complete[1],office);
+    if(!wf)fail(404,'Published workflow not found');
+    const steps=JSON.parse(wf.steps_json);
+    // Legacy linear definitions accept the original client contract; new definitions require a version.
+    if((steps.some(step=>(step.next&&step.next!=='next')||step.routes?.length||['number','date'].includes(step.type))||body.version!==undefined)&&body.version!==wf.version)fail(409,'Workflow version changed. Reload the route before completing it.');
+    const resultPath=engine.trace(steps,body.answers,true);
+    const events=[],sections=[];
+    for(const step of resultPath.path){const text=resultPath.values[step.id];if(text){sections.push(step.label+': '+text);events.push(step.label+' completed');}}
+    const extra=name(body.note,2000);
+    assert(extra.length<=2000,'Note too long');
+    const note=['Workflow: '+wf.title,...sections,extra?'Additional notes: '+extra:''].filter(Boolean).join('\n');
+    assert(note.length<=4000,'Combined documentation exceeds 4,000 characters. Shorten answers or notes.');
+    assert(note.length>=15,'Complete the workflow before saving');
+    const created=iso(),record=uid();
       const result=db.prepare("INSERT INTO cases(agent_id,request_id,department,inquiry,route,outcome,note,events_json,call_phone,call_started_at,created_at,office_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
         .run(user.id,record,'custom_workflow',wf.title,wf.title,body.outcome,note,JSON.stringify(events),null,created,created,office);
       const caseNum=Number(result.lastInsertRowid);

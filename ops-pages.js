@@ -32,157 +32,62 @@
  };
  let user,workflows=[],selected=null,teamData=null,workforceData=null,wf=null,wfBusy=false,wfEpoch=0,wfSkew=0;
 
+ // Studio and guided runner share the same validated routing engine as the server.
+ const engine=()=>window.CricketWorkflow;
+ let builderVersion=null,studioBusy=false,runnerBusy=false,runState=null,simState=null;
+ const selectOptions=(node,items,value)=>{node.replaceChildren();for(const [v,label] of items){const o=el('option','',label);o.value=v;node.append(o);}node.value=value;if(node.value!==value){const missing=el('option','','Missing or invalid target: '+value);missing.value=value;node.append(missing);node.value=value;}};
+ const stepRows=()=>[...$('wbSteps').children];
+ const stepChoices=row=>{const type=row.querySelector('.op-step-type').value;return type==='yesno'?['Yes','No']:type==='select'?row.querySelector('.op-step-options').value.split('\n').map(x=>x.trim()).filter(Boolean):[];};
  function stepEditor(initial={}){
-   const row=el('div','op-step-editor');
-   const controls=el('div','op-step-top');
-   controls.append(el('strong','', 'Guided step'));
-   controls.append(button('↑',()=>{
-     if(row.previousElementSibling)row.parentElement.insertBefore(row,row.previousElementSibling);
-   }));
-   controls.append(button('↓',()=>{
-     if(row.nextElementSibling)row.parentElement.insertBefore(row.nextElementSibling,row);
-   }));
-   controls.append(button('Remove',()=>{row.remove();},'op-remove'));
-   const label=el('input');label.className='op-step-label';label.maxLength=100;label.minLength=2;label.required=true;
-   label.placeholder='Question or instruction';label.value=initial.label||'';
-   label.setAttribute('aria-label','Step label');
-   const type=el('select','op-step-type');
-   for(const [value,title] of [['text','Text answer'],['yesno','Yes / No'],['select','Multiple choice']]){
-     const o=el('option','',title);o.value=value;type.append(o);
-   }
-   type.value=initial.type||'text';
-   const required=el('label','op-check');
-   const check=el('input');check.type='checkbox';check.checked=initial.required!==false;
-   required.append(check,el('span','', 'Required'));
-   const options=el('textarea','op-step-options');
-   options.rows=2;options.placeholder='Choices — one per line';
-   options.value=(initial.options||[]).join('\n');options.setAttribute('aria-label','Multiple choice options');
-   options.hidden=type.value!=='select';
-   type.addEventListener('change',()=>options.hidden=type.value!=='select');
+   const row=el('div','op-step-editor');row.dataset.stepId=initial.id||'n'+crypto.randomUUID().replaceAll('-','');row._routes=new Map((initial.routes||[]).map(r=>[r.answer,r.target]));
+   const controls=el('div','op-step-top'),index=el('strong','studio-step-number','Step');controls.append(index);
+   controls.append(button('↑',()=>{if(row.previousElementSibling)row.parentElement.insertBefore(row,row.previousElementSibling);refreshBranches();}),button('↓',()=>{if(row.nextElementSibling)row.parentElement.insertBefore(row.nextElementSibling,row);refreshBranches();}),button('Remove',()=>{row.remove();refreshBranches();},'op-remove'));
+   const label=el('input','op-step-label');label.maxLength=100;label.minLength=2;label.required=true;label.placeholder='Question or instruction';label.value=initial.label||'';label.setAttribute('aria-label','Step label');
+   const type=el('select','op-step-type');selectOptions(type,[['text','Text answer'],['yesno','Yes / No'],['select','Multiple choice'],['number','Number'],['date','Date']],initial.type||'text');type.setAttribute('aria-label','Input type');
+   const required=el('label','op-check'),check=el('input');check.type='checkbox';check.checked=initial.required!==false;required.append(check,el('span','','Required'));
+   const options=el('textarea','op-step-options');options.rows=2;options.placeholder='Choices — one per line';options.value=(initial.options||[]).join('\n');options.setAttribute('aria-label','Multiple choice options');options.hidden=type.value!=='select';
    const settings=el('div','op-step-settings');settings.append(type,required);
-   row.append(controls,label,settings,options);return row;
+   const routing=el('div','studio-routing'),defaultLabel=el('label','','Default destination'),next=el('select','studio-next');next.dataset.initial=initial.next||'next';defaultLabel.append(next);const routes=el('div','studio-routes');routing.append(defaultLabel,routes);
+   type.addEventListener('change',()=>{options.hidden=type.value!=='select';refreshBranches();});options.addEventListener('change',refreshBranches);label.addEventListener('change',refreshBranches);
+   row.append(controls,label,settings,options,routing);return row;
  }
- function stepValues(){
-   return [...$('wbSteps').children].map(row=>{
-     const type=row.querySelector('.op-step-type').value;
-     return {label:row.querySelector('.op-step-label').value.trim(),type,
-       required:row.querySelector('.op-check input').checked,
-       options:type==='select'?row.querySelector('.op-step-options').value.split('\n').map(x=>x.trim()).filter(Boolean):[]};
-   });
- }
- async function loadBuilder(){
-   const response=await api('/api/ops/workflows');
-   workflows=response.workflows;renderBuilderList();
- }
- function renderBuilderList(){
-   const host=$('wbList');host.replaceChildren();
-   if(!workflows.length)host.append(el('p','op-muted','No custom workflows yet. Create the first route.'));
-   for(const workflow of workflows){
-     const entry=el('article','op-list-entry');
-     entry.append(el('strong','',workflow.title),el('p','',workflow.description||'No description'));
-     const row=el('div','op-list-meta');
-     row.append(el('small','',workflow.status.toUpperCase()+' · '+workflow.steps.length+' steps'),
-       button('Edit',()=>selectBuilder(workflow)));
-     entry.append(row);host.append(entry);
+ function refreshBranches(){
+   const rows=stepRows();for(const [i,row] of rows.entries()){
+     row.querySelector('.studio-step-number').textContent='Step '+(i+1);
+     const targets=[['next','Next step'],['end','Finish route'],...rows.slice(i+1).map((r,j)=>[r.dataset.stepId,'Step '+(i+j+2)+' · '+(r.querySelector('.op-step-label').value||'Untitled')])];
+     const next=row.querySelector('.studio-next'),prior=next.dataset.initial||next.value||'next';delete next.dataset.initial;selectOptions(next,targets,prior);
+     const host=row.querySelector('.studio-routes');host.replaceChildren();const choices=[...new Set(stepChoices(row))];
+     for(const choice of choices){const label=el('label','studio-branch','If '+choice),select=el('select');select.setAttribute('aria-label','Destination for '+choice);selectOptions(select,[['','Use default'],...targets],row._routes.get(choice)||'');select.onchange=()=>{if(select.value)row._routes.set(choice,select.value);else row._routes.delete(choice);};label.append(select);host.append(label);}
    }
+   $('wbMap').replaceChildren(el('p','op-muted','Refresh the route map to validate the current definition.'));
  }
- function selectBuilder(workflow){
-   selected=workflow?.id||null;
-   $('wbEditorTitle').textContent=workflow?'Edit workflow':'Create a workflow';
-   $('wbTitle').value=workflow?.title||'';
-   $('wbDescription').value=workflow?.description||'';
-   $('wbStatus').value=workflow?.status||'draft';
-   const steps=$('wbSteps');steps.replaceChildren();
-   for(const item of workflow?.steps||[{}])steps.append(stepEditor(item));
-   $('wbUnpublish').hidden=!workflow||workflow.status!=='published';
-   status('');
+ function stepValues(){return stepRows().map(row=>{const type=row.querySelector('.op-step-type').value;return {id:row.dataset.stepId,label:row.querySelector('.op-step-label').value.trim(),type,required:row.querySelector('.op-check input').checked,options:type==='select'?stepChoices(row):[],next:row.querySelector('.studio-next').value,routes:stepChoices(row).filter(c=>row._routes.has(c)).map(answer=>({answer,target:row._routes.get(answer)}))};});}
+ function drawMap(){const steps=engine().normalize(stepValues()),host=$('wbMap');host.replaceChildren();const label=t=>t==='next'?'Next step (or finish)':t==='end'?'Finish':('Step '+(steps.findIndex(s=>s.id===t)+1));for(const [i,step] of steps.entries()){const card=el('div','studio-node');card.append(el('strong','','Step '+(i+1)+' · '+step.label),el('small','','Default → '+label(step.next)));for(const r of step.routes)card.append(el('small','studio-edge',r.answer+' → '+label(r.target)));host.append(card);}return steps;}
+ async function loadBuilder(){const response=await api('/api/ops/workflows');workflows=response.workflows;renderBuilderList();}
+ function renderBuilderList(){const host=$('wbList');host.replaceChildren();if(!workflows.length)host.append(el('p','op-muted','No custom workflows yet. Create the first route.'));for(const workflow of workflows){const entry=el('article','op-list-entry');entry.append(el('strong','',workflow.title),el('p','',workflow.description||'No description'));const row=el('div','op-list-meta');row.append(el('small','',workflow.status.toUpperCase()+' · v'+workflow.version+' · '+workflow.steps.length+' steps'),button('Edit',()=>{if(studioBusy)return;if(confirm('Open workflow? Unsaved edits will be discarded.'))selectBuilder(workflow);}));entry.append(row);host.append(entry);}}
+ function selectBuilder(workflow){selected=workflow?.id||null;builderVersion=workflow?.version||null;$('wbEditorTitle').textContent=workflow?'Edit workflow · v'+builderVersion:'Create a workflow';$('wbTitle').value=workflow?.title||'';$('wbDescription').value=workflow?.description||'';$('wbStatus').value=workflow?.status||'draft';const steps=$('wbSteps');steps.replaceChildren();for(const item of workflow?.steps||[{}])steps.append(stepEditor(item));refreshBranches();$('wbUnpublish').hidden=!workflow||workflow.status!=='published';status('');}
+ function makeInput(step,value){const wrap=el('label','op-run-step');wrap.append(el('strong','',step.label+(step.required?' *':'')));let input;if(step.type==='text'){input=el('textarea');input.rows=2;input.maxLength=350;}else if(step.type==='number'||step.type==='date'){input=el('input');input.type=step.type;if(step.type==='number')input.step='any';}else{input=el('select');selectOptions(input,[['','Choose an answer'],...engine().choices(step).map(x=>[x,x])],'');}input.dataset.stepId=step.id;input.required=step.required;input.value=value||'';wrap.append(input);return {wrap,input};}
+ // Keep existing input nodes so typing does not lose focus. Clear answers for abandoned branches.
+ function renderRoute(state,host,progress,done){let trace;try{trace=engine().trace(state.steps,state.answers);}catch(error){progress.textContent=error.message;done(false);return;}const active=new Set(trace.path.map(s=>s.id));for(const [key,node] of state.nodes){if(!active.has(key)){node.wrap.remove();state.nodes.delete(key);delete state.answers[key];}}
+   for(const step of trace.path){if(!state.nodes.has(step.id)){const node=makeInput(step,state.answers[step.id]);state.nodes.set(step.id,node);node.input.addEventListener('input',()=>{state.answers[step.id]=node.input.value;renderRoute(state,host,progress,done);});host.append(node.wrap);}}
+   // A changed branch can rejoin existing steps: keep DOM order identical to the server path.
+   for(const [i,step] of trace.path.entries()){const wrap=state.nodes.get(step.id).wrap;if(host.children[i]!==wrap)host.insertBefore(wrap,host.children[i]||null);}
+   progress.textContent=trace.complete?'Route complete · '+trace.path.length+' visited steps':trace.path.length+' visited step'+(trace.path.length===1?'':'s')+' · complete the required answer to continue';done(trace.complete);
  }
  function builder(){
-   $('wbNew').addEventListener('click',()=>selectBuilder(null));
-   $('wbAddStep').addEventListener('click',()=>{
-     const steps=$('wbSteps');
-     if(steps.children.length>=12){status('Maximum 12 steps per workflow',true);return;}
-     steps.append(stepEditor());
-   });
-   $('wbForm').addEventListener('submit',safe(async event=>{
-     event.preventDefault();
-     const value={title:$('wbTitle').value,description:$('wbDescription').value,
-       status:$('wbStatus').value,steps:stepValues()};
-     const path=selected?'/api/ops/workflows/'+selected:'/api/ops/workflows';
-     const response=await api(path,json(selected?'PUT':'POST',value));
-     const id=selected||response.workflow.id;
-     await loadBuilder();
-     selectBuilder(workflows.find(x=>x.id===id));
-     status('Workflow saved. Published routes are immediately available to your office.');
-   }));
-   $('wbUnpublish').addEventListener('click',safe(async()=>{
-     if(!selected)return;
-     await api('/api/ops/workflows/'+selected,{method:'DELETE'});
-     await loadBuilder();selectBuilder(workflows.find(x=>x.id===selected));
-     status('Workflow unpublished; previously completed cases remain in QC.');
-   }));
+   $('wbNew').onclick=()=>{if(!studioBusy&&confirm('Start a new workflow? Unsaved edits will be discarded.'))selectBuilder(null);};
+   $('wbAddStep').onclick=()=>{if(studioBusy)return;if(stepRows().length>=12){status('Maximum 12 steps per workflow',true);return;}$('wbSteps').append(stepEditor());refreshBranches();};
+   $('wbPreview').onclick=safe(async()=>{drawMap();status('Route map validated.');});
+   $('wbTest').onclick=safe(async()=>{const steps=drawMap();simState={steps,answers:{},nodes:new Map()};$('wbSimSteps').replaceChildren();renderRoute(simState,$('wbSimSteps'),$('wbSimStatus'),()=>{});$('wbSimulation').showModal();});
+   $('wbSimClose').onclick=()=>$('wbSimulation').close();
+   $('wbForm').addEventListener('submit',safe(async event=>{event.preventDefault();if(studioBusy)return;const value={title:$('wbTitle').value,description:$('wbDescription').value,status:$('wbStatus').value,steps:drawMap(),...(selected?{version:builderVersion}:{})};if(value.status==='published'&&!confirm('Publish this version for employees?'))return;if(value.status==='draft'&&selected&&workflows.find(x=>x.id===selected)?.status==='published'&&!confirm('Save as draft and remove the published route from employees?'))return;studioBusy=true;$('wbSave').disabled=true;try{const path=selected?'/api/ops/workflows/'+selected:'/api/ops/workflows';const response=await api(path,json(selected?'PUT':'POST',value));const id=selected||response.workflow.id;await loadBuilder();selectBuilder(workflows.find(x=>x.id===id));status('Workflow saved.');}finally{studioBusy=false;$('wbSave').disabled=false;}}));
+   $('wbUnpublish').onclick=safe(async()=>{if(!selected||studioBusy||!confirm('Unpublish this workflow? Existing cases remain.'))return;studioBusy=true;try{const saved=workflows.find(x=>x.id===selected);if(!saved)throw Error('Reload the workflow first.');const value={title:saved.title,description:saved.description,status:'draft',steps:saved.steps,version:builderVersion};await api('/api/ops/workflows/'+selected,json('PUT',value));await loadBuilder();selectBuilder(workflows.find(x=>x.id===selected));status('Workflow unpublished.');}finally{studioBusy=false;}});
    void loadBuilder().then(()=>selectBuilder(null)).catch(error=>status(error.message,true));
  }
- function selectRunner(workflow){
-   selected=workflow.id;
-   $('wrTitle').textContent=workflow.title;
-   $('wrDescription').textContent=workflow.description||'Complete the questions below.';
-   const host=$('wrSteps');host.replaceChildren();
-   for(const step of workflow.steps){
-     const wrap=el('label','op-run-step');
-     wrap.append(el('strong','',step.label+(step.required?' *':'')));
-     let input;
-     if(step.type==='text'){
-       input=el('textarea');input.rows=2;input.maxLength=350;
-       input.placeholder='Enter your answer';
-     }else{
-       input=el('select');const blank=el('option','', 'Choose an answer');blank.value='';
-       input.append(blank);
-       const choices=step.type==='yesno'?['Yes','No']:step.options;
-       for(const value of choices){
-         const option=el('option','',value);option.value=value;input.append(option);
-       }
-     }
-     input.dataset.stepId=step.id;input.required=step.required;
-     wrap.append(input);host.append(wrap);
-   }
-   $('wrForm').hidden=false;
-   $('wrNote').value='';$('wrOutcome').value='resolved';
- }
- async function loadRunner(){
-   const response=await api('/api/ops/workflows');workflows=response.workflows.filter(x=>x.status==='published');
-   $('wrCount').textContent=workflows.length+' routes';
-   const list=$('wrList');list.replaceChildren();
-   if(!workflows.length){
-     list.append(el('p','op-muted','No published custom workflows yet. Ask your office administrator to create one.'));
-     return;
-   }
-   for(const wf of workflows){
-     const card=el('button','op-route-button');
-     card.type='button';card.append(el('strong','',wf.title),el('small','',wf.steps.length+' steps'));
-     card.addEventListener('click',()=>{
-       for(const node of list.children)node.classList.remove('active');
-       card.classList.add('active');selectRunner(wf);
-     });
-     list.append(card);
-   }
-   const requested=new URLSearchParams(location.search).get('id');
-   const index=Math.max(0,workflows.findIndex(x=>x.id===requested));
-   list.children[index]?.click();
- }
+ function selectRunner(workflow){selected=workflow.id;runState={steps:engine().normalize(workflow.steps),version:workflow.version,answers:{},nodes:new Map()};$('wrTitle').textContent=workflow.title+' · v'+workflow.version;$('wrDescription').textContent=workflow.description||'Complete the guided questions.';$('wrSteps').replaceChildren();$('wrForm').hidden=false;$('wrNote').value='';$('wrOutcome').value='resolved';renderRoute(runState,$('wrSteps'),$('wrProgress'),complete=>{$('wrComplete').disabled=!complete||runnerBusy;});}
+ async function loadRunner(){const response=await api('/api/ops/workflows');workflows=response.workflows.filter(x=>x.status==='published');$('wrCount').textContent=workflows.length+' routes';const list=$('wrList');list.replaceChildren();if(!workflows.length){list.append(el('p','op-muted','No published custom workflows yet. Ask your administrator to create one.'));return;}for(const wf of workflows){const card=el('button','op-route-button');card.type='button';card.append(el('strong','',wf.title),el('small','','v'+wf.version+' · '+wf.steps.length+' possible steps'));card.onclick=()=>{if(runnerBusy)return;if(runState&&(Object.values(runState.answers).some(Boolean)||$('wrNote').value)&&!confirm('Switch routes and discard unsaved answers?'))return;for(const n of list.children)n.classList.remove('active');card.classList.add('active');selectRunner(wf);};list.append(card);}const requested=new URLSearchParams(location.search).get('id'),index=Math.max(0,workflows.findIndex(x=>x.id===requested));list.children[index]?.click();}
  function runner(){
-   $('wrForm').addEventListener('submit',safe(async event=>{
-     event.preventDefault();
-     if(!selected)throw Error('Select a route');
-     const answers={};
-     for(const control of $('wrSteps').querySelectorAll('[data-step-id]'))
-       answers[control.dataset.stepId]=control.value.trim();
-     const result=await api('/api/ops/workflows/'+selected+'/complete',
-       json('POST',{answers,note:$('wrNote').value,outcome:$('wrOutcome').value}));
-     status('Case documented successfully'+(result.caseId?' · '+result.caseId:'')+'. It is now available to authorized QC reviewers.');
-     for(const control of $('wrSteps').querySelectorAll('[data-step-id]'))control.value='';
-     $('wrNote').value='';
-   }));
+   $('wrForm').addEventListener('submit',safe(async event=>{event.preventDefault();if(!selected||!runState||runnerBusy)return;const trace=engine().trace(runState.steps,runState.answers,true);runnerBusy=true;$('wrComplete').disabled=true;for(const n of runState.nodes.values())n.input.disabled=true;try{const result=await api('/api/ops/workflows/'+selected+'/complete',json('POST',{version:runState.version,answers:trace.values,note:$('wrNote').value,outcome:$('wrOutcome').value}));status('Case documented successfully'+(result.caseId?' · '+result.caseId:'')+'. Available to authorized QC reviewers.');const wf=workflows.find(x=>x.id===selected);selectRunner(wf);}finally{runnerBusy=false;for(const n of runState.nodes.values())n.input.disabled=false;renderRoute(runState,$('wrSteps'),$('wrProgress'),complete=>{$('wrComplete').disabled=!complete;});}}));
    void loadRunner().catch(error=>status(error.message,true));
  }
  function card(title,text,caption){

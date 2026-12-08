@@ -26,7 +26,7 @@ const ACCESS_PATHS=Object.freeze({
   '/inbound.html':'workflow_builder','/inbound.js':'workflow_builder','/inbound.css':'workflow_builder',
   '/outbound.html':'workflow_builder','/office-workflow.html':'workflow_builder',
   '/office-workflow.js':'workflow_builder','/office-workflow.css':'workflow_builder',
-  '/workflow-runner.html':'workflow_builder','/workflow-builder.html':'workflow_builder',
+  '/workflow-runner.html':'workflow_builder','/workflow-builder.html':'workflow_builder','/workflow-engine.js':'workflow_builder','/workflow-studio.css':'workflow_builder',
   '/team-hub.html':'team_hub','/workforce.html':'workforce',
   '/operations.html':'workforce','/operations.js':'workforce','/operations.css':'workforce',
   '/connect.html':'communications','/connect.js':'communications','/connect.css':'communications',
