@@ -113,7 +113,26 @@ test('Six operations features are tenant-isolated, role-gated and connected to c
   const afterQc=await req(url,'/api/ops/notifications',{headers:{Cookie:agent.cookie}});
   assert.equal(afterQc.status,200);
   assert.ok(afterQc.data.notifications.some(x=>x.type==='qc'&&x.title.includes('approved')));
-  // 2: Separate announcements, messaging + notifications.
+  // Quality Studio: tenant isolation, version guard and immutable review snapshot.
+  const scorecard={revision:0,title:'Service quality',minimum:80,criteria:[
+    {id:'accuracy',label:'Accuracy',weight:70,critical:true,allowNA:false},
+    {id:'courtesy',label:'Courtesy',weight:30,critical:false,allowNA:true}]};
+  assert.equal((await req(url,'/api/qc/scorecard',json('PUT',scorecard,qc.cookie))).status,403);
+  const publishedCard=await req(url,'/api/qc/scorecard',json('PUT',scorecard,admin.cookie));
+  assert.equal(publishedCard.status,200);
+  assert.equal(publishedCard.data.scorecard.revision,1);
+  assert.equal((await req(url,'/api/qc/scorecard',json('PUT',scorecard,admin.cookie))).status,409);
+  const stale={decision:'flagged',criteria:{accuracy:false,courtesy:true},feedback:'Accuracy requires coaching',scorecardRevision:0};
+  assert.equal((await req(url,'/api/cases/'+caseId+'/reviews',json('POST',stale,qc.cookie))).status,409);
+  assert.equal((await req(url,'/api/cases/'+caseId+'/reviews',json('POST',{...stale,scorecardRevision:1,decision:'approved'},qc.cookie))).status,400);
+  const weighted=await req(url,'/api/cases/'+caseId+'/reviews',json('POST',{...stale,scorecardRevision:1},qc.cookie));
+  assert.equal(weighted.status,201);assert.equal(weighted.data.score,30);
+  assert.equal((await req(url,'/api/qc/scorecard',json('PUT',{...scorecard,revision:1,title:'Updated quality'},admin.cookie))).status,200);
+  const historyCard=await req(url,'/api/cases/'+caseId,{headers:{Cookie:qc.cookie}});
+  assert.equal(historyCard.data.reviews[0].scorecard.title,'Service quality');
+  assert.equal(historyCard.data.reviews[0].scorecard.revision,1);
+  assert.equal(historyCard.data.reviews[1].score,100);
+    // 2: Separate announcements, messaging + notifications.
   const ann=await req(url,'/api/ops/team/announcements',json('POST',{
    title:'Office demonstration update',body:'Only Suite employees should receive this notice.'
   },admin.cookie));

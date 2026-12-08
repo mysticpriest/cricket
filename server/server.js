@@ -12,6 +12,7 @@ const customers=require('./customers');
 const { workbookXlsx } = require('./xlsx');
 const { analyticsAgents, analyticsQc } = require('./analytics');
 const insights=require('./analytics-insights');
+const quality=require('./quality');
 const {setup:setupPersonalWorkspace,route:personalWorkspaceRoute} = require('./personal-workspace');
 const {setup:setupOpsSuite,route:opsSuiteRoute,notify:opsNotify} = require('./operations-suite');
 const modules=require('./modules');
@@ -178,6 +179,7 @@ modules.install(db); // Additive: existing offices keep all currently implemente
 // Additive workspace storage; the employee's office controls all reads and writes.
 setupPersonalWorkspace(db);
 setupOpsSuite(db);
+quality.setup(db);
 crm.setup(db);
 staffProfiles.setup(db);
 connect.setup(db);
@@ -926,6 +928,7 @@ function processAPI(req, res, url) {
       return send(res, 200, { user: { id: targetId, displayName } });
     });
   }
+  if(p==='/api/qc/scorecard')return quality.route({req,res,user,db,send,readBody,audit});
   if (p === '/api/qc/work-later' && req.method === 'GET') {
     requireRole(user, 'qc', 'admin');
     const rows = db.prepare(`
@@ -1003,9 +1006,9 @@ function processAPI(req, res, url) {
     const row = db.prepare('SELECT c.*, u.email AS agent_email, u.display_name AS agent_name FROM cases c JOIN users u ON u.id=c.agent_id WHERE c.case_id=? AND c.office_id=?').get(match[1],user.office.id);
     if (!row || (row.deleted_at && user.role !== 'admin')) err(404, 'Case not found');
     // Case detail records, including IDs, are QC/Admin-only.
-    const reviews = db.prepare('SELECT r.id,r.decision,r.criteria_json,r.score,r.feedback,r.created_at,u.email AS reviewer FROM reviews r JOIN users u ON u.id=r.reviewer_id WHERE r.case_id=? AND r.office_id=? ORDER BY r.id DESC').all(row.id,user.office.id).map(x => ({ ...x, criteria: JSON.parse(x.criteria_json), criteria_json: undefined }));
+    const reviews = db.prepare('SELECT r.id,r.decision,r.criteria_json,r.score,r.feedback,r.created_at,u.email AS reviewer FROM reviews r JOIN users u ON u.id=r.reviewer_id WHERE r.case_id=? AND r.office_id=? ORDER BY r.id DESC').all(row.id,user.office.id).map(x => ({ ...x, criteria: JSON.parse(x.criteria_json), criteria_json: undefined, scorecard:quality.snapshot(db,user.office.id,x.id) }));
     const history = db.prepare('SELECT a.action,a.details,a.created_at,u.email AS actor FROM audit_events a JOIN users u ON u.id=a.actor_id WHERE a.case_id=? AND a.office_id=? ORDER BY a.id ASC').all(row.id,user.office.id);
-    return send(res, 200, { case: mapCase(row), reviews, history });
+    return send(res, 200, { case: mapCase(row), reviews, history, ...(modules.hasForUser(db,user,'quality_control')?{scorecard:quality.read(db,user.office.id)}:{}) });
   }
   const caseAction = p.match(/^\/api\/cases\/(CR-\d{8}-\d{6,})\/(export|restore)$/);
   if (caseAction && req.method === 'GET' && caseAction[2] === 'export') {
@@ -1070,22 +1073,19 @@ function processAPI(req, res, url) {
   if (reviewMatch && req.method === 'POST') {
     requireRole(user, 'qc', 'admin');
     return readBody(req).then(data => {
-      const found = db.prepare('SELECT id FROM cases WHERE case_id=? AND office_id=? AND deleted_at IS NULL').get(reviewMatch[1],user.office.id);
-      if (!found) err(404, 'Case not found');
-      const decision = data.decision;
-      const criteria = data.criteria;
-      const feedback = clean(data.feedback, 2000);
-      const keys = ['verification', 'accuracy', 'resolution', 'documentation', 'professionalism'];
-      if (!REVIEWS.has(decision) || !criteria || typeof criteria !== 'object' || !keys.every(k => [true, false, null].includes(criteria[k]))) err(400, 'Invalid review criteria');
-      const applicable = keys.filter(k => criteria[k] !== null);
-      if (!applicable.length) err(400, 'Select at least one applicable criterion');
-      if (decision !== 'approved' && feedback.length < 5) err(400, 'Feedback is required for coaching or flagged reviews');
-      const score = Math.round(applicable.filter(k => criteria[k]).length / applicable.length * 100);
-      const created = now();
+      if(!data||typeof data!=='object'||Array.isArray(data))err(400,'Invalid review');
+      const decision=data.decision,criteria=data.criteria,feedback=clean(data.feedback,2000),created=now();
+      if(!REVIEWS.has(decision))err(400,'Invalid review decision');
+      if(decision!=='approved'&&feedback.length<5)err(400,'Feedback is required for coaching or flagged reviews');
+      let score;
       db.exec('BEGIN IMMEDIATE');
-      try {
-        db.prepare('INSERT INTO reviews(case_id,reviewer_id,decision,criteria_json,score,feedback,created_at,office_id) VALUES(?,?,?,?,?,?,?,?)')
+      try{
+        const found=db.prepare('SELECT id FROM cases WHERE case_id=? AND office_id=? AND deleted_at IS NULL').get(reviewMatch[1],user.office.id);
+        if(!found)err(404,'Case not found');
+        const evaluated=quality.evaluate(db,user.office.id,data);score=evaluated.result.score;
+        const inserted=db.prepare('INSERT INTO reviews(case_id,reviewer_id,decision,criteria_json,score,feedback,created_at,office_id) VALUES(?,?,?,?,?,?,?,?)')
           .run(found.id,user.id,decision,JSON.stringify(criteria),score,feedback,created,user.office.id);
+        quality.retain(db,user.office.id,Number(inserted.lastInsertRowid),evaluated.card,evaluated.result);
         db.prepare('UPDATE cases SET review_status=? WHERE id=? AND office_id=?').run(decision,found.id,user.office.id);
         audit(found.id, user.id, 'review_submitted', `decision=${decision};score=${score}`);
         // Inform the original agent privately, in the same office only.
@@ -1125,6 +1125,9 @@ const PAGE_ROLES = new Map([
   ['/cases.html', ['admin']],
   ['/cases.js', ['admin']],
   ['/qc-insights.js', ['qc', 'admin']],
+  ['/quality-scorecard.js',['qc','admin']],
+  ['/quality-studio.js',['qc','admin']],
+  ['/quality-studio.css',['qc','admin']],
   ['/qc.html', ['qc', 'admin']],
   ['/qc.js', ['qc', 'admin']],
   ['/staff.html', ['admin']],

@@ -4,12 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f9fc">
-  <title>Cricket | Quality Control</title>
+  <title>Cricket Quality | Review & coaching</title>
   <link rel="stylesheet" href="qc.css">
   <script src="session-guard.js"></script>
   <script src="presence-client.js"></script>
   <link rel="stylesheet" href="live-agents.css">
   <script defer src="live-agents.js"></script>
+  <script src="quality-scorecard.js" defer></script>
+  <script src="quality-studio.js" defer></script>
+  <link rel="stylesheet" href="quality-studio.css">
   <script src="qc.js" defer></script>
   <script src="qc-insights.js" defer></script>
   <link rel="stylesheet" href="settings.css">
@@ -37,7 +40,7 @@
 
   <main class="qc-page">
     <div class="qc-page-heading">
-      <div><div class="qc-eyebrow">QUALITY ASSURANCE DIVISION</div><h1>Case review workspace<span class="qc-dot">.</span></h1><p>Search cases, save work for later, export records, and complete quality evaluations.</p></div>
+      <div><div class="qc-eyebrow">CRICKET / QUALITY</div><h1>Quality workspace<span class="qc-dot">.</span></h1><p>Search cases, save work for later, export records, and complete quality evaluations.</p></div>
       <button id="refreshButton" class="qc-btn qc-btn-light" type="button">↻ Refresh cases</button>
     </div>
 
@@ -47,6 +50,7 @@
       <div class="qc-stat"><span>Selected case</span><strong id="selectedCase">None</strong></div>
     </section>
 
+    <section class="quality-studio" aria-labelledby="qualityStudioTitle"><div class="quality-studio-head"><div><p class="qc-eyebrow">REVIEW STANDARDS</p><h2 id="qualityStudioTitle">Scorecard Studio</h2><p id="qualityCardSummary" class="qc-muted" role="status">Loading scorecard…</p></div><button id="qualityEdit" class="qc-btn qc-btn-primary" type="button" hidden>Edit scorecard</button></div><div id="qualityCardPreview" class="quality-card-preview"></div><dialog id="qualityDialog" class="quality-dialog"><form id="qualityForm"><h2>Configure scorecard</h2><p class="qc-muted">Changes apply to new reviews only. Critical criteria cannot be N/A. A failed critical criterion requires a flagged decision.</p><label>Scorecard name<input id="qualityTitle" required minlength="3" maxlength="90"></label><label>Minimum score for approval (%)<input id="qualityMinimum" required type="number" min="0" max="100"></label><div id="qualityCriteria"></div><button id="qualityAdd" type="button" class="qc-btn qc-btn-light">+ Add criterion</button><p id="qualityStatus" role="status"></p><div class="quality-studio-head"><button id="qualityCancel" type="button" class="qc-btn qc-btn-light">Cancel</button><button id="qualitySave" type="submit" class="qc-btn qc-btn-primary">Publish scorecard</button></div></form></dialog></section>
     <section class="qc-insights" aria-labelledby="qcInsightsTitle">
       <div class="qc-insights-top">
         <div><div class="qc-insights-overline">QUALITY CONTROL / RESULTS</div><h2 id="qcInsightsTitle">QC overview</h2><p>Submitted evaluations and reviewer activity · UTC reporting days</p></div>
@@ -99,7 +103,7 @@
         <div id="caseDetail"><div class="qc-placeholder"><div class="qc-placeholder-icon">▤</div><h2>Select a case</h2><p>Choose a case from the queue to see its documentation, workflow history, and QC evaluation.</p></div></div>
       </section>
     </div>
-    <p class="qc-footer-note">Before live use: Do not process real patient information until your organization has approved security, hosting, retention, and access controls.</p>
+    <p class="qc-footer-note">Use fictional evaluation data until your organization has approved security, hosting, retention and access controls.</p>
   </main>
   <div id="toast" class="qc-toast" role="status" aria-live="polite"></div>
 </body>

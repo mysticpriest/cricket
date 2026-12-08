@@ -24,13 +24,6 @@ const els = {
   savedCount: document.querySelector('#savedCount'),
   exportQueue: document.querySelector('#exportQueue')
 };
-const CRITERIA = [
-  ['verification', 'Patient verification'],
-  ['accuracy', 'Information accuracy'],
-  ['resolution', 'Appropriate resolution'],
-  ['documentation', 'Documentation quality'],
-  ['professionalism', 'Professionalism']
-];
 const state = { offset: 0, limit: 25, total: 0, selected: null, user: null, mode: 'all', savedIds: new Set() };
 let toastTimer = null;
 function node(tag, className = '', text = null) {
@@ -170,8 +163,9 @@ async function selectCase(caseId) {
   for (const c of els.caseList.querySelectorAll('.qc-case')) c.classList.toggle('selected', c.querySelector('.qc-case-id')?.textContent === caseId);
   try {
     const data = await api('/api/cases/' + encodeURIComponent(caseId));
-    renderCase(data);
+    if(state.selected===caseId)renderCase(data);
   } catch (error) {
+    if(state.selected!==caseId)return;
     els.caseDetail.replaceChildren(node('p', 'qc-empty', error.message));
     toast(error.message);
   }
@@ -265,6 +259,7 @@ function renderCase(data) {
     for (const review of data.reviews) {
       const block = node('div', 'qc-review-history-item');
       block.append(node('strong', '', `${review.score}% · ${review.decision.replaceAll('_', ' ')}`), node('p', '', review.feedback || 'No reviewer comments.'), node('small', '', `${review.reviewer} · ${displayDate(review.created_at)}`));
+      if(review.scorecard){const sc=review.scorecard;block.append(node('small','',sc.title+' · version '+sc.revision+' · '+sc.result.earned+'/'+sc.result.possible+' weighted points'));for(const c of sc.criteria){const v=review.criteria[c.id];block.append(node('p','quality-history-line',c.label+' · '+(v===true?'Pass':v===false?'Fail':'N/A')+' · weight '+c.weight+(c.critical?' · Critical':'')));}}else block.append(node('small','','Historical evaluation · original score retained'));
       els.caseDetail.append(block);
     }
   }
@@ -274,18 +269,21 @@ function renderCase(data) {
     for (const entry of data.history) history.append(node('li', '', `${entry.action} — ${entry.actor} (${displayDate(entry.created_at)})`));
     els.caseDetail.append(history);
   }
-  if (!item.deletedAt && ['qc', 'admin'].includes(state.user.role)) els.caseDetail.append(createReviewForm(item.caseId));
+  if (!item.deletedAt && ['qc', 'admin'].includes(state.user.role)) els.caseDetail.append(data.scorecard?createReviewForm(item.caseId,data.scorecard):node('p','qc-muted','Scorecard unavailable. Reload the case before reviewing.'));
 }
-function createReviewForm(caseId) {
+function createReviewForm(caseId,card) {
+  const CRITERIA=card.criteria.map(c=>[c.id,c.label,c]);
+  let submitting=false;
   const form = node('form', 'qc-review-form');
-  form.append(title('New QC evaluation'), node('p', 'qc-muted', 'Choose Pass, Fail, or N/A for each criterion. The server calculates the score.'));
+  form.append(title('New QC evaluation'), node('p', 'qc-muted', card.title+' · version '+card.revision+' · Minimum approval '+card.minimum+'%. The server calculates weighted scores.'));
   const fieldset = node('fieldset');
   fieldset.append(node('legend', '', 'Quality criteria'));
-  for (const [key, label] of CRITERIA) {
+  for (const [key, label, criterion] of CRITERIA) {
     const row = node('div', 'qc-criterion');
-    row.append(node('span', '', label));
+    row.append(node('span', '', label+' · weight '+criterion.weight+(criterion.critical?' · Critical':'')));
     const options = node('div', 'qc-criterion-options');
     for (const [value, text] of [['true', 'Pass'], ['false', 'Fail'], ['na', 'N/A']]) {
+      if(value==='na'&&!criterion.allowNA)continue;
       const wrapper = node('label');
       const radio = node('input'); radio.type = 'radio'; radio.name = key; radio.value = value; radio.required = true;
       wrapper.append(radio, node('span', '', text)); options.append(wrapper);
@@ -311,25 +309,28 @@ function createReviewForm(caseId) {
     }
     return criteria;
   }
-  fieldset.addEventListener('change', () => {
-    const items = Object.values(readCriteria()).filter(x => x !== undefined && x !== null);
-    scoreLabel.textContent = 'Score: ' + (items.length ? Math.round(items.filter(Boolean).length / items.length * 100) + '%' : '—');
-  });
+  function updateScore(){
+    try{const r=window.CricketQuality.evaluate(card,readCriteria());scoreLabel.textContent='Score: '+r.score+'% · '+r.earned+'/'+r.possible+' weighted points'+(r.criticalFailures.length?' · Critical failure':'');for(const opt of decision.options)opt.disabled=!window.CricketQuality.decisionAllowed(r,opt.value);if(!window.CricketQuality.decisionAllowed(r,decision.value))decision.value=r.minimumDecision;submit.disabled=submitting;}
+    catch{scoreLabel.textContent='Score: complete all criteria';submit.disabled=true;}
+  }
+  fieldset.addEventListener('change',updateScore);updateScore();
   form.addEventListener('submit', async event => {
     event.preventDefault();
+    if(submitting)return;
     const criteria = readCriteria();
     if (Object.values(criteria).includes(undefined)) { toast('Select every criterion (Pass, Fail or N/A).'); return; }
     if (Object.values(criteria).every(x => x === null)) { toast('Choose at least one applicable criterion.'); return; }
-    submit.disabled = true;
+    try{const result=window.CricketQuality.evaluate(card,criteria);if(!window.CricketQuality.decisionAllowed(result,decision.value))throw Error('Review decision does not meet the scorecard rules.');}catch(e){toast(e.message);return;}
+    submitting=true;submit.disabled=true;fieldset.disabled=true;decision.disabled=true;feedback.disabled=true;
     try {
       await api('/api/cases/' + encodeURIComponent(caseId) + '/reviews', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ decision: decision.value, feedback: feedback.value, criteria })
+        body: JSON.stringify({ decision: decision.value, feedback: feedback.value, criteria, scorecardRevision:card.revision })
       });
       toast('QC evaluation saved.');
       window.dispatchEvent(new Event('cricket-qc-refresh'));
-      await Promise.all([selectCase(caseId), loadCases()]);
-    } catch (error) { toast(error.message); submit.disabled = false; }
+      await loadCases();if(state.selected===caseId)await selectCase(caseId);
+    } catch (error) { toast(error.message); } finally {submitting=false;fieldset.disabled=false;decision.disabled=false;feedback.disabled=false;updateScore();}
   });
   return form;
 }
@@ -367,6 +368,7 @@ els.logoutButton.addEventListener('click', async () => { try { await api('/api/a
     if (state.user.role === 'admin') els.showRemoved.hidden = false;
     await refreshSaved();
     await loadCases();
+    void window.CricketQualityStudio.load().catch(e=>toast(e.message));
     const id = new URLSearchParams(location.search).get('case');
     if (id && /^CR-\d{8}-\d{6,}$/.test(id)) await selectCase(id);
   } catch (error) {
