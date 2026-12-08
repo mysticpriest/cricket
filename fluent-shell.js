@@ -7,6 +7,11 @@
 (()=>{
  const NS='http://www.w3.org/2000/svg';
  const GLYPHS=Object.freeze({
+   chat:['M4 4h16v12H9l-5 4z','M8 9h8','M8 12h5'],
+   phone:['M5 3h4l2 5-3 2a13 13 0 0 0 6 6l2-3 5 2v4c0 1-1 2-2 2A17 17 0 0 1 3 5c0-1 1-2 2-2z'],
+   cloud:['M6 18h12a4 4 0 0 0 0-8h-1a5 5 0 0 0-10-1 4 4 0 0 0-1 9z'],
+   bell:['M6 17h12l-2-3V9a4 4 0 0 0-8 0v5z','M10 20h4'],
+   form:['M5 3h14v18H5z','M8 8h8','M8 12h8','M8 16h5'],
    apps:['M4 4h6v6H4z','M14 4h6v6h-6z','M4 14h6v6H4z','M14 14h6v6h-6z'],
    overview:['M3 3h8v8H3z','M13 3h8v5h-8z','M13 10h8v11h-8z','M3 13h8v8H3z'],
    analytics:['M4 20V10','M10 20V4','M16 20v-7','M22 20V8','M2 20h21'],
@@ -41,8 +46,8 @@
    }
    return node;
  }
- const glyphMap={home:'apps',dashboard:'overview',table:'cases',cloud:'apps',people:'team',chat:'team',check:'qc',calendar:'calendar',contact:'staff',phone:'outbound',clock:'calendar',workflow:'workflow',shield:'qc',chart:'analytics',settings:'settings'};
- const hrefIcon=Object.freeze({'workspace.html':'apps','index.html':'overview','crm.html':'cases','analytics.html':'analytics','inbound.html':'inbound','outbound.html':'outbound','cases.html':'cases','qc.html':'qc','operations.html':'operations','workflow-runner.html':'workflow','team-hub.html':'team','connect.html':'video','workforce.html':'calendar','workflow-builder.html':'workflow','staff.html':'staff','subscription.html':'apps','integrations.html':'settings'});
+ const glyphMap={home:'apps',dashboard:'overview',table:'cases',cloud:'apps',people:'team',chat:'chat',check:'qc',calendar:'calendar',contact:'staff',phone:'outbound',clock:'calendar',workflow:'workflow',shield:'qc',chart:'analytics',settings:'settings'};
+ const hrefIcon=Object.freeze({'workspace.html':'apps','index.html':'overview','crm.html':'cases','analytics.html':'analytics','inbound.html':'inbound','outbound.html':'outbound','cases.html':'cases','qc.html':'qc','operations.html':'operations','workflow-runner.html':'workflow','team-hub.html':'team','connect.html':'chat','workforce.html':'calendar','workflow-builder.html':'workflow','staff.html':'staff','subscription.html':'apps','integrations.html':'settings'});
  const core=user=>user.role==='platform_admin'?[{title:'Platform Console',href:'platform.html',group:'Administration',icon:'dashboard'},{title:'Account security',href:'identity.html',group:'Administration',icon:'shield'}]:[{title:'Cricket Workspace',href:'workspace.html',group:'Workspace',icon:'home'},{title:'Overview',href:'index.html',group:'Workspace',icon:'dashboard'},{title:'Account security',href:'identity.html',group:'Administration',icon:'shield'}];
  function recentKey(user){return 'cricket_nav_recent_v1:'+user.role+':'+(user.office?.id??'platform')+':'+user.id;}
  function recent(user,options,pathname){const allowed=new Set(options.map(x=>x.href));let prior=[];try{const value=JSON.parse(sessionStorage.getItem(recentKey(user))||'[]');if(Array.isArray(value))prior=value.filter(x=>typeof x==='string'&&allowed.has(x));}catch(_){}const list=[...new Set([...(allowed.has(pathname)?[pathname]:[]),...prior])].slice(0,6);try{sessionStorage.setItem(recentKey(user),JSON.stringify(list));}catch(_){}return list;}
@@ -82,6 +87,37 @@
      return {options:data.apps.filter(a=>typeof a.href==='string'&&/^[a-z][a-z0-9-]*\.html$/.test(a.href)&&typeof a.title==='string'&&['Workspace','Office','Operations','Administration'].includes(a.group)),pinned:data.pinned,branding:data.branding,confirmed:true};
    }catch(_){return {options:core(user),pinned:[],confirmed:false};}
  }
+
+ const OFFICE_RAIL=[
+ ['workspace.html','Home','overview'],['connect.html','Messages','chat'],['crm.html','CRM','briefcase'],['flow.html','Calls','phone'],['calendar.html','Schedule','calendar'],['todo.html','Tasks','qc'],['lists.html','Lists','cases'],['docs.html','Docs','cases'],['forms.html','Forms','form'],['cloud.html','Cloud','cloud'],['team-hub.html','Teams','team'],['communities.html','Commons','team'],['knowledge.html','Knowledge','cases'],['notifications.html','Alerts','bell'],['spotlight.html','Search','search'],['identity.html','Account','settings']
+ ];
+ function createOfficeRail(navigation,page){
+   const body=document.body;if(!body?.dataset.crkOffice||!navigation.confirmed||document.querySelector('.crk-office-rail'))return;
+   const palette=navigation.branding?.palette;if(['violet','forest','slate'].includes(palette))body.dataset.crkOfficeBrand=palette;
+   const allowed=new Set(navigation.options.map(a=>a.href)),host=body.querySelector(':scope > header')||body.querySelector('.shell > .content > header');
+   if(!host)return;
+   if(body.dataset.crkOffice!=='home'){
+     const rail=document.createElement('nav');rail.className='crk-office-rail';rail.setAttribute('aria-label','Cricket application rail');
+     for(const [href,title,icon] of OFFICE_RAIL){if(!allowed.has(href))continue;const a=document.createElement('a');a.href=href;a.title=title;a.setAttribute('aria-label',title);if(href===page)a.setAttribute('aria-current','page');if(href==='identity.html')a.classList.add('crk-rail-end');const label=document.createElement('span');label.textContent=title;a.append(svg(icon),label);rail.append(a);}
+     if(rail.children.length){host.after(rail);body.classList.add('crk-has-rail');}
+   }
+   const resize=()=>body.style.setProperty('--crk-header-height',Math.ceil(host.getBoundingClientRect().height)+'px');resize();if(window.ResizeObserver)new ResizeObserver(resize).observe(host);else window.addEventListener('resize',resize);
+   const actions=host.querySelector('.connect-top-right')||host;
+   if(allowed.has('spotlight.html')&&page!=='spotlight.html'&&page!=='workspace.html'){const a=document.createElement('a');a.href='spotlight.html';a.className='crk-header-link';a.setAttribute('aria-label','Search workspace');const label=document.createElement('span');label.textContent='Search';a.append(svg('search'),label);actions.append(a);}
+   if(allowed.has('notifications.html')&&page!=='notifications.html'&&page!=='connect.html'){const a=document.createElement('a');a.href='notifications.html';a.className='crk-header-link';a.setAttribute('aria-label','Notification Center');const label=document.createElement('span');label.textContent='Alerts';a.append(svg('bell'),label);actions.append(a);}
+ }
+ function connectNotificationDrawer(navigation){
+   const panel=document.getElementById('coNoticePanel'),trigger=document.getElementById('coNoticeToggle');if(!panel||!trigger||!navigation.confirmed||!navigation.options.some(a=>a.href==='notifications.html'))return;
+   trigger.hidden=false;const allowed=new Set(navigation.options.map(a=>a.href)),body=document.getElementById('coNoticeContent'),status=document.getElementById('coNoticeStatus'),close=document.getElementById('coNoticeClose'),refresh=document.getElementById('coNoticeRefresh');let epoch=0,busy=false;
+   const make=(tag,value,cls)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=String(value);if(cls)n.className=cls;return n;};
+   function safeHref(raw){if(typeof raw!=='string')return null;const base=raw.split('?')[0];return allowed.has(base)&&(raw===base||/^(?:workflow-runner|knowledge|lists|docs|forms)\.html\?id=[a-f0-9-]{36}$/i.test(raw))?raw:null;}
+   function group(title){const section=make('section',undefined,'co-notice-group');section.append(make('h3',title));body.append(section);return section;}
+   async function load(){if(panel.hidden||busy)return;busy=true;refresh.disabled=true;const token=++epoch;body.replaceChildren();status.textContent='Loading your authorized notifications…';try{const r=await fetch('/api/workspace/inbox?state=unread&type=all',{credentials:'same-origin',cache:'no-store'});if(!r.ok)throw Error('Notifications unavailable. Open Notification Center to retry.');const d=await r.json();if(token!==epoch||panel.hidden)return;const actions=group('Action required');const pending=(Array.isArray(d.actions)?d.actions:[]).filter(a=>Number.isFinite(a.count)&&a.count>0);for(const a of pending){const row=make('div',undefined,'co-notice-row'),link=safeHref(a.href),text=make(link?'a':'strong',a.title);if(link)text.href=link;row.append(text,make('span',a.count,'co-notice-count'));actions.append(row);}if(!pending.length)actions.append(make('p','No outstanding actions.','co-notice-caption'));const inbox=group('Unread notifications');const notices=Array.isArray(d.notifications)?d.notifications:[];for(const n of notices.slice(0,12)){const row=make('div',undefined,'co-notice-row'),link=safeHref(n.href),text=make(link?'a':'strong',n.title);if(link)text.href=link;row.append(text,make('small',new Date(n.createdAt).toLocaleDateString()));inbox.append(row);}if(!notices.length)inbox.append(make('p','You are up to date.','co-notice-caption'));status.textContent=Number.isFinite(d.unread)?d.unread+' unread · '+Math.min(notices.length,12)+' shown':'Current notifications';}catch(e){if(token===epoch&&!panel.hidden){body.replaceChildren();status.textContent=e.message;}}finally{if(token===epoch){busy=false;refresh.disabled=false;}}}
+   function toggle(open,focus=true){panel.hidden=!open;trigger.setAttribute('aria-expanded',String(open));if(open){void load();if(focus)close.focus();}else{++epoch;busy=false;refresh.disabled=false;body.replaceChildren();status.textContent='';if(focus)trigger.focus();}}
+   trigger.onclick=()=>toggle(panel.hidden);close.onclick=()=>toggle(false);refresh.onclick=()=>void load();document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden&&!document.querySelector('#coCall:not([hidden])')){toggle(false);}});
+   if(window.innerWidth>=1500)toggle(true,false);
+ }
+
  function createSwitcher(user,navigation){
    if(document.querySelector('.crk-switcher'))return;
    const host=document.querySelector('#dashboard .topbar .topbar-actions, .connect-top-right, .crm-top-links')||document.querySelector('body > header, body > .topbar, .shell > .content > header');
@@ -221,7 +257,7 @@
      const style=document.createElement('link');style.rel='stylesheet';style.href='cricket-navigator.css';document.head.append(style);
    }
    const navigation=await getNavigation(user);
-   createSwitcher(user,navigation);
+   createSwitcher(user,navigation);createOfficeRail(navigation,page);if(page==='connect.html')connectNotificationDrawer(navigation);
    const salesPages=['crm.html','flow.html','shift-tracker.html','call-operations.html','client-access.html'];
    if(navigation.confirmed&&navigation.options.some(x=>x.href==='connect.html')&&page!=='connect.html'&&!salesPages.includes(page))
      void startConnectAlerts();

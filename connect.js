@@ -4,7 +4,7 @@
  const $=id=>document.getElementById(id);
  const state={self:null,staff:[],recent:[],peer:null,stream:null,
    call:null,local:null,screen:null,pc:null,videoSender:null,remoteStream:null,
-   pendingIce:[],iceServers:[],request:0,busy:false,unread:new Map(),activity:new Map(),unreadOnly:false,query:'',inboxTicket:0,connected:false,sendKey:null,callBusy:false};
+   pendingIce:[],iceServers:[],request:0,busy:false,unread:new Map(),activity:new Map(),previews:new Map(),unreadOnly:false,query:'',inboxTicket:0,connected:false,sendKey:null,callBusy:false};
  let toastTimeout=null;
  const elem=(tag,cls,text)=>{
   const e=document.createElement(tag);if(cls)e.className=cls;
@@ -13,6 +13,8 @@
  const button=(id,action)=>$(id).addEventListener('click',action);
  const short=name=>String(name||'?').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();
  const time=timestamp=>new Date(timestamp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+ const tone=id=>String(Math.abs(Number(id)||0)%5),recentTime=stamp=>new Date(stamp).toDateString()===new Date().toDateString()?time(stamp):new Date(stamp).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+ function rememberPreview(m){if(!state.self||typeof m?.body!=='string')return;const peer=m.senderId===state.self.id?m.recipientId:m.senderId,old=state.previews.get(peer);if(!old||m.createdAt>=old.createdAt)state.previews.set(peer,{createdAt:m.createdAt,body:m.body,own:m.senderId===state.self.id});}
  const peerName=id=>state.staff.find(x=>x.id===id)?.name||'Colleague';
  function toast(message,bad=false){
   const target=$('coToast');target.textContent=message;target.dataset.error=String(bad);
@@ -39,10 +41,9 @@
    item.classList.toggle('active',state.peer===person.id);
    item.setAttribute('aria-pressed',String(state.peer===person.id));
    const avatar=elem('span','connect-avatar',short(person.name));
-   avatar.append(elem('span','connect-online'));
+   avatar.dataset.tone=tone(person.id);avatar.append(elem('span','connect-online'));
    const detail=elem('span','connect-person-meta');
-   detail.append(elem('strong','',person.name),
-     elem('small','',person.online?'Online · '+person.role:'Offline · '+person.role));
+   const top=elem('span','co-person-top'),stamp=state.activity.get(person.id),cached=state.previews.get(person.id);top.append(elem('strong','',person.name));if(stamp)top.append(elem('span','co-person-time',recentTime(stamp)));const preview=cached&&cached.createdAt===stamp?(cached.own?'You: ':'')+cached.body.replace(/\s+/g,' ').slice(0,120):person.online?'Online · '+person.role:'Offline · '+person.role;detail.append(top,elem('small','',preview));
    item.append(avatar,detail);const n=state.unread.get(person.id)||0;if(n){const badge=elem('span','co-unread-count',n>99?'99+':n);badge.setAttribute('aria-label',n+' unread messages');item.append(badge);}
    item.addEventListener('click',()=>void selectPeer(person.id));
    list.append(item);
@@ -54,7 +55,7 @@
   if(state.peer!==id){$('coMessage').value='';state.sendKey=null;state.query='';$('coHistoryQuery').value='';$('coHistoryStatus').textContent='';$('coMessages').replaceChildren();}
   state.peer=id;$('coHistorySearch').hidden=false;const person=state.staff.find(x=>x.id===id);
   $('coPeerName').textContent=person.name;
-  $('coPeerAvatar').textContent=short(person.name);
+  $('coPeerAvatar').textContent=short(person.name);$('coPeerAvatar').dataset.tone=tone(person.id);
   $('coPeerMeta').textContent=(person.online?'Online':'Offline')+' · '+person.role;
   $('coAudio').disabled=!state.connected;$('coVideo').disabled=!state.connected;
   $('coMessage').disabled=false;$('coSend').disabled=!state.connected;
@@ -62,9 +63,9 @@
   $('coEmpty').hidden=true;
   roster();await loadMessages(id);
  }
- function updateInbox(d){state.unread=new Map((d.unread||[]).map(x=>[x.peer,Number(x.n)]));if(d.recent){for(const m of d.recent){const peer=m.senderId===state.self.id?m.recipientId:m.senderId;state.activity.set(peer,Math.max(state.activity.get(peer)||0,m.createdAt));}}roster();}
+ function updateInbox(d){state.unread=new Map((d.unread||[]).map(x=>[x.peer,Number(x.n)]));if(d.recent){for(const m of d.recent){rememberPreview(m);const peer=m.senderId===state.self.id?m.recipientId:m.senderId;state.activity.set(peer,Math.max(state.activity.get(peer)||0,m.createdAt));}}roster();}
  async function refreshInbox(){const ticket=++state.inboxTicket;try{const d=await api('/api/connect/unread');if(ticket===state.inboxTicket)updateInbox(d);}catch(e){if(e.status===401||e.status===403)disableConnect(e.message);}}
- function disableConnect(message){state.stream?.close();state.connected=false;clearCall();++state.request;++state.inboxTicket;state.peer=null;state.staff=[];state.unread.clear();state.activity.clear();state.sendKey=null;$('coMessages').replaceChildren();$('coMessage').value='';$('coHistoryQuery').value='';$('coHistorySearch').hidden=true;$('coEmpty').hidden=false;$('coPeerName').textContent='Connect unavailable';$('coPeerMeta').textContent='Sign in again or check module access';for(const id of ['coSend','coAudio','coVideo','coMessage'])$(id).disabled=true;$('coConnection').textContent='Access unavailable';roster();toast(message,true);}
+ function disableConnect(message){state.stream?.close();state.connected=false;clearCall();++state.request;++state.inboxTicket;state.peer=null;state.staff=[];state.unread.clear();state.activity.clear();state.previews.clear();state.sendKey=null;$('coMessages').replaceChildren();$('coMessage').value='';$('coHistoryQuery').value='';$('coHistorySearch').hidden=true;$('coEmpty').hidden=false;$('coPeerName').textContent='Connect unavailable';$('coPeerMeta').textContent='Sign in again or check module access';for(const id of ['coSend','coAudio','coVideo','coMessage'])$(id).disabled=true;$('coConnection').textContent='Access unavailable';roster();toast(message,true);}
  async function loadMessages(id=state.peer){
   if(!id)return;
   const ticket=++state.request;
@@ -84,7 +85,7 @@
     const outer=elem('article','connect-message'+(own?' own':''));
     if(!own)outer.append(elem('span','connect-avatar',short(peerName(id))));
     const bubble=elem('div','connect-message-bubble');
-    bubble.append(elem('p','',item.body),elem('div','connect-message-time',time(item.createdAt)));
+    rememberPreview(item);bubble.append(elem('p','',item.body),elem('div','connect-message-time',time(item.createdAt)));
     outer.append(bubble);box.append(outer);
    }
    const container=$('coChatBody');container.scrollTop=container.scrollHeight;
@@ -403,7 +404,7 @@
   }
  }
  function wire(){
-  $('coSearch').addEventListener('input',roster);
+  $('coSearch').addEventListener('input',roster);button('coNewMessage',()=>{state.unreadOnly=false;$('coSearch').value='';roster();$('coSearch').focus();});
   button('coAll',()=>{state.unreadOnly=false;roster();});button('coUnread',()=>{state.unreadOnly=true;roster();});
   $('coHistorySearch').addEventListener('submit',ev=>{ev.preventDefault();state.query=$('coHistoryQuery').value.trim();void loadMessages();});button('coHistoryClear',()=>{state.query='';$('coHistoryQuery').value='';void loadMessages();});
   const syncInbox=()=>{if(state.connected&&!document.hidden)void refreshInbox().then(()=>{if(state.peer&&state.connected&&(state.unread.get(state.peer)||0)>0)void loadMessages();});};
