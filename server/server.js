@@ -225,6 +225,7 @@ CREATE TABLE IF NOT EXISTS platform_audit(
 `);
 customers.setup(db);
 identity.setup(db);
+require('./workspace-home').setup(db);
 require('./manual-billing').setup(db);
 const PLATFORM_COOKIE='cricket_platform_session';
 function now() { return new Date().toISOString(); }
@@ -503,6 +504,7 @@ function processAPI(req, res, url) {
   }
   // Persistent employee layout, private notes/reminders and server-authoritative
   // shift clock; administrators can read only their own office's staff clocks.
+  if(p==='/api/workspace/home')return require('./workspace-home').route({req,res,user,db,send,readBody});
   if (p.startsWith('/api/workspace/') || p==='/api/admin/shifts') {
     return personalWorkspaceRoute({p,req,res,user,db,readBody,send,audit});
   }
@@ -1153,6 +1155,7 @@ const PUBLIC_FILES = new Set(['/login.html','/login.js','/login.css','/workspace
   '/office.html','/office.js','/office.css','/assets/neutrauma-logo.webp',
   '/assets/cricket-support.webp','/client.html','/client.js','/customer.css','/register.html','/register.js','/legal.html','/terms.html','/privacy.html','/refund.html','/cookies.html','/accessibility.html','/business.html','/trust.css','/privacy-ui.css','/privacy-request.html','/privacy-request.js']);
 const PAGE_ROLES = new Map([
+  ...['workspace.html','workspace-home.js','workspace-home.css'].map(x=>['/'+x,['agent','qc','admin']]),
   ...['coaching.html','coaching.js','coaching.css'].map(x=>['/'+x,['agent','qc','admin']]),
   ...['diagnostics.html','diagnostics.js','diagnostics.css'].map(x=>['/'+x,['platform_admin']]),
   ...['identity.html','identity.js','identity.css'].map(x=>['/'+x,['agent','qc','admin','platform_admin']]),

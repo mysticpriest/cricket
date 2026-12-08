@@ -53,6 +53,7 @@
   {title:'Live call operations',href:'call-operations.html',icon:'operations',module:'clover_crm',roles:['admin']},
   {title:'Client access',href:'client-access.html',icon:'staff',module:'clover_crm',roles:['admin']},
   {title:'Cricket CRM',href:'crm.html',icon:'cases',module:'clover_crm',roles:['agent','admin']},
+  {title:'Cricket Workspace',href:'workspace.html',icon:'apps'},
   {title:'Overview',href:'index.html',icon:'overview'},
   {title:'Analytics',href:'analytics.html',icon:'analytics',module:'analytics'},
   {title:'Inbound',href:'inbound.html',icon:'inbound',module:'workflow_builder',roles:['agent','admin'],template:'neutrauma'},
@@ -70,7 +71,7 @@
   {title:'Staff accounts',href:'staff.html',icon:'staff',roles:['admin']},
   {title:'My modules',href:'subscription.html',icon:'apps',roles:['admin']}
  ];
- const groupFor=item=>['communities.html','calendar.html','todo.html','cloud.html','lists.html','team-hub.html','connect.html'].includes(item.href)?'Office': ['staff.html','subscription.html','platform.html'].includes(item.href)?'Administration':item.href==='index.html'?'Workspace':'Operations';
+ const groupFor=item=>['communities.html','calendar.html','todo.html','cloud.html','lists.html','team-hub.html','connect.html'].includes(item.href)?'Office': ['staff.html','subscription.html','platform.html'].includes(item.href)?'Administration':['index.html','workspace.html'].includes(item.href)?'Workspace':'Operations';
  const hrefIcon=Object.freeze(Object.fromEntries(moduleItems.map(x=>[x.href,x.icon])));
  function insertNavIcons(){
    for(const link of document.querySelectorAll('#appSidebar .nav-item')){

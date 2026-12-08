@@ -4,6 +4,7 @@
 const modules=require('./modules');
 const STAFF=['agent','qc','admin'],OPERATORS=['agent','admin'];
 const NAV=[
+ ['Cricket Workspace','workspace.html',null,STAFF],
  ['Overview','index.html',null,STAFF],
  ['Account security','identity.html',null,STAFF],
  ['Analytics','analytics.html','analytics',STAFF],
@@ -22,6 +23,10 @@ const NAV=[
  ['Cricket CRM','crm.html','clover_crm',OPERATORS],
  ['Cricket Flow','flow.html','clover_crm',OPERATORS],
  ['Client access','client-access.html','clover_crm',['admin']],
+ ['Shift Tracker','shift-tracker.html','clover_crm',OPERATORS],
+ ['Live call operations','call-operations.html','clover_crm',['admin']],
+ ['My modules','subscription.html',null,['admin']],
+ ['Integrations','integrations.html',null,['admin']],
  ['Cricket Connect','connect.html','communications',STAFF],
  ['Cricket Lists','lists.html','lists',STAFF],
  ['Cricket Cloud','cloud.html','cloud',STAFF],
@@ -41,7 +46,7 @@ const DIVISIONS=Object.freeze({overview:null,inbound:'workflow_builder',outbound
 function policy(db,user){
  const employee=!!user?.office?.id&&STAFF.includes(user.role),cache=new Map();
  const has=key=>{if(!employee)return false;if(key===null)return true;if(!cache.has(key))cache.set(key,modules.hasForUser(db,user,key));return cache.get(key);};
- const navigation=()=>NAV.filter(([, ,key,roles,template])=>employee&&roles.includes(user.role)&&(!template||template===user.office.workflowTemplate)&&has(key)).map(([title,href])=>({title,href,type:'page'}));
+ const navigation=()=>NAV.filter(([,href,key,roles,template])=>employee&&roles.includes(user.role)&&(!template||template===user.office.workflowTemplate)&&has(key)&&(href!=='coaching.html'||has('case_management'))).map(([title,href])=>({title,href,type:'page'}));
  const notices=()=>NOTICES.filter(([, ,keys])=>employee&&keys.every(has));
  const notice=(type,href)=>notices().some(([t,h])=>t===type&&h===href);
  const noticeWhere=()=>{const rows=notices();return {sql:rows.length?'('+rows.map(()=>'(type=? AND href=?)').join(' OR ')+')':'1=0',args:rows.flatMap(([t,h])=>[t,h])};};

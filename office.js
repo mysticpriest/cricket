@@ -4,7 +4,7 @@ const keyInput=document.querySelector('#officeKey');
 const message=document.querySelector('#officeKeyMessage');
 const submit=document.querySelector('#officeKeySubmit');
 const next=new URLSearchParams(location.search).get('next');
-const allowed=new Set(['identity.html','client-access.html','crm.html','index.html','inbound.html','outbound.html','qc.html','analytics.html','flow.html','shift-tracker.html','call-operations.html','staff.html','cases.html','operations.html','office-workflow.html']);
+const allowed=new Set(['workspace.html','identity.html','client-access.html','crm.html','index.html','inbound.html','outbound.html','qc.html','analytics.html','flow.html','shift-tracker.html','call-operations.html','staff.html','cases.html','operations.html','office-workflow.html']);
 const dest=allowed.has(next)?next:'index.html';
 // A remembered session is verified by the server, never by stored credentials.
 let selecting=false;

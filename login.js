@@ -7,6 +7,7 @@ const passwordInput=document.querySelector('#password');
 const profileField=document.querySelector('#profileField'),profileInput=document.querySelector('#profileId');
 function resetProfile(){profileField.hidden=true;profileInput.replaceChildren();}emailInput.addEventListener('input',resetProfile);passwordInput.addEventListener('input',resetProfile);
 const nextAllowed={
+  'workspace.html':['agent','qc','admin'],
   'identity.html':['agent','qc','admin','platform_admin'],
   'index.html':['agent','qc','admin'],
   'crm.html':['agent','admin'],

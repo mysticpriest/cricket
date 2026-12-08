@@ -117,7 +117,7 @@ test('Navigator search respects entitlements and fails closed when module data i
  search.value='flow';search.listeners.input();assert.ok(links.find(x=>x.href==='flow.html').hidden===false);assert.ok(links.find(x=>x.href==='index.html').hidden===true);
  search.value='no such application';search.listeners.input();assert.ok(links.every(x=>x.hidden));
  const failed=mock({moduleFailure:true});await new Promise(resolve=>setImmediate(resolve));
- assert.deepEqual(failed.host.children[0].children[1].children.filter(x=>x.tagName==='a').map(x=>x.href),['index.html','identity.html']);
+ assert.deepEqual(failed.host.children[0].children[1].children.filter(x=>x.tagName==='a').map(x=>x.href),['workspace.html','index.html','identity.html']);
 });
 test('Navigator is shared with the standalone sales screens without importing global Fluent overrides',()=>{
  const nav=fs.readFileSync(path.join(ROOT,'cricket-navigator.css'),'utf8');assert.match(nav,/data-sales-theme=dark/);assert.match(nav,/@media\(forced-colors:active\)/);assert.match(nav,/focus-visible/);
