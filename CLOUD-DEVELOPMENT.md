@@ -1,0 +1,13 @@
+# Cricket Cloud — File Space (limited pilot)
+Initial file management foundation for Cricket Office and One. The module is disabled by default for every organization. A platform administrator must explicitly enable it. No billing change, object-storage provisioning or production customer data mutation was performed.
+
+## Delivered
+- Private employee-owned files and folders, nested navigation, search within view, sorting, recently updated, favorites, rename and move, drag/drop uploads, downloads and limited plain-text preview.
+- Recycle bin with restore and explicit permanent removal from live storage. Folders must be emptied before trashing; contained trashed items must be restored or removed before their folder is purged. Restore falls back to root when the original folder is trashed. Trash revokes shares and restore does not reinstate them. Backups may retain removed data.
+- Explicit read-only file shares with individual same-office accounts; recipients also require Cloud module entitlement. Owners can revoke access; copies already downloaded cannot be revoked. No public links, cross-office shares or folder inheritance. Admins cannot automatically browse private employee files.
+- Tenant and owner checks on every mutation; download authorization includes owner or explicit same-office grant. Revision checks on metadata edits; serialized quota checks and sharing changes; duplicate names and folder cycles prevented. Audit records contain IDs and actions, not file contents.
+- Attachment-only downloads, no inline HTML execution, no external content fetching, SHA-256 integrity check; text preview uses textContent. SHA-256 is an integrity check, not encryption or malware detection.
+
+## Storage decision
+No dedicated object storage was verified in the connected deployment. This preview uses the existing persistent database with canonical base64 content; it does not use ephemeral Render disk. Raw limits: 1 MiB/file, 5 MiB/employee, 10 MiB/organization, 50 MiB across all organizations, 100 items per employee and 20 recipients per file. Trash counts toward quotas. Base64 and metadata add database overhead. The pilot is for non-sensitive test files only, not a commercial storage service.
+Before launch: dedicated private object storage (metadata and ACLs in PostgreSQL), upload quarantine and malware scanning, encryption and retention review, backup restore/deletion verification, observability, streaming/multipart upload, object lifecycle and quota management, storage cost and load tests, browser/mobile/Desktop acceptance and incident response. No file version history, company libraries, collaboration, external sharing, Lists integration or desktop sync yet. Do not activate commercial storage before these gates pass.
