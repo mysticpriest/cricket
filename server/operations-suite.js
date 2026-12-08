@@ -5,6 +5,7 @@ const crypto=require('node:crypto');
 const access=require('./access');
 const workforce=require('./workforce-overview');
 const engine=require('../workflow-engine');
+const versions=require('./workflow-versions');
 const uid=()=>crypto.randomUUID();
 const now=()=>Date.now();
 const iso=()=>new Date().toISOString();
@@ -30,6 +31,7 @@ function setup(db){
     "id TEXT PRIMARY KEY,workflow_id TEXT NOT NULL REFERENCES ops_workflows(id),"+
     "office_id INTEGER NOT NULL REFERENCES offices(id),user_id INTEGER NOT NULL REFERENCES users(id),"+
     "case_id INTEGER NOT NULL REFERENCES cases(id),workflow_version INTEGER NOT NULL,created_at TEXT NOT NULL)");
+  versions.setup(db);
   db.exec("CREATE TABLE IF NOT EXISTS ops_announcements ("+
     "id TEXT PRIMARY KEY,office_id INTEGER NOT NULL REFERENCES offices(id),"+
     "author_id INTEGER NOT NULL REFERENCES users(id),title TEXT NOT NULL,body TEXT NOT NULL,"+
@@ -96,10 +98,6 @@ function automaticNotifications(db,user,permissions){
       'workforce.html','schedule:'+shift.id);
   }
 }
-function listWorkflow(db,officeId,includeDraft){
-  const rows=db.prepare("SELECT id,title,description,steps_json AS stepsJson,status,version,created_at AS createdAt,updated_at AS updatedAt FROM ops_workflows WHERE office_id=? "+(includeDraft?"":"AND status='published' ")+"ORDER BY updated_at DESC").all(officeId);
-  return rows.map(({stepsJson,...x})=>({...x,steps:JSON.parse(stepsJson)}));
-}
 function listMessages(db,user){
   const office=user.office.id;
   return db.prepare("SELECT m.id,m.body,m.created_at AS createdAt,m.sender_id AS senderId,m.recipient_id AS recipientId,s.display_name AS senderName,r.display_name AS recipientName FROM ops_messages m JOIN users s ON s.id=m.sender_id AND s.office_id=m.office_id JOIN users r ON r.id=m.recipient_id AND r.office_id=m.office_id WHERE m.office_id=? AND (m.sender_id=? OR m.recipient_id=?) ORDER BY m.created_at DESC LIMIT 120")
@@ -157,37 +155,24 @@ function route(ctx){
     send(res,200,{results:results.slice(0,25)});return true;
   }
   if(p==='/api/ops/workflows'&&verb==='GET'){
-    send(res,200,{workflows:listWorkflow(db,office,user.role==='admin')});return true;
+    send(res,200,{workflows:versions.list(db,office,user.role==='admin'&&url.searchParams.get('view')!=='published')});return true;
   }
   if(p==='/api/ops/workflows'&&verb==='POST')return readBody(req).then(body=>{
-    requireAdmin(user);const value=workflowPayload(body),id=uid(),created=iso();
-    db.prepare("INSERT INTO ops_workflows(id,office_id,title,description,steps_json,status,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)")
-      .run(id,office,value.title,value.description,JSON.stringify(value.steps),value.status,user.id,created,created);
-    audit(null,user.id,'workflow_created',value.title);
-    send(res,201,{workflow:{id,...value,version:1}});return true;
+    requireAdmin(user);send(res,201,{workflow:versions.create(db,user,workflowPayload(body),audit)});return true;
   });
   const workflow=p.match(/^\/api\/ops\/workflows\/([a-f0-9-]{36})$/i);
   if(workflow&&verb==='GET'){
-    const row=db.prepare("SELECT * FROM ops_workflows WHERE id=? AND office_id=?").get(workflow[1],office);
-    if(!row||(row.status!=='published'&&user.role!=='admin'))fail(404,'Workflow not found');
-    send(res,200,{workflow:{id:row.id,title:row.title,description:row.description,status:row.status,steps:JSON.parse(row.steps_json),version:row.version}});return true;
+    send(res,200,{workflow:versions.read(db,office,workflow[1],user.role==='admin'&&url.searchParams.get('view')!=='published')});return true;
   }
   if(workflow&&verb==='PUT')return readBody(req).then(body=>{
-    requireAdmin(user);const value=workflowPayload(body);
-    assert(Number.isSafeInteger(body.version)&&body.version>=1,'Workflow version required');
-    const r=db.prepare("UPDATE ops_workflows SET title=?,description=?,steps_json=?,status=?,version=version+1,updated_at=? WHERE id=? AND office_id=? AND version=?")
-      .run(value.title,value.description,JSON.stringify(value.steps),value.status,iso(),workflow[1],office,body.version);
-    if(!r.changes){if(!db.prepare('SELECT id FROM ops_workflows WHERE id=? AND office_id=?').get(workflow[1],office))fail(404,'Workflow not found');fail(409,'Workflow changed. Reload before saving.');}
-    audit(null,user.id,'workflow_updated',value.title);
-    send(res,200,{ok:true});return true;
+    requireAdmin(user);send(res,200,{ok:true,workflow:versions.save(db,user,workflow[1],body,workflowPayload(body),audit)});return true;
   });
-  if(workflow&&verb==='DELETE'){
-    requireAdmin(user);const r=db.prepare("UPDATE ops_workflows SET status='draft',version=version+1,updated_at=? WHERE id=? AND office_id=?")
-      .run(iso(),workflow[1],office);
-    if(!r.changes)fail(404,'Workflow not found');
-    audit(null,user.id,'workflow_unpublished',workflow[1]);
-    send(res,200,{ok:true});return true;
-  }
+  if(workflow&&verb==='DELETE')return readBody(req).then(body=>{
+    requireAdmin(user);send(res,200,{ok:true,workflow:versions.unpublish(db,user,workflow[1],body,audit)});return true;
+  });
+  const history=p.match(/^\/api\/ops\/workflows\/([a-f0-9-]{36})\/(history|restore)$/i);
+  if(history&&history[2]==='history'&&verb==='GET'){requireAdmin(user);send(res,200,{publications:versions.history(db,office,history[1])});return true;}
+  if(history&&history[2]==='restore'&&verb==='POST')return readBody(req).then(body=>{requireAdmin(user);send(res,200,{workflow:versions.restore(db,user,history[1],body,workflowPayload,audit)});return true;});
   const complete=p.match(/^\/api\/ops\/workflows\/([a-f0-9-]{36})\/complete$/i);
   if(complete&&verb==='POST')return readBody(req).then(body=>{
     if(!['agent','admin'].includes(user.role))fail(403,'Agents or office administrators only');
@@ -199,7 +184,7 @@ function route(ctx){
     if(!wf)fail(404,'Published workflow not found');
     const steps=JSON.parse(wf.steps_json);
     // Legacy linear definitions accept the original client contract; new definitions require a version.
-    if((steps.some(step=>(step.next&&step.next!=='next')||step.routes?.length||['number','date'].includes(step.type))||body.version!==undefined)&&body.version!==wf.version)fail(409,'Workflow version changed. Reload the route before completing it.');
+    if((wf.version>1||steps.some(step=>(step.next&&step.next!=='next')||step.routes?.length||['number','date'].includes(step.type))||body.version!==undefined)&&body.version!==wf.version)fail(409,'Workflow version changed. Reload the route before completing it.');
     const resultPath=engine.trace(steps,body.answers,true);
     const events=[],sections=[];
     for(const step of resultPath.path){const text=resultPath.values[step.id];if(text){sections.push(step.label+': '+text);events.push(step.label+' completed');}}

@@ -245,6 +245,35 @@ test('Six operations features are tenant-isolated, role-gated and connected to c
   const restored=await req(url,'/api/ops/notifications',{headers:{Cookie:agent.cookie}});
   assert.ok(restored.data.notifications.some(x=>x.id===scheduleNotice.id),'History retained');
   assert.equal((await req(url,'/api/workspace/me',{headers:{Cookie:agent.cookie}})).data.shiftAvailable,true);
+  // Independent draft lifecycle, immutable publications and restore.
+  const workflowPath='/api/ops/workflows/'+workflowId;
+  const original=(await req(url,workflowPath,{headers:{Cookie:admin.cookie}})).data.workflow;
+  assert.equal(original.publishedVersion,1);
+  const draft={...definition,title:'Revised billing support',status:'draft',editRevision:original.editRevision};
+  const saved=await req(url,workflowPath,json('PUT',draft,admin.cookie));
+  assert.equal(saved.status,200,JSON.stringify(saved.data));assert.equal(saved.data.workflow.hasDraft,true);assert.equal(saved.data.workflow.publishedVersion,1);
+  assert.equal((await req(url,workflowPath,{headers:{Cookie:agent.cookie}})).data.workflow.title,definition.title);
+  assert.equal((await req(url,workflowPath+'?view=published',{headers:{Cookie:admin.cookie}})).data.workflow.title,definition.title);
+  assert.equal((await req(url,workflowPath,json('PUT',draft,admin.cookie))).status,409);
+  assert.equal((await req(url,workflowPath+'/history',{headers:{Cookie:agent.cookie}})).status,403);
+  assert.equal((await req(url,workflowPath+'/history',{headers:{Cookie:officeB.cookie}})).status,404);
+  assert.equal((await req(url,workflowPath+'/history',{headers:{Cookie:admin.cookie}})).data.publications[0].executions,1);
+  const release=await req(url,workflowPath,json('PUT',{...draft,status:'published',editRevision:saved.data.workflow.editRevision},admin.cookie));
+  assert.equal(release.status,200);assert.equal(release.data.workflow.publishedVersion,2);assert.equal(release.data.workflow.hasDraft,false);
+  assert.equal((await req(url,workflowPath+'/complete',json('POST',{version:1,outcome:'resolved',answers:{s1:'Yes',s2:'Old route',s3:'Information'}},agent.cookie))).status,409);
+  const restoredVersion=await req(url,workflowPath+'/restore',json('POST',{publicationVersion:1,editRevision:release.data.workflow.editRevision},admin.cookie));
+  assert.equal(restoredVersion.status,200);assert.equal(restoredVersion.data.workflow.title,definition.title);
+  assert.equal((await req(url,workflowPath,{headers:{Cookie:agent.cookie}})).data.workflow.title,draft.title);
+  assert.equal((await req(url,workflowPath,json('DELETE',{editRevision:release.data.workflow.editRevision},admin.cookie))).status,409);
+  const withdrawn=await req(url,workflowPath,json('DELETE',{editRevision:restoredVersion.data.workflow.editRevision},admin.cookie));
+  assert.equal(withdrawn.status,200);assert.equal((await req(url,workflowPath,{headers:{Cookie:agent.cookie}})).status,404);
+  assert.equal(withdrawn.data.workflow.title,definition.title);
+  const republished=await req(url,workflowPath,json('PUT',{...definition,editRevision:withdrawn.data.workflow.editRevision},admin.cookie));
+  assert.equal(republished.status,200);assert.equal(republished.data.workflow.publishedVersion,4);
+  const history=await req(url,workflowPath+'/history',{headers:{Cookie:admin.cookie}});
+  assert.deepEqual(history.data.publications.map(x=>x.version),[4,2,1]);
+  assert.equal(history.data.publications.at(-1).title,definition.title);
+  assert.equal(history.data.publications.at(-1).executions,1);
   // Static pages require employee role boundaries.
   assert.equal((await fetch(url+'/workflow-builder.html',{headers:{Cookie:agent.cookie}})).status,403);
   assert.equal((await fetch(url+'/workflow-builder.html',{headers:{Cookie:admin.cookie}})).status,200);

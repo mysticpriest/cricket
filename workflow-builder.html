@@ -31,12 +31,12 @@
 <form id="wbForm" class="op-form">
 <label>Workflow name<input id="wbTitle" required maxlength="90" minlength="3" placeholder="e.g. Appointment Request"></label>
 <label>Description<textarea id="wbDescription" maxlength="500" rows="2" placeholder="Short agent-facing guidance"></textarea></label>
-<label>Visibility<select id="wbStatus"><option value="draft">Draft — admins only</option><option value="published">Published — available to agents</option></select></label>
+<p id="wbReleaseState" class="op-tag">Not published</p><label>Save action<select id="wbStatus"><option value="draft">Save draft — keep live route unchanged</option><option value="published">Publish new version — available to agents</option></select></label>
 <div class="op-steps-heading"><h3>Workflow steps</h3><button type="button" id="wbAddStep" class="op-ghost">+ Add step</button></div>
 <div id="wbSteps" class="op-steps"></div><section class="studio-preview"><h3>Route map</h3><p class="op-muted">Branch to a later step or finish. Every step must be reachable.</p><div id="wbMap"></div><button type="button" id="wbPreview" class="op-ghost">Refresh route map</button><button type="button" id="wbTest" class="op-button">Test workflow</button></section><dialog id="wbSimulation" class="studio-dialog"><h2>Workflow simulation</h2><p class="op-muted">Test only. No cases or records will be created.</p><div id="wbSimSteps"></div><p id="wbSimStatus" role="status"></p><button id="wbSimClose" class="op-ghost" type="button">Close simulation</button></dialog>
-<div class="op-form-actions"><button type="submit" class="op-button" id="wbSave">Save workflow</button>
+<div class="op-form-actions"><button type="submit" class="op-button" id="wbSave">Save workflow</button><button type="button" id="wbHistory" class="op-ghost" disabled>Version history</button><dialog id="wbHistoryDialog" class="studio-dialog"><h2>Published versions</h2><p class="op-muted">Restore a previous version into your draft without replacing the live workflow. Only recoverable published definitions are shown.</p><div id="wbPublications" class="op-list"></div><button type="button" id="wbHistoryClose" class="op-ghost">Close history</button></dialog>
 <button type="button" class="op-ghost" id="wbUnpublish">Unpublish</button>
 <a href="workflow-runner.html" class="op-ghost">Open agent runner</a></div>
 </form></section>
 </div>
-<p class="op-footnote">Use fictional data during evaluation. Published routes save cases to the organization’s existing QC queue. Saving a draft makes the route unavailable to agents.</p></main></body></html>
+<p class="op-footnote">Use fictional data during evaluation. Published routes save cases to the organization’s existing QC queue. Saving a draft does not change the published route. Publishing replaces the live version; unpublish explicitly to remove it.</p></main></body></html>

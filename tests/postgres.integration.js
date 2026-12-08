@@ -53,6 +53,13 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   assert.equal((await request('/api/crm/shifts','POST',{action:'clock_in',worker:shiftInfo.data.roster[0]},ac)).status,201);
   assert.equal((await request('/api/crm/shifts/current','GET',null,bc)).status,404);
   assert.equal((await request('/api/crm/shifts','POST',{action:'clock_out'},ac)).status,200);
+  const workflowDef={title:'Postgres guided route',description:'Synthetic test',status:'published',steps:[{label:'Confirm details',type:'text',required:true,options:[]}]};
+  const wf=await request('/api/ops/workflows','POST',workflowDef,ac);assert.equal(wf.status,201,JSON.stringify(wf.data));
+  const wfPath='/api/ops/workflows/'+wf.data.workflow.id;
+  const draft=await request(wfPath,'PUT',{...workflowDef,title:'Postgres draft',status:'draft',editRevision:wf.data.workflow.editRevision},ac);
+  assert.equal(draft.status,200,JSON.stringify(draft.data));assert.equal(draft.data.workflow.publishedVersion,1);
+  assert.equal((await request(wfPath+'?view=published','GET',null,ac)).data.workflow.title,workflowDef.title);
+  assert.equal((await request(wfPath+'/history','GET',null,bc)).status,404);
   const client=await request('/api/crm/clients','POST',{name:'Client A'},ac);assert.equal(client.status,201,JSON.stringify(client.data));
   const campaign=await request('/api/crm/campaigns','POST',{client_id:client.data.client.id,name:'Campaign',monthly_target:20},ac);assert.equal(campaign.status,201,JSON.stringify(campaign.data));
   const lead=await request('/api/crm/leads','POST',{company:'Example prospect',stage:'New',campaign_id:campaign.data.campaign.id},ac);assert.equal(lead.status,201,JSON.stringify(lead.data));
@@ -105,6 +112,9 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   await stop();await start();
   assert.equal((await request('/api/ready')).status,200);
   const again=await login(a.officeKey,'a@example.test','office-test-password');
+  assert.equal((await request(wfPath,'GET',null,again)).data.workflow.title,'Postgres draft');
+  assert.equal((await request(wfPath+'?view=published','GET',null,again)).data.workflow.title,workflowDef.title);
+  assert.equal((await request(wfPath+'/history','GET',null,again)).data.publications.length,1);
   assert.equal((await request('/api/crm/shifts/policy','GET',null,again)).data.mode,'account');
   const pastShifts=await request('/api/crm/shifts','GET',null,again);assert.equal(pastShifts.data.active,null);assert.ok(pastShifts.data.history.some(s=>s.ended_at));
   assert.equal((await request('/api/crm/report','GET',null,again)).data.totals.outbound_calls,1);

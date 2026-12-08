@@ -194,6 +194,12 @@ test('Office Keys isolate clients, protect NeuTrauma workflows, and enable platf
     const clover=await req(url,'/api/platform/offices',payload('POST',{name:'Clover Official',adminName:'Clover Admin',adminEmail:'clover-admin@example.test',adminPassword:'clover-admin-password',routes:[]},platform.cookie));assert.equal(clover.status,201,JSON.stringify(clover.data));
     assert.equal((await req(url,'/api/platform/offices/'+clover.data.office.id+'/modules/clover_crm',payload('PATCH',{enabled:true},platform.cookie))).status,200);
     const creds={officeKey:clover.data.officeKey,email:'clover-admin@example.test',password:'clover-admin-password'};
+    const neutralLogin=await req(url,'/api/auth/login',payload('POST',{...creds,rememberMe:true}));
+    assert.equal(neutralLogin.status,200);assert.equal(neutralLogin.data.user.remembered,false);
+    assert.equal((await req(url,'/api/crm/shifts/policy',{headers:identity(cookie(neutralLogin))})).data.mode,'disabled');
+    // Simulate a previously migrated legacy tenant; newly created slugs must not inherit this policy.
+    const compatibilityDb=new DatabaseSync(path.join(dir,'cricket.db'));
+    compatibilityDb.prepare("INSERT INTO crm_staff_policies(office_id,mode,legacy_sessions,seed_roster_json,created_at) VALUES(?,'legacy',1,?,?)").run(clover.data.office.id,JSON.stringify(['Stefan','Leon']),new Date().toISOString());compatibilityDb.close();
     const remembered=await req(url,'/api/auth/login',payload('POST',{...creds,rememberMe:true}));
     assert.equal(remembered.status,200);assert.equal(remembered.data.user.remembered,true);
     const persistent=remembered.headers.getSetCookie().find(x=>x.startsWith('cricket_session='));assert.match(persistent,/Max-Age=2592000/);assert.match(persistent,/HttpOnly/);assert.match(persistent,/SameSite=Strict/);
