@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="analytics.css">
   <script src="session-guard.js"></script>
   <script src="presence-client.js"></script>
-  <script defer src="analytics.js"></script>
+  <script defer src="analytics.js"></script><script defer src="analytics-insights.js"></script><link rel="stylesheet" href="analytics-insights.css">
   <link rel="stylesheet" href="settings.css">
   <script defer src="settings.js"></script>
 <link rel="stylesheet" href="portrait-layout.css">
@@ -33,11 +33,21 @@
       <div class="an-hero-text">
         <div class="eyebrow">CRICKET / INSIGHTS AND REPORTING</div>
         <h1>The numbers behind the work<span class="logo-period">.</span></h1>
-        <p>Explore documented calls and agent performance with animated graphs, daily trends, and interactive filters.</p>
+        <p>Understand recorded activity across your enabled Cricket applications, with clear definitions and comparable periods.</p>
       </div>
       <button class="button button-outline small-button" id="analyticsRefresh" type="button"><span aria-hidden="true">↻</span> Refresh analytics</button>
     </section>
 
+    <section class="insights" aria-labelledby="insightsTitle">
+      <div class="insights-heading"><div><p class="eyebrow">CRICKET / INSIGHTS</p><h2 id="insightsTitle">Business overview</h2><p id="inScope">Loading reporting scope…</p></div><button type="button" id="inExport" class="button button-outline" disabled>Export report CSV</button></div>
+      <form id="inFilters" class="insights-filters"><label>From (UTC)<input id="inFrom" type="date" required></label><label>Through (UTC)<input id="inTo" type="date" required></label><label>Employee<select id="inEmployee"><option value="">Available scope</option></select></label><button type="submit" class="button">Apply filters</button></form>
+      <div class="insights-presets"><button type="button" data-insights-days="7">7 days</button><button type="button" data-insights-days="14">14 days</button><button type="button" data-insights-days="30">30 days</button><span id="inPeriod"></span></div><p id="inStatus" role="status" aria-live="polite">Loading verified data…</p>
+      <div id="inSources" class="insights-sources"></div><div id="inCards" class="insights-cards"></div>
+      <div class="insights-panel"><div class="insights-heading"><div><h3>Daily activity</h3><p>Counts only · select a day for details</p></div><label>Metric<select id="inMetric"></select></label></div><div id="inTrend" class="insights-trend"></div><p id="inDetail" role="status"></p></div>
+      <div class="insights-panel"><h3>Employee breakdown</h3><p>Individual account attribution, not named calling identities.</p><div id="inTable" class="insights-table"></div></div>
+      <details class="insights-definitions"><summary>Metric definitions & reporting limitations</summary><div id="inDefinitions"></div></details>
+    </section>
+    <h2 class="insights-legacy-title">Case documentation reports</h2><p class="an-disclaimer">Existing office-wide agent documentation report. Separate scope and filters; not included in the business overview's verified call count.</p>
     <div class="an-agent-context"><div><span class="an-agent-context-icon">▥</span><span><strong>Agent statistics</strong><small>Visible to all Cricket employees</small></span></div><span id="analyticsLiveStatus" class="an-live-status"><span class="an-online-dot"></span> Preparing dashboard…</span></div>
 
     <section class="an-filter-panel" aria-label="Reporting filters">
@@ -94,7 +104,7 @@
 
       <div class="an-report-footer"><span id="analyticsUpdatedAt">Waiting for analytics…</span><span id="analyticsPrivacyNote">Only aggregate activity is shown. Caller phone numbers and case notes are not included.</span></div>
     </section>
-    <p class="an-disclaimer">Cricket analytics workspace. The figures come from saved Cricket agent documentation records, not a connected phone provider or verified call recording system. Use fictional data only.</p>
+    <p class="an-disclaimer">Case documentation figures come from saved records, not a verified phone-provider call count. Use fictional data until production acceptance is complete.</p>
   </main>
 </body>
 </html>

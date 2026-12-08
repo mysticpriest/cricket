@@ -315,10 +315,10 @@ function route(ctx){
     assert(Number.isSafeInteger(shiftId)&&Number.isFinite(start)&&Number.isFinite(end)&&end>start&&end-start<=48*3600000&&reason.length>=8&&reason.length<=600,'Enter a completed shift, corrected times, and a reason (8–600 characters)');
     const shift=db.prepare("SELECT id FROM work_shifts WHERE id=? AND user_id=? AND office_id=? AND ended_at IS NOT NULL").get(shiftId,user.id,office);
     if(!shift)fail(404,'Your completed shift was not found');
+    const id=uid();
     db.exec('BEGIN IMMEDIATE');try{
     const existing=db.prepare("SELECT id FROM ops_shift_corrections WHERE office_id=? AND shift_id=? AND status='pending'").get(office,shiftId);
     if(existing)fail(409,'This shift already has a pending correction');
-    const id=uid();
     db.prepare("INSERT INTO ops_shift_corrections(id,office_id,shift_id,user_id,proposed_start,proposed_end,reason,created_at) VALUES(?,?,?,?,?,?,?,?)")
       .run(id,office,shiftId,user.id,start,end,reason,iso());
     for(const admin of db.prepare("SELECT id FROM users WHERE office_id=? AND role='admin'").all(office)){

@@ -20,7 +20,7 @@ const ACCESS_PATHS=Object.freeze({
   '/call-operations.html':'clover_crm','/call-operations.js':'clover_crm',
   '/flow.html':'clover_crm','/flow.js':'clover_crm','/flow.css':'clover_crm',
   '/crm.html':'clover_crm','/crm.js':'clover_crm','/crm.css':'clover_crm','/crm-import.js':'clover_crm','/crm-directory.js':'clover_crm','/crm-directory.css':'clover_crm','/client-access.html':'clover_crm','/client-access.js':'clover_crm',
-  '/analytics.html':'analytics','/analytics.js':'analytics','/analytics.css':'analytics',
+  '/analytics.html':'analytics','/analytics.js':'analytics','/analytics.css':'analytics','/analytics-insights.js':'analytics','/analytics-insights.css':'analytics',
   '/qc.html':'quality_control','/qc.js':'quality_control','/qc-insights.js':'quality_control',
   '/qc.css':'quality_control','/cases.html':'case_management','/cases.js':'case_management',
   '/inbound.html':'workflow_builder','/inbound.js':'workflow_builder','/inbound.css':'workflow_builder',

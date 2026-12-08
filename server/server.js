@@ -11,6 +11,7 @@ const { openDatabase } = require('./database');
 const customers=require('./customers');
 const { workbookXlsx } = require('./xlsx');
 const { analyticsAgents, analyticsQc } = require('./analytics');
+const insights=require('./analytics-insights');
 const {setup:setupPersonalWorkspace,route:personalWorkspaceRoute} = require('./personal-workspace');
 const {setup:setupOpsSuite,route:opsSuiteRoute,notify:opsNotify} = require('./operations-suite');
 const modules=require('./modules');
@@ -631,6 +632,10 @@ function processAPI(req, res, url) {
     return send(res,200,{events,total,limit,offset,serverTime:Date.now(),scope,actorId});
   }
 
+  if(p==='/api/analytics/insights'&&req.method==='GET'){
+    requireRole(user,'agent','qc','admin');
+    return send(res,200,insights.report(db,user,url.searchParams,key=>modules.hasForUser(db,user,key)));
+  }
   // Agent analytics are company-wide and available to all authenticated employees.
   // QC analytics are a separate, server-enforced QC/admin-only reporting scope.
   if (p === '/api/analytics/agents' && req.method === 'GET') {
@@ -1142,6 +1147,8 @@ const PAGE_ROLES = new Map([
   ['/analytics.html', ['agent', 'qc', 'admin']],
   ['/analytics.js', ['agent', 'qc', 'admin']],
   ['/analytics.css', ['agent', 'qc', 'admin']],
+  ['/analytics-insights.js', ['agent','qc','admin']],
+  ['/analytics-insights.css', ['agent','qc','admin']],
   ['/workflow-builder.html', ['admin']],
   ['/workflow-runner.html', ['agent','admin']],
   ['/team-hub.html', ['agent','qc','admin']],
