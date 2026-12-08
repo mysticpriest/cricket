@@ -196,6 +196,7 @@ todo.setup(db);
 calendar.setup(db);
 communities.setup(db);
 quality.setup(db);
+require('./coaching').setup(db);
 crm.setup(db);
 staffProfiles.setup(db);
 connect.setup(db);
@@ -969,6 +970,7 @@ function processAPI(req, res, url) {
       return send(res, 200, { user: { id: targetId, displayName } });
     });
   }
+  if(p==='/api/qc/coaching'||p.startsWith('/api/qc/coaching/'))return require('./coaching').route({p,req,res,user,db,url,send,readBody,audit});
   if(p==='/api/qc/scorecard')return quality.route({req,res,user,db,send,readBody,audit});
   if (p === '/api/qc/work-later' && req.method === 'GET') {
     requireRole(user, 'qc', 'admin');
@@ -1149,6 +1151,7 @@ const PUBLIC_FILES = new Set(['/login.html','/login.js','/login.css','/workspace
   '/office.html','/office.js','/office.css','/assets/neutrauma-logo.webp',
   '/assets/cricket-support.webp','/client.html','/client.js','/customer.css','/register.html','/register.js','/legal.html','/terms.html','/privacy.html','/refund.html','/cookies.html','/accessibility.html','/business.html','/trust.css','/privacy-ui.css','/privacy-request.html','/privacy-request.js']);
 const PAGE_ROLES = new Map([
+  ...['coaching.html','coaching.js','coaching.css'].map(x=>['/'+x,['agent','qc','admin']]),
   ...['diagnostics.html','diagnostics.js','diagnostics.css'].map(x=>['/'+x,['platform_admin']]),
   ...['identity.html','identity.js','identity.css'].map(x=>['/'+x,['agent','qc','admin','platform_admin']]),
   ...['communities.html','communities.js','communities.css'].map(x=>['/'+x,['agent','qc','admin']]),

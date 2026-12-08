@@ -16,6 +16,7 @@ const NAV=[
  ['Live Operations','operations.html','workforce',['admin']],
  ['Case archive','cases.html','case_management',['admin']],
  ['Quality Control','qc.html','quality_control',['admin','qc']],
+ ['Quality feedback','coaching.html','quality_control',STAFF],
  ['Cricket Teams','team-hub.html','team_hub',STAFF],
  ['Workforce calendar','workforce.html','workforce',STAFF],
  ['Cricket CRM','crm.html','clover_crm',OPERATORS],

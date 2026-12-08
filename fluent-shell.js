@@ -60,6 +60,7 @@
   {title:'Office workflows',href:'office-workflow.html',icon:'workflow',module:'workflow_builder',roles:['agent','admin'],template:'starter'},
   {title:'Guided workflows',href:'workflow-runner.html',icon:'workflow',module:'workflow_builder',roles:['agent','admin']},
   {title:'Quality control',href:'qc.html',icon:'qc',module:'quality_control',roles:['qc','admin']},
+  {title:'Quality feedback',href:'coaching.html',icon:'qc',module:'quality_control',roles:['agent','qc','admin']},
   {title:'Case archive',href:'cases.html',icon:'cases',module:'case_management',roles:['admin']},
   {title:'Cricket Teams',href:'team-hub.html',icon:'team',module:'team_hub'},
   {title:'Cricket Connect',href:'connect.html',icon:'video',module:'communications'},

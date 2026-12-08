@@ -132,6 +132,38 @@ test('Six operations features are tenant-isolated, role-gated and connected to c
   assert.equal(historyCard.data.reviews[0].scorecard.title,'Service quality');
   assert.equal(historyCard.data.reviews[0].scorecard.revision,1);
   assert.equal(historyCard.data.reviews[1].score,100);
+  // Coaching is an independent lifecycle attached to an immutable evaluation.
+  const feedbackPath='/api/qc/coaching';
+  const feedback=await req(url,feedbackPath,{headers:{Cookie:agent.cookie}});
+  assert.equal(feedback.status,200,JSON.stringify(feedback.data));
+  assert.equal(feedback.data.reviews.length,2);
+  const flagged=feedback.data.reviews.find(x=>x.decision==='flagged'),reviewPath=feedbackPath+'/'+flagged.id;
+  assert.equal(flagged.score,30);assert.equal(flagged.canAcknowledge,true);assert.equal(flagged.canPlan,false);
+  assert.equal((await req(url,feedbackPath+'?view=team',{headers:{Cookie:agent.cookie}})).status,403);
+  assert.equal((await req(url,feedbackPath,{headers:{Cookie:officeB.cookie}})).data.reviews.length,0);
+  assert.equal((await req(url,reviewPath,json('PATCH',{action:'acknowledge',revision:0},officeB.cookie))).status,404);
+  assert.equal((await req(url,reviewPath,json('PATCH',{action:'acknowledge',revision:0},qc.cookie))).status,403);
+  const ack=await req(url,reviewPath,json('PATCH',{action:'acknowledge',revision:0},agent.cookie));
+  assert.equal(ack.status,200);assert.ok(ack.data.review.acknowledged_at);
+  assert.equal((await req(url,reviewPath,json('PATCH',{action:'acknowledge',revision:0},agent.cookie))).status,409);
+  assert.equal((await req(url,reviewPath,json('PATCH',{action:'plan',revision:1,plan:'Review accuracy checklist',dueDate:'2099-01-01'},agent.cookie))).status,403);
+  const plan=await req(url,reviewPath,json('PATCH',{action:'plan',revision:1,plan:'Review accuracy checklist',dueDate:'2099-01-01'},qc.cookie));
+  assert.equal(plan.status,200,JSON.stringify(plan.data));assert.equal(plan.data.review.status,'open');
+  assert.equal((await req(url,reviewPath,json('PATCH',{action:'complete',revision:2,note:'Not submitted'},qc.cookie))).status,403);
+  const progress=await req(url,reviewPath,json('PATCH',{action:'submit',revision:2,note:'Practiced accuracy checklist'},agent.cookie));
+  assert.equal(progress.status,200);assert.equal(progress.data.review.status,'submitted');
+  assert.equal((await req(url,reviewPath,json('PATCH',{action:'complete',revision:3,note:'Self approval forbidden'},agent.cookie))).status,403);
+  const reopened=await req(url,reviewPath,json('PATCH',{action:'reopen',revision:3,note:'Repeat checklist practice'},qc.cookie));
+  assert.equal(reopened.status,200);assert.equal(reopened.data.review.status,'open');
+  const againProgress=await req(url,reviewPath,json('PATCH',{action:'submit',revision:4,note:'Completed additional practice'},agent.cookie));
+  assert.equal(againProgress.status,200);
+  const closed=await req(url,reviewPath,json('PATCH',{action:'complete',revision:5,note:'Improvement demonstrated'},admin.cookie));
+  assert.equal(closed.status,200);assert.equal(closed.data.review.status,'completed');assert.equal(closed.data.review.score,flagged.score);
+  const sameReview=await req(url,'/api/cases/'+caseId,{headers:{Cookie:qc.cookie}});
+  assert.equal(sameReview.data.reviews[0].score,flagged.score);
+  assert.equal(sameReview.data.reviews[0].decision,'flagged');
+  assert.equal((await req(url,feedbackPath+'?view=team',{headers:{Cookie:qc.cookie}})).data.reviews.length,2);
+
     // 2: Separate announcements, messaging + notifications.
   const ann=await req(url,'/api/ops/team/announcements',json('POST',{
    title:'Office demonstration update',body:'Only Suite employees should receive this notice.'
