@@ -5,6 +5,7 @@ const modules=require('./modules');
 const STAFF=['agent','qc','admin'],OPERATORS=['agent','admin'];
 const NAV=[
  ['Overview','index.html',null,STAFF],
+ ['Account security','identity.html',null,STAFF],
  ['Analytics','analytics.html','analytics',STAFF],
  ['Inbound','inbound.html','workflow_builder',OPERATORS,'neutrauma'],
  ['Outbound','outbound.html','workflow_builder',OPERATORS,'neutrauma'],

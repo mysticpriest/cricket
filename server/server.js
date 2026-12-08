@@ -14,6 +14,7 @@ const lists=require('./lists');
 const cloud=require('./cloud');
 const teams=require('./teams');
 const access=require('./access');
+const identity=require('./identity');
 const todo=require('./todo');
 const calendar=require('./calendar');
 const communities=require('./communities');
@@ -219,6 +220,7 @@ CREATE TABLE IF NOT EXISTS platform_audit(
 );
 `);
 customers.setup(db);
+identity.setup(db);
 require('./manual-billing').setup(db);
 const PLATFORM_COOKIE='cricket_platform_session';
 function now() { return new Date().toISOString(); }
@@ -381,9 +383,11 @@ function setOfficeCookie(token){
 function clearOfficeCookie(){
   return `${OFFICE_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${COOKIE_SECURE?'; Secure':''}`;
 }
+function pruneAttempts(map,time){if(map.size<10000)return;for(const [key,value] of map)if(time-value.start>15*60000)map.delete(key);if(map.size>=10000)err(429,'Too many authentication attempts. Try again later.');}
 function rateOffice(req){
   const ip=req.socket.remoteAddress||'unknown';
   const nowMs=Date.now();
+  if(!officeAttempts.has(ip))pruneAttempts(officeAttempts,nowMs);
   const entry=officeAttempts.get(ip)||{count:0,start:nowMs};
   if(nowMs-entry.start>15*60*1000){entry.count=0;entry.start=nowMs;}
   if(entry.count>=30)err(429,'Too many office key attempts. Try again later.');
@@ -391,6 +395,7 @@ function rateOffice(req){
 }
 function rateCheck(email) {
   const key = email.toLowerCase(); const time = Date.now();
+  if(!loginAttempts.has(key))pruneAttempts(loginAttempts,time);
   const existing = loginAttempts.get(key) || { n: 0, start: time };
   if (time - existing.start > 15 * 60000) { existing.n = 0; existing.start = time; }
   if (existing.n >= 8) err(429, 'Too many attempts. Try again later.');
@@ -456,6 +461,12 @@ function processAPI(req, res, url) {
   const user = currentUser(req,touch)||currentPlatform(req,touch);
   if (p === '/api/health' && req.method === 'GET') return send(res, 200, { ok: true, mode: SECURE?'production':'development' });
   if (p === '/api/auth/me' && req.method === 'GET') return send(res, 200, { user });
+  if(p.startsWith('/api/identity/')){
+    requireRole(user,'agent','qc','admin','platform_admin');
+    const platform=user.role==='platform_admin',raw=platform?platformCookie(req):parseCookie(req);
+    const revalidate=()=>platform?currentPlatform(req,false):currentUser(req,false);
+    return identity.route({p,req,res,user,db,send,readBody,audit,current:tokenHash(raw),revalidate,policy:{idleMs:platform?SESSION_IDLE_MS:user.office.idleMs,rememberAllowed:!platform&&user.office.idleMs===EMPLOYEE_SESSION_MS},clearCookies:[clearCookie(),clearPlatformCookie(),clearOfficeCookie()]});
+  }
   if(p==='/api/subscription/suites'||/^\/api\/platform\/offices\/\d+\/suites$/.test(p))return suites.route({p,req,res,user,db,send,readBody,onAccessChange:officeId=>connect.disconnectOffice(officeId)});
   // Tenant entitlements are enforced before any module API is invoked.
   if(p==='/api/modules/me'||p==='/api/platform/modules'||
@@ -702,7 +713,7 @@ function processAPI(req, res, url) {
     if(!scope)err(401,'Enter your Office Key before signing in');
     if(scope==='platform'){
       const account=db.prepare('SELECT * FROM platform_admins WHERE email=?').get(email);
-      if(!account||typeof password!=='string'||!verifyPassword(password,account.password_hash))
+      if(!account||typeof password!=='string'||password.length>128||!verifyPassword(password,account.password_hash))
         err(401,'Incorrect office or employee credentials');
       db.prepare('DELETE FROM platform_sessions WHERE expires_at<? OR last_active_at<?')
         .run(Date.now(),Date.now()-SESSION_IDLE_MS);
@@ -1133,6 +1144,7 @@ const PUBLIC_FILES = new Set(['/login.html','/login.js','/login.css','/workspace
   '/office.html','/office.js','/office.css','/assets/neutrauma-logo.webp',
   '/assets/cricket-support.webp','/client.html','/client.js','/customer.css','/register.html','/register.js','/legal.html','/terms.html','/privacy.html','/refund.html','/cookies.html','/accessibility.html','/business.html','/trust.css','/privacy-ui.css','/privacy-request.html','/privacy-request.js']);
 const PAGE_ROLES = new Map([
+  ...['identity.html','identity.js','identity.css'].map(x=>['/'+x,['agent','qc','admin','platform_admin']]),
   ...['communities.html','communities.js','communities.css'].map(x=>['/'+x,['agent','qc','admin']]),
   ...['calendar.html','calendar.js','calendar.css'].map(x=>['/'+x,['agent','qc','admin']]),
   ...['todo.html','todo.js','todo.css'].map(x=>['/'+x,['agent','qc','admin']]),

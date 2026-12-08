@@ -7,6 +7,7 @@ const passwordInput=document.querySelector('#password');
 const profileField=document.querySelector('#profileField'),profileInput=document.querySelector('#profileId');
 function resetProfile(){profileField.hidden=true;profileInput.replaceChildren();}emailInput.addEventListener('input',resetProfile);passwordInput.addEventListener('input',resetProfile);
 const nextAllowed={
+  'identity.html':['agent','qc','admin','platform_admin'],
   'index.html':['agent','qc','admin'],
   'crm.html':['agent','admin'],
   'flow.html':['agent','admin'],
@@ -64,7 +65,7 @@ function applyClientBrand(result){
 }
 function goToAuthorizedDestination(user){
   if(!user||!user.role)throw Error('Employee account could not be verified.');
-  if(user.role==='platform_admin'){location.replace('platform.html');return;}
+  if(user.role==='platform_admin'){location.replace(destination==='identity.html'?'identity.html':'platform.html');return;}
   const safe=nextAllowed[destination].includes(user.role)?destination:'index.html';
   location.replace(user.office?.workflowTemplate==='starter'&&safe==='inbound.html'
     ?'office-workflow.html':safe);

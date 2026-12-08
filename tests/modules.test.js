@@ -171,6 +171,25 @@ test('Modular subscriptions isolate offices, preserve existing access and enforc
     assert.equal((await http(origin,'/api/subscription/suites',headers(employee))).status,403);
     assert.equal((await http(origin,suitePath,json('PUT',{...allocation,revision:1,mode:'pilot'},platform))).status,403);
     assert.equal((await http(origin,'/api/ops/team',headers(client))).status,200,'Draft suite must not change legacy access');
+    // Identity session inventory, isolation, revocation and password lifecycle.
+    const second=await login(origin,create.data.officeKey,'seat-allowed@example.test','seat-cap-strong-password');
+    const inventory=await http(origin,'/api/identity/sessions',headers(second));
+    assert.equal(inventory.status,200,JSON.stringify(inventory.data));
+    assert.equal(inventory.data.activeCount,2);
+    assert.equal(inventory.data.sessions.filter(s=>s.current).length,1);
+    assert.ok(inventory.data.sessions.every(s=>!Object.hasOwn(s,'token_hash')));
+    const other=inventory.data.sessions.find(s=>!s.current);
+    assert.equal((await http(origin,'/api/identity/sessions/revoke',json('POST',{action:'one',id:other.id},client))).status,404);
+    assert.equal((await http(origin,'/api/identity/sessions/revoke',json('POST',{action:'one',id:other.id},second))).status,200);
+    assert.equal((await http(origin,'/api/identity/sessions',headers(employee))).status,401);
+    assert.equal((await http(origin,'/api/identity/sessions',headers(second))).data.activeCount,1);
+    assert.equal((await http(origin,'/api/identity/password',json('POST',{currentPassword:'wrong-password',newPassword:'replacement-test-password'},second))).status,401);
+    const changed=await http(origin,'/api/identity/password',json('POST',{currentPassword:'seat-cap-strong-password',newPassword:'replacement-test-password'},second));
+    assert.equal(changed.status,200,JSON.stringify(changed.data));
+    assert.equal((await http(origin,'/api/identity/sessions',headers(second))).status,401);
+    const updatedEmployee=await login(origin,create.data.officeKey,'seat-allowed@example.test','replacement-test-password');
+    assert.equal((await http(origin,'/api/identity/sessions',headers(updatedEmployee))).status,200);
+    assert.equal((await http(origin,'/api/identity/sessions',headers(platform))).status,200);
     const summary=await http(origin,'/api/platform/offices/'+id+'/modules',headers(platform));
     assert.equal(summary.data.seats.used,2);
     assert.equal(summary.data.seats.limit,2);

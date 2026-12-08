@@ -42,6 +42,7 @@
    return node;
  }
  const moduleItems=[
+  {title:'Account security',href:'identity.html',icon:'settings',roles:['agent','qc','admin']},
   {title:'Cricket Communities',href:'communities.html',icon:'cases',module:'communities',roles:['agent','qc','admin']},
   {title:'Cricket Calendar',href:'calendar.html',icon:'cases',module:'calendar',roles:['agent','qc','admin']},
   {title:'Cricket To-Do',href:'todo.html',icon:'cases',module:'todo',roles:['agent','qc','admin']},
@@ -133,7 +134,7 @@
    const status=document.createElement('p');status.className='crk-nav-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
    menu.append(description,search,status);
    const options=user.role==='platform_admin'
-     ? [{title:'Platform administration',href:'platform.html',icon:'apps'}]
+     ? [{title:'Platform administration',href:'platform.html',icon:'apps'},{title:'Account security',href:'identity.html',icon:'settings'}]
      :moduleItems.filter(item=>{
        if(item.roles&&!item.roles.includes(user.role))return false;
        if(item.template&&item.template!==user.office?.workflowTemplate)return false;
