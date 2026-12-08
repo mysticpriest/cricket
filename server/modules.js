@@ -3,7 +3,7 @@
 // not charges or subscriptions. No payment processor is connected.
 const suites=require('./suites');
 const CATALOG=Object.freeze([
-  {key:'clover_crm',name:'Clover CRM',description:'Office-scoped sales pipeline and outbound activity (staging preview)',status:'available',priceUsd:null,unit:'office'},
+  {key:'clover_crm',name:'Cricket CRM',description:'Office-scoped sales pipeline and outbound activity (staging preview)',status:'available',priceUsd:null,unit:'office'},
   {key:'workflow_builder',name:'Workflow Builder',description:'Inbound, outbound and guided workflows (requires Case Management)',status:'available',priceUsd:400,unit:'office'},
   {key:'quality_control',name:'Quality Control',description:'Review queues, scorecards and coaching (requires Case Management)',status:'available',priceUsd:300,unit:'office'},
   {key:'case_management',name:'Case Management',description:'Office-scoped case records and archive',status:'available',priceUsd:null,unit:'office'},
@@ -19,7 +19,7 @@ const ACCESS_PATHS=Object.freeze({
   '/call-assist.js':'clover_crm',
   '/call-operations.html':'clover_crm','/call-operations.js':'clover_crm',
   '/flow.html':'clover_crm','/flow.js':'clover_crm','/flow.css':'clover_crm',
-  '/crm.html':'clover_crm','/crm.js':'clover_crm','/crm.css':'clover_crm','/crm-import.js':'clover_crm','/client-access.html':'clover_crm','/client-access.js':'clover_crm',
+  '/crm.html':'clover_crm','/crm.js':'clover_crm','/crm.css':'clover_crm','/crm-import.js':'clover_crm','/crm-directory.js':'clover_crm','/crm-directory.css':'clover_crm','/client-access.html':'clover_crm','/client-access.js':'clover_crm',
   '/analytics.html':'analytics','/analytics.js':'analytics','/analytics.css':'analytics',
   '/qc.html':'quality_control','/qc.js':'quality_control','/qc-insights.js':'quality_control',
   '/qc.css':'quality_control','/cases.html':'case_management','/cases.js':'case_management',

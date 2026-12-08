@@ -1,6 +1,7 @@
 'use strict';
 const {randomUUID}=require('node:crypto');
 const outreach=require('./crm-outreach');
+const directory=require('./crm-directory');
 const appointments=require('./crm-appointments');
 const salesLists=require('./crm-sales-lists');
 const quo=require('./crm-quo');
@@ -32,7 +33,7 @@ CREATE INDEX IF NOT EXISTS idx_clover_crm_campaigns_office ON clover_crm_campaig
  // Existing records remain unassigned until explicitly linked. Never infer identity from a name.
  for(const table of ['clover_crm_leads','clover_crm_activity'])if(!db.prepare('PRAGMA table_info('+table+')').all().some(c=>c.name==='campaign_id'))db.exec('ALTER TABLE '+table+' ADD COLUMN campaign_id TEXT REFERENCES clover_crm_campaigns(id)');
  db.exec('CREATE INDEX IF NOT EXISTS idx_crm_lead_campaign ON clover_crm_leads(office_id,campaign_id); CREATE INDEX IF NOT EXISTS idx_crm_activity_campaign ON clover_crm_activity(office_id,campaign_id,created_at)');
- outreach.setup(db);appointments.setup(db);salesLists.setup(db);quo.setup(db);require('./crm-call-operations').setup(db);
+ outreach.setup(db);directory.setup(db);appointments.setup(db);salesLists.setup(db);quo.setup(db);require('./crm-call-operations').setup(db);
 }
 function lead(db,office,id){const row=db.prepare('SELECT * FROM clover_crm_leads WHERE office_id=? AND id=?').get(office,id);if(!row)fail(404,'Lead not found');return row;}
 function admin(user){if(user.role!=='admin')fail(403,'CRM administrator access required');}
@@ -65,6 +66,7 @@ function clientRoutes({p,req,res,user,db,send,readBody,audit,office}){
 }
 function route({p,req,res,url,user,db,send,readBody,audit}){
  const office=staff(user),verb=req.method;
+ if(p==='/api/crm/directory'||p.startsWith('/api/crm/directory/'))return directory.route({p,req,res,url,user,office,db,send,readBody,audit});
  if(p==='/api/crm/operations'||p.startsWith('/api/crm/operations/'))return require('./crm-call-operations').route({p,req,res,user,office,db,send,readBody,audit});
  if(p==='/api/crm/shifts'||p==='/api/crm/shifts/current')return require('./crm-staff-shifts').route({p,req,res,user,office,db,send,readBody,audit});
  if(p.startsWith('/api/crm/quo/'))return quo.route({p,req,res,url,user,office,db,send,readBody,audit});
