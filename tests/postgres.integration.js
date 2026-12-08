@@ -253,6 +253,15 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   assert.equal((await request(docPath+'/shares','PUT',{recipientId:peerId,enabled:false},ac)).status,200);
   assert.equal((await request(docPath,'GET',null,peerCookie)).status,404);
   assert.equal((await fetch(base+docPath+'/docx',{headers:{Cookie:peerCookie}})).status,404);
+  const formattedDoc=await request(docsPath,'POST',{title:'Synthetic formatted',body:'# Header\n**Bold**',format:'formatted'},ac);assert.equal(formattedDoc.status,201,JSON.stringify(formattedDoc.data));const formattedPath=docsPath+'/'+formattedDoc.data.document.id;
+  assert.equal((await request(formattedPath,'GET',null,ac)).data.document.format,'formatted');assert.equal((await request(formattedPath,'PUT',{title:'Synthetic formatted',body:'# Header\n**Bold**',format:'plain',revision:1},ac)).data.document.revision,2);
+  assert.equal((await request(formattedPath+'/restore','POST',{revision:2,sourceRevision:1},ac)).data.document.format,'formatted');
+  const conditionalDef={action:'save',title:'Synthetic conditional',description:'',questions:[{label:'Help?',type:'choice',required:true,options:['Yes','No']},{label:'Details',type:'text',required:true,condition:{question:0,equals:'Yes'}}]};
+  const conditional=await request(formsPath,'POST',conditionalDef,ac);assert.equal(conditional.status,201,JSON.stringify(conditional.data));const conditionalPath=formsPath+'/'+conditional.data.form.id;
+  assert.equal((await request(conditionalPath,'PUT',{action:'publish',revision:1},ac)).status,200);
+  assert.equal((await request(conditionalPath+'/submit','POST',{revision:2,answers:['No','Hidden']},ac)).status,400);
+  assert.equal((await request(conditionalPath+'/submit','POST',{revision:2,answers:['No',null]},ac)).status,200);
+  const conditionalReport=await request(conditionalPath+'/results?revision=2','GET',null,ac);assert.equal(conditionalReport.data.summaries[1].eligible,0);assert.equal(conditionalReport.data.summaries[1].skipped,1);
   await stop();await start();
   assert.equal((await request('/api/ready')).status,200);
   const again=await login(a.officeKey,'a@example.test','office-test-password');
@@ -262,6 +271,7 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   assert.equal((await request(docPath,'GET',null,again)).data.document.body,'Original content');assert.equal((await request(docPath+'/versions','GET',null,again)).data.versions.length,3);
   assert.equal((await request(formPath+'/results?revision=2','GET',null,again)).data.rows.length,1);assert.equal((await request(formPath,'GET',null,again)).data.form.title,'Synthetic survey');assert.equal((await request(formPath,'PUT',{action:'close',revision:3},again)).status,200);assert.equal((await request(formPath,'GET',null,again)).status,404);
   assert.equal((await request(workbookPath+'/'+exportSummary.data.workbook.id,'GET',null,again)).status,200);
+  assert.equal((await request(formattedPath,'GET',null,again)).data.document.format,'formatted');assert.equal((await request(conditionalPath+'/results?revision=2','GET',null,again)).data.summaries[1].skipped,1);
   const persistedAuto=await request(autoPath,'GET',null,again);assert.equal(persistedAuto.data.rules[0].revision,2);assert.equal(persistedAuto.data.runs.length,1);assert.equal(persistedAuto.data.runs[0].tasks.length,2);
   assert.equal((await request(autoURL+'/run','POST',runBody,again)).data.run.replayed,true);
   assert.equal((await request(brandPath,'GET',null,again)).data.branding.name,'Synthetic workspace');

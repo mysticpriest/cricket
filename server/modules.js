@@ -28,7 +28,7 @@ const ACCESS_PATHS=Object.freeze({
   '/automate.html':'todo','/automate.js':'todo','/automate.css':'todo',
   '/todo.html':'todo','/todo.js':'todo','/todo.css':'todo',
   '/cloud.html':'cloud','/cloud.js':'cloud','/cloud.css':'cloud',
-  '/lists.html':'lists','/lists.js':'lists','/lists.css':'lists','/lists-engine.js':'lists','/lists-import.js':'lists',
+  '/lists.html':'lists','/lists.js':'lists','/lists.css':'lists','/lists-engine.js':'lists','/lists-import.js':'lists','/lists-analysis.js':'lists',
   '/shift-tracker.html':'clover_crm','/shift-tracker.js':'clover_crm',
   '/call-assist.js':'clover_crm',
   '/call-operations.html':'clover_crm','/call-operations.js':'clover_crm',

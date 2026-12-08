@@ -1180,7 +1180,7 @@ const PAGE_ROLES = new Map([
   ...['calendar.html','calendar.js','calendar.css'].map(x=>['/'+x,['agent','qc','admin']]),
   ...['todo.html','todo.js','todo.css'].map(x=>['/'+x,['agent','qc','admin']]),
   ...['cloud.html','cloud.js','cloud.css'].map(x=>['/'+x,['agent','qc','admin']]),
-  ...['lists.html','lists.js','lists.css','lists-engine.js','lists-import.js'].map(x=>['/'+x,['agent','qc','admin']]),
+  ...['lists.html','lists.js','lists.css','lists-engine.js','lists-import.js','lists-analysis.js'].map(x=>['/'+x,['agent','qc','admin']]),
   ['/billing-admin.html',['platform_admin']],['/billing-admin.js',['platform_admin']],['/billing.html',['admin']],['/billing.js',['admin']],
   ['/privacy-admin.html',['platform_admin']],['/privacy-admin.js',['platform_admin']],
   ['/customer-admin.html',['platform_admin']],['/customer-admin.js',['platform_admin']],['/client-access.html',['admin']],['/client-access.js',['admin']],
