@@ -325,4 +325,4 @@ function route(ctx){
   }
   fail(404,'Operations endpoint not found');
 }
-module.exports={setup,route,notify};
+module.exports={setup,route,notify,automaticNotifications};

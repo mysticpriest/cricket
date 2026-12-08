@@ -4,6 +4,8 @@ const fail=(status,message)=>{throw Object.assign(Error(message),{status});};
 const META=Object.freeze({
  'workspace.html':['Workspace','home','Your unified app directory and daily priorities.'],
  'index.html':['Workspace','dashboard','Your existing customizable operations dashboard.'],
+ 'spotlight.html':['Workspace','dashboard','Find authorized records and applications.'],
+ 'notifications.html':['Workspace','chat','Unread notices and outstanding actions.'],
  'identity.html':['Administration','shield','Manage your password and sign-in sessions.'],
  'lists.html':['Office','table','Create workbooks, calculate and import data.'],
  'cloud.html':['Office','cloud','Limited file storage and sharing preview.'],

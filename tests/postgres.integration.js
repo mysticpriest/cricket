@@ -70,6 +70,14 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   assert.equal((await request(targetPath,'GET',null,platform)).status,403);
   const qualityReport=await request('/api/analytics/insights','GET',null,ac);assert.equal(qualityReport.status,200,JSON.stringify(qualityReport.data));assert.equal(qualityReport.data.feedback.evaluations,0);
   const nav='/api/workspace/navigation';assert.equal((await request(nav)).status,401);const platformNav=await request(nav,'GET',null,platform);assert.ok(platformNav.data.apps.some(x=>x.href==='diagnostics.html'));assert.ok(!platformNav.data.apps.some(x=>x.href==='crm.html'));
+  const hubSpotlight='/api/workspace/spotlight',hubNotice='/api/workspace/inbox';
+  assert.equal((await request(hubSpotlight+'?q=Postgres')).status,401);
+  assert.equal((await request(hubNotice,'GET',null,platform)).status,403);
+  const ownSearch=await request(hubSpotlight+'?q=Postgres%20private&type=task','GET',null,ac);
+  assert.equal(ownSearch.status,200,JSON.stringify(ownSearch.data));assert.equal(ownSearch.data.groups[0].results[0].title,'Postgres private deadline');
+  assert.equal((await request(hubSpotlight+'?q=Postgres%20private&type=task','GET',null,bc)).data.total,0);
+  assert.equal((await request(hubSpotlight+'?q=%25%25&type=task','GET',null,ac)).data.total,0);
+  const ownInbox=await request(hubNotice,'GET',null,ac);assert.equal(ownInbox.status,200,JSON.stringify(ownInbox.data));assert.ok(ownInbox.data.actions.some(x=>x.href==='todo.html'));
   const home='/api/workspace/home',homeA=await request(home,'GET',null,ac);
   assert.equal(homeA.status,200,JSON.stringify(homeA.data));assert.ok(homeA.data.apps.some(x=>x.href==='todo.html'));
   assert.equal((await request(home,'GET',null,platform)).status,403);
@@ -154,7 +162,7 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   const again=await login(a.officeKey,'a@example.test','office-test-password');
   assert.deepEqual((await request(home,'GET',null,again)).data.preferences,{revision:1,pinned:['todo.html','crm.html'],density:'compact'});
   assert.equal((await request('/api/platform/offices/'+a.office.id+'/modules/todo','PATCH',{enabled:false},platform)).status,200);
-  const restrictedHome=await request(home,'GET',null,again);assert.equal(restrictedHome.data.tasks,null);assert.ok(!restrictedHome.data.apps.some(x=>x.href==='todo.html'));assert.deepEqual(restrictedHome.data.preferences.pinned,['crm.html']);const restrictedNav=await request(nav,'GET',null,again);assert.deepEqual(restrictedNav.data.pinned,['crm.html']);assert.ok(!restrictedNav.data.apps.some(x=>x.href==='todo.html'));
+  const restrictedHome=await request(home,'GET',null,again);assert.equal(restrictedHome.data.tasks,null);assert.ok(!restrictedHome.data.apps.some(x=>x.href==='todo.html'));assert.deepEqual(restrictedHome.data.preferences.pinned,['crm.html']);assert.equal((await request(hubSpotlight+'?q=Postgres&type=task','GET',null,again)).data.total,0);assert.ok(!(await request(hubNotice,'GET',null,again)).data.actions.some(x=>x.href==='todo.html'));const restrictedNav=await request(nav,'GET',null,again);assert.deepEqual(restrictedNav.data.pinned,['crm.html']);assert.ok(!restrictedNav.data.apps.some(x=>x.href==='todo.html'));
   assert.equal((await request('/api/platform/offices/'+a.office.id+'/modules/todo','PATCH',{enabled:true},platform)).status,200);
   const restoredAccount=await request('/api/client/login','POST',{mode:'account',...renewed});assert.equal(restoredAccount.status,200);
   assert.equal((await request('/api/client/requests','GET',null,restoredAccount.cookie)).data.requests.length,1);

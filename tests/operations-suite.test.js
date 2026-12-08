@@ -251,9 +251,23 @@ test('Six operations features are tenant-isolated, role-gated and connected to c
   const officeId=admin.user.office.id,changeModule=(key,enabled)=>req(url,'/api/platform/offices/'+officeId+'/modules/'+key,json('PATCH',{enabled},platform.cookie));
   const beforeDisable=await req(url,'/api/ops/notifications',{headers:{Cookie:agent.cookie}});
   const scheduleNotice=beforeDisable.data.notifications.find(x=>x.type==='schedule');
+  const hubInbox='/api/workspace/inbox',hubSearch='/api/workspace/spotlight';
+  const inboxAgent=await req(url,hubInbox,{headers:{Cookie:agent.cookie}});assert.equal(inboxAgent.status,200,JSON.stringify(inboxAgent.data));assert.ok(inboxAgent.data.notifications.some(x=>x.id===scheduleNotice.id));
+  assert.equal((await req(url,hubInbox+'/read',json('POST',{ids:[scheduleNotice.id],read:true},officeB.cookie))).status,404);
+  assert.equal((await req(url,hubInbox+'/read',json('POST',{ids:[scheduleNotice.id,scheduleNotice.id],read:true},agent.cookie))).status,400);
+  assert.equal((await req(url,hubInbox+'/read',json('POST',{ids:[scheduleNotice.id,'00000000-0000-4000-8000-000000000099'],read:true},agent.cookie))).status,404);
+  assert.equal((await req(url,hubInbox+'/read',json('POST',{ids:[scheduleNotice.id],read:true},agent.cookie))).status,200);
+  assert.ok((await req(url,hubInbox+'?state=read&type=schedule',{headers:{Cookie:agent.cookie}})).data.notifications.some(x=>x.id===scheduleNotice.id));
+  assert.equal((await req(url,hubInbox+'/read',json('POST',{ids:[scheduleNotice.id],read:false},agent.cookie))).status,200);
+  assert.ok((await req(url,hubInbox+'?state=unread&type=schedule',{headers:{Cookie:agent.cookie}})).data.notifications.some(x=>x.id===scheduleNotice.id));
+  assert.ok((await req(url,hubSearch+'?q=billing&type=workflow',{headers:{Cookie:agent.cookie}})).data.total>0);
+  assert.equal((await req(url,hubSearch+'?q=billing&type=workflow',{headers:{Cookie:officeB.cookie}})).data.total,0);
+
   assert.ok(scheduleNotice);
   assert.equal((await changeModule('workforce',false)).status,200);
   const hidden=await req(url,'/api/ops/notifications',{headers:{Cookie:agent.cookie}});
+  assert.equal((await req(url,hubInbox+'/read',json('POST',{ids:[scheduleNotice.id],read:true},agent.cookie))).status,404);
+  assert.ok(!(await req(url,hubInbox,{headers:{Cookie:agent.cookie}})).data.notifications.some(x=>x.id===scheduleNotice.id));
   assert.ok(hidden.data.notifications.every(x=>!['schedule','correction'].includes(x.type)));
   assert.equal(hidden.data.unread,hidden.data.notifications.filter(x=>!x.readAt).length);
   assert.equal((await req(url,'/api/ops/notifications/'+scheduleNotice.id+'/read',json('POST',{},agent.cookie))).status,404);

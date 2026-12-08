@@ -7,7 +7,7 @@ const ROOT=path.resolve(__dirname,'..');
 const read=name=>fs.readFileSync(path.join(ROOT,name),'utf8');
 test('Cricket Connect notifications are enabled across subscribed app pages only',()=>{
  const shell=read('fluent-shell.js');
- assert.match(shell,/available\.communications===true/);
+ assert.match(shell,/navigation\.confirmed&&navigation\.options\.some\(x=>x\.href==='connect\.html'\)/);
  assert.match(shell,/void startConnectAlerts\(\)/);
  assert.match(shell,/await loadScript\('connect-alerts\.js'\)/);
  assert.match(shell,/page!=='connect\.html'/,'Connect owns its own signaling stream');

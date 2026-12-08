@@ -1,0 +1,8 @@
+# Cricket Notification Center and Spotlight
+Two authenticated workspace pages, linked in Workspace and Navigator. Ctrl/Cmd+K from Workspace opens Spotlight. 
+## Notifications
+Shared saved notice history, latest 80 matching rows, unread/read/source filters, explicit refresh, unread count across permitted sources, atomic read/unread updates for 1–80 visible references. Existing generator and read state reused. Separate live action counts for due tasks, pending upcoming invitations (UTC day), unacknowledged received evaluations, open coaching and unread Connect messages. Reading a notice does not complete any source action. No real-time unified badge, new delivery service, background scheduler, snooze or complete historical pagination. Existing reminder/schedule snapshots can remain after source changes.
+## Spotlight
+2–80 characters, literal escaped wildcards, eight matches per source, application/title search; personal tasks/workbooks/reminders, owned/shared Cloud metadata, visible calendar events, authorized CRM contacts, published workflows, case references. Most results open source app, not exact record; workflows retain existing deep links. No indexing, full-text file/message search, persisted query history or AI. Load testing remains necessary.
+## Verification
+Correct previous stale Connect test assertion; previous PostgreSQL and backup tests passed. Added SQLite and PostgreSQL search, tenant isolation, module denial and inbox read-state tests. No production data or credentials changed directly. Demo provisioning, manual browser validation, desktop acceptance and payment activation remain outstanding.

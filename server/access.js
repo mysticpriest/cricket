@@ -6,6 +6,8 @@ const STAFF=['agent','qc','admin'],OPERATORS=['agent','admin'];
 const NAV=[
  ['Cricket Workspace','workspace.html',null,STAFF],
  ['Overview','index.html',null,STAFF],
+ ['Cricket Spotlight','spotlight.html',null,STAFF],
+ ['Notification Center','notifications.html',null,STAFF],
  ['Account security','identity.html',null,STAFF],
  ['Analytics','analytics.html','analytics',STAFF],
  ['Inbound','inbound.html','workflow_builder',OPERATORS,'neutrauma'],
