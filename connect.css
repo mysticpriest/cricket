@@ -179,3 +179,6 @@
 }
 @media(max-width:400px){.connect-top .logo{font-size:17px}.connect-top .logo-mark{width:30px;height:30px}}
 @media(prefers-reduced-motion:reduce){.connect-app *{transition:none!important;scroll-behavior:auto!important}}
+
+/* Connect inbox controls */
+.co-inbox-filters{display:flex;gap:6px;margin:0 17px 12px;flex-wrap:wrap}.co-inbox-filters button,.co-history-search button{border:1px solid #cbdadd;background:white;color:#344853;border-radius:6px;padding:7px 10px;font-size:11px;cursor:pointer}.co-inbox-filters button[aria-pressed=true]{background:#d8eae8;border-color:#9fc5c6;color:#176b73;font-weight:650}.co-unread-count{border-radius:12px;background:#176b73;color:white;font-size:10px;padding:3px 7px;align-self:center;flex:none}.co-history-search{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:9px 16px;border-bottom:1px solid #dce5e8}.co-history-search input{min-width:120px;flex:1;border:1px solid #cbdadd;padding:8px;border-radius:6px;font:inherit;font-size:12px}.co-history-search span{font-size:11px;color:#526671}.co-history-search[hidden]{display:none!important}.connect-person-meta small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.connect-person-meta{min-width:0;flex:1}.co-history-search :is(input,button):focus-visible,.co-inbox-filters button:focus-visible{outline:2px solid #176b73;outline-offset:2px}

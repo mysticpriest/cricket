@@ -135,6 +135,28 @@ test('Connect: tenant isolation, optional subscription, private messages and liv
   assert.equal((await http(base,'/api/connect/messages','POST',{recipientId:agentId,body:'x'},agent)).status,400);
   assert.equal((await http(base,'/api/connect/messages','POST',{recipientId:adminId,body:'z'.repeat(2001)},agent)).status,400);
 
+  // Persistent unread counts, scoped read receipts, literal history search and retry keys.
+  const unread=await http(base,'/api/connect/unread','GET',undefined,agent);
+  assert.equal(unread.body.unread.find(x=>x.peer===adminId).n,1);
+  const msgId=created.body.message.id;
+  assert.equal((await http(base,'/api/connect/read','POST',{peer:agentId,ids:[msgId]},admin)).status,404);
+  assert.equal((await http(base,'/api/connect/read','POST',{peer:adminId,ids:['bad']},agent)).status,400);
+  const marked=await http(base,'/api/connect/read','POST',{peer:adminId,ids:[msgId]},agent);
+  assert.equal(marked.status,200);assert.deepEqual(marked.body.unread,[]);
+  assert.equal((await http(base,'/api/connect/read','POST',{peer:adminId,ids:[msgId]},agent)).status,200);
+  const requestKey='00000000-0000-4000-8000-000000000123';
+  const payload={recipientId:agentId,body:'Progress 100%_complete',requestKey};
+  const sent=await http(base,'/api/connect/messages','POST',payload,admin);
+  assert.equal(sent.status,201);
+  const retry=await http(base,'/api/connect/messages','POST',payload,admin);
+  assert.equal(retry.status,200);assert.equal(retry.body.message.id,sent.body.message.id);
+  assert.equal((await http(base,'/api/connect/messages','POST',{...payload,body:'Changed'},admin)).status,409);
+  const search=await http(base,'/api/connect/messages?peer='+adminId+'&q='+encodeURIComponent('%_'),'GET',undefined,agent);
+  assert.equal(search.status,200);assert.equal(search.body.messages.length,1);
+  assert.equal(search.body.messages[0].id,sent.body.message.id);
+  assert.equal((await http(base,'/api/connect/unread','GET',undefined,agent)).body.unread[0].n,1);
+  assert.equal((await http(base,'/api/connect/bootstrap','GET',undefined,agent)).body.unread[0].n,1);
+
   const invited=await http(base,'/api/connect/calls','POST',{recipientId:agentId,kind:'video'},admin);
   assert.equal(invited.status,201);
   const callId=invited.body.call.id;
@@ -181,6 +203,8 @@ test('Connect: tenant isolation, optional subscription, private messages and liv
   assert.equal((await http(base,'/api/connect/messages?peer='+adminId,'GET',undefined,otherAdmin)).status,404);
   assert.equal((await http(base,'/api/connect/messages','POST',{
    recipientId:adminId,body:'Cross tenant attempt'},otherAdmin)).status,404);
+  assert.deepEqual((await http(base,'/api/connect/unread','GET',undefined,otherAdmin)).body.unread,[]);
+  assert.equal((await http(base,'/api/connect/read','POST',{peer:adminId,ids:[msgId]},otherAdmin)).status,404);
   // Disabling removes access immediately, including existing conversations.
   const disabled=await http(base,'/api/platform/offices/'+office+'/modules/communications',
    'PATCH',{enabled:false},platform);

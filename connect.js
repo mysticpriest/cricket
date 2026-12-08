@@ -4,7 +4,7 @@
  const $=id=>document.getElementById(id);
  const state={self:null,staff:[],recent:[],peer:null,stream:null,
    call:null,local:null,screen:null,pc:null,videoSender:null,remoteStream:null,
-   pendingIce:[],iceServers:[],request:0,busy:false};
+   pendingIce:[],iceServers:[],request:0,busy:false,unread:new Map(),activity:new Map(),unreadOnly:false,query:'',inboxTicket:0,connected:false,sendKey:null,callBusy:false};
  let toastTimeout=null;
  const elem=(tag,cls,text)=>{
   const e=document.createElement(tag);if(cls)e.className=cls;
@@ -22,14 +22,15 @@
  async function api(path,options={}){
   const res=await fetch(path,{credentials:'same-origin',...options});
   let body={};try{body=await res.json();}catch(_){}
-  if(!res.ok)throw Error(body.error||'Connect request failed ('+res.status+')');
+  if(!res.ok)throw Object.assign(Error(body.error||'Connect request failed ('+res.status+')'),{status:res.status});
   return body;
  }
  const json=body=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  function roster(){
   const list=$('coPeople'),query=$('coSearch').value.trim().toLowerCase();
   list.replaceChildren();
-  const filtered=state.staff.filter(x=>x.name.toLowerCase().includes(query));
+  const filtered=state.staff.filter(x=>x.name.toLowerCase().includes(query)&&(!state.unreadOnly||state.unread.get(x.id)>0)).sort((a,b)=>(state.activity.get(b.id)||0)-(state.activity.get(a.id)||0)||a.name.localeCompare(b.name));
+  $('coAll').setAttribute('aria-pressed',String(!state.unreadOnly));$('coUnread').setAttribute('aria-pressed',String(state.unreadOnly));
   $('coPeopleCount').textContent=String(filtered.length);
   if(!filtered.length){list.append(elem('p','connect-hint','No matching colleagues.'));return;}
   for(const person of filtered){
@@ -42,34 +43,40 @@
    const detail=elem('span','connect-person-meta');
    detail.append(elem('strong','',person.name),
      elem('small','',person.online?'Online · '+person.role:'Offline · '+person.role));
-   item.append(avatar,detail);
+   item.append(avatar,detail);const n=state.unread.get(person.id)||0;if(n){const badge=elem('span','co-unread-count',n>99?'99+':n);badge.setAttribute('aria-label',n+' unread messages');item.append(badge);}
    item.addEventListener('click',()=>void selectPeer(person.id));
    list.append(item);
   }
  }
  async function selectPeer(id){
-  if(!state.staff.some(x=>x.id===id))return;
-  state.peer=id;const person=state.staff.find(x=>x.id===id);
+  if(state.busy||!state.staff.some(x=>x.id===id))return;
+  if(state.peer!==id&&$('coMessage').value.trim()&&!confirm('Discard your unsent message?'))return;
+  if(state.peer!==id){$('coMessage').value='';state.sendKey=null;state.query='';$('coHistoryQuery').value='';$('coHistoryStatus').textContent='';$('coMessages').replaceChildren();}
+  state.peer=id;$('coHistorySearch').hidden=false;const person=state.staff.find(x=>x.id===id);
   $('coPeerName').textContent=person.name;
   $('coPeerAvatar').textContent=short(person.name);
   $('coPeerMeta').textContent=(person.online?'Online':'Offline')+' · '+person.role;
-  $('coAudio').disabled=false;$('coVideo').disabled=false;
-  $('coMessage').disabled=false;$('coSend').disabled=false;
+  $('coAudio').disabled=!state.connected;$('coVideo').disabled=!state.connected;
+  $('coMessage').disabled=false;$('coSend').disabled=!state.connected;
   $('coMessage').placeholder='Message '+person.name+'…';
   $('coEmpty').hidden=true;
   roster();await loadMessages(id);
  }
+ function updateInbox(d){state.unread=new Map((d.unread||[]).map(x=>[x.peer,Number(x.n)]));if(d.recent){for(const m of d.recent){const peer=m.senderId===state.self.id?m.recipientId:m.senderId;state.activity.set(peer,Math.max(state.activity.get(peer)||0,m.createdAt));}}roster();}
+ async function refreshInbox(){const ticket=++state.inboxTicket;try{const d=await api('/api/connect/unread');if(ticket===state.inboxTicket)updateInbox(d);}catch(e){if(e.status===401||e.status===403)disableConnect(e.message);}}
+ function disableConnect(message){state.stream?.close();state.connected=false;clearCall();++state.request;++state.inboxTicket;state.peer=null;state.staff=[];state.unread.clear();state.activity.clear();state.sendKey=null;$('coMessages').replaceChildren();$('coMessage').value='';$('coHistoryQuery').value='';$('coHistorySearch').hidden=true;$('coEmpty').hidden=false;$('coPeerName').textContent='Connect unavailable';$('coPeerMeta').textContent='Sign in again or check module access';for(const id of ['coSend','coAudio','coVideo','coMessage'])$(id).disabled=true;$('coConnection').textContent='Access unavailable';roster();toast(message,true);}
  async function loadMessages(id=state.peer){
   if(!id)return;
   const ticket=++state.request;
   try{
-   const result=await api('/api/connect/messages?peer='+id);
+   const query=state.query;const result=await api('/api/connect/messages?'+new URLSearchParams({peer:String(id),...(query?{q:query}:{})}));
    if(ticket!==state.request||state.peer!==id)return;
    const box=$('coMessages');box.replaceChildren();
+   $('coHistoryStatus').textContent=query?result.messages.length+' matching messages (up to 100)':'Latest 100 messages';
    if(!result.messages.length){
     const hint=elem('div','connect-chat-placeholder');
-    hint.append(elem('h2','','Start a new conversation'),
-      elem('p','','Say hello to '+peerName(id)+'. Your messages are visible only to the two of you.'));
+    hint.append(elem('h2','',query?'No matching messages':'Start a new conversation'),
+      elem('p','',query?'Try another search term.':'Say hello to '+peerName(id)+'.'));
     box.append(hint);return;
    }
    for(const item of result.messages){
@@ -81,19 +88,21 @@
     outer.append(bubble);box.append(outer);
    }
    const container=$('coChatBody');container.scrollTop=container.scrollHeight;
-  }catch(e){toast(e.message,true);}
+   if(!document.hidden&&document.hasFocus()&&state.peer===id&&ticket===state.request){const ids=(state.unread.get(id)||0)>0?result.messages.filter(m=>m.recipientId===state.self.id).map(m=>m.id):[];if(ids.length){const token=++state.inboxTicket;const d=await api('/api/connect/read',json({peer:id,ids}));if(token===state.inboxTicket)updateInbox(d);}}
+  }catch(e){if(ticket!==state.request)return;if(e.status===401||e.status===403)disableConnect(e.message);else toast(e.message,true);}
  }
  async function sendMessage(ev){
   ev.preventDefault();
-  if(!state.peer||state.busy)return;
+  if(!state.peer||state.busy||!state.connected)return;
   const input=$('coMessage'),body=input.value.trim();
   if(!body||body.length>2000)return;
-  state.busy=true;$('coSend').disabled=true;
+  const peer=state.peer;if(!state.sendKey||state.sendKey.peer!==peer||state.sendKey.body!==body)state.sendKey={peer,body,key:crypto.randomUUID()};
+  state.busy=true;$('coSend').disabled=true;input.disabled=true;
   try{
-   await api('/api/connect/messages',json({recipientId:state.peer,body}));
-   input.value='';await loadMessages();
-  }catch(e){toast(e.message,true);}
-  finally{state.busy=false;$('coSend').disabled=false;input.focus();}
+   await api('/api/connect/messages',json({recipientId:peer,body,requestKey:state.sendKey.key}));
+   state.sendKey=null;input.value='';state.activity.set(peer,Date.now());state.query='';$('coHistoryQuery').value='';await loadMessages(peer);roster();
+  }catch(e){if(e.status===401||e.status===403)disableConnect(e.message);else toast(e.message+' · Draft retained; retry when connected.',true);}
+  finally{state.busy=false;$('coSend').disabled=!state.peer||!state.connected;input.disabled=!state.peer;if(state.peer)input.focus();}
  }
  function updateCallerView(){
   const call=state.call;
@@ -237,30 +246,32 @@
   }catch(e){toast('WebRTC negotiation failed. End the call and try again.',true);}
  }
  async function startCall(kind){
-  if(!state.peer||state.call)return;
-  let local;
-  try{local=await getLocal(kind);}catch(e){toast(e.message,true);return;}
+  if(!state.peer||state.call||state.callBusy||!state.connected)return;
+  const peer=state.peer;state.callBusy=true;let local;
+  try{local=await getLocal(kind);}catch(e){state.callBusy=false;toast(e.message,true);return;}
+  if(!state.connected||state.call||state.peer!==peer){local.getTracks().forEach(t=>t.stop());state.callBusy=false;return;}
   state.local=local;
   try{
-   const result=await api('/api/connect/calls',json({recipientId:state.peer,kind}));
+   const result=await api('/api/connect/calls',json({recipientId:peer,kind}));
    state.call=result.call;updateCallerView();
    window.CricketConnectAlerts?.startDial(result.call);
-  }catch(e){stopMedia();toast(e.message,true);}
+  }catch(e){stopMedia();toast(e.message,true);}finally{state.callBusy=false;}
  }
  async function acceptCall(){
   if(!state.call||state.call.state!=='ringing')return;
   const call=state.call;
   $('coAccept').disabled=true;
   try{
-   state.local=await getLocal(call.kind);
+   const media=await getLocal(call.kind);if(state.call?.id!==call.id||state.call.state!=='ringing'||!state.connected){media.getTracks().forEach(t=>t.stop());return;}
+   state.local=media;
    makeConnection(); // Ready before the caller receives the accepted event.
    await api('/api/connect/calls/'+call.id+'/respond',json({accept:true}));
-   state.call.state='active';updateCallerView();
+   if(state.call?.id!==call.id)return;state.call.state='active';updateCallerView();
    $('coCallStatus').textContent='Waiting for the caller to connect…';
   }catch(e){
    toast(e.message,true);
    try{await api('/api/connect/calls/'+call.id+'/respond',json({accept:false}));}catch(_){}
-   clearCall();
+   if(state.call?.id===call.id)clearCall();
   }finally{$('coAccept').disabled=false;}
  }
  async function declineCall(){
@@ -294,11 +305,16 @@
  async function connectEvents(){
   if(!state.self)return;
   const es=new EventSource('/api/connect/events');
+  let disconnectTimer=null;
   state.stream=es;
-  es.onopen=()=>{$('coConnection').textContent='Live updates connected';
-    $('coConnection').parentElement.dataset.live='true';};
-  es.onerror=()=>{$('coConnection').textContent='Reconnecting to team…';
-    $('coConnection').parentElement.dataset.live='false';};
+  es.onopen=()=>{clearTimeout(disconnectTimer);disconnectTimer=null;state.connected=true;$('coConnection').textContent='Live updates connected';
+    $('coConnection').parentElement.dataset.live='true';for(const id of ['coSend','coAudio','coVideo'])$(id).disabled=!state.peer||state.busy;
+    void refreshInbox().then(()=>{if(state.peer&&state.connected)void loadMessages();});
+  };
+  es.onerror=()=>{state.connected=false;$('coConnection').textContent='Reconnecting to team…';
+    $('coConnection').parentElement.dataset.live='false';for(const id of ['coSend','coAudio','coVideo'])$(id).disabled=true;
+    if(disconnectTimer===null)disconnectTimer=setTimeout(()=>{disconnectTimer=null;if(!state.connected&&state.call){void hangup();toast('Call ended locally after signaling connection was lost.',true);}},30000);
+    void refreshInbox();};
   es.addEventListener('connect',event=>{
    let packet;try{packet=JSON.parse(event.data);}catch(_){return;}
    if(packet.type==='presence'){
@@ -308,17 +324,13 @@
    }else if(packet.type==='message'){
     window.CricketConnectAlerts?.handle(packet);
     const other=packet.from===state.self.id?packet.to:packet.from;
-    if(other===state.peer)void loadMessages(other);
-    else if(packet.from!==state.self.id)toast('New message from '+peerName(packet.from));
+    state.activity.set(other,Date.now());void refreshInbox().then(()=>{if(other===state.peer&&state.connected)void loadMessages(other);});
+    if(other!==state.peer&&packet.from!==state.self.id)toast('New message from '+peerName(packet.from));
    }else if(packet.type==='call')void callEvent(packet);
    else if(packet.type==='signal')void onSignal(packet);
    else if(packet.type==='disabled'){
     window.CricketConnectAlerts?.handle(packet);
-    clearCall();state.stream?.close();
-    $('coMessage').disabled=true;$('coSend').disabled=true;
-    $('coAudio').disabled=true;$('coVideo').disabled=true;
-    $('coConnection').textContent='Connect disabled for this organization';
-    toast('The organization administrator disabled Cricket Connect.',true);
+    disableConnect('The organization administrator disabled Cricket Connect.');
    }
   });
  }
@@ -352,24 +364,27 @@
   if(!navigator.mediaDevices?.getDisplayMedia||!window.isSecureContext){
    toast('Screen sharing requires HTTPS or localhost.',true);return;
   }
+  const callId=state.call?.id,sender=state.videoSender;let granted=null;
   try{
    // Browser permission is requested only from this explicit click.
-   const stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+   const stream=granted=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+   if(state.call?.id!==callId||state.videoSender!==sender||state.screen){stream.getTracks().forEach(t=>t.stop());return;}
    const track=stream.getVideoTracks()[0];
    if(!track){stream.getTracks().forEach(t=>t.stop());return;}
-   await state.videoSender.replaceTrack(track);
+   await sender.replaceTrack(track);
+   if(state.call?.id!==callId||state.videoSender!==sender){stream.getTracks().forEach(t=>t.stop());return;}
    state.screen=stream;
    $('coLocal').srcObject=stream;$('coLocal').hidden=false;
    $('coLocal').play().catch(()=>{});
    $('coShare').textContent='Stop sharing';$('coShare').setAttribute('aria-pressed','true');
    track.addEventListener('ended',()=>{if(state.screen===stream)void stopSharing();},{once:true});
-  }catch(e){toast('Screen sharing cancelled or unavailable.',true);}
+  }catch(e){if(granted&&state.screen!==granted)granted.getTracks().forEach(t=>t.stop());toast('Screen sharing cancelled or unavailable.',true);}
  }
  async function init(){
   try{
    const boot=await api('/api/connect/bootstrap');
    state.self=boot.self;state.staff=boot.staff;state.recent=boot.recent||[];
-   state.iceServers=boot.iceServers||[];
+   state.iceServers=boot.iceServers||[];updateInbox(boot);
    $('coOffice').textContent=boot.office.name+' · '+boot.staff.length+' colleagues';
    roster();
    if(boot.call){
@@ -389,6 +404,11 @@
  }
  function wire(){
   $('coSearch').addEventListener('input',roster);
+  button('coAll',()=>{state.unreadOnly=false;roster();});button('coUnread',()=>{state.unreadOnly=true;roster();});
+  $('coHistorySearch').addEventListener('submit',ev=>{ev.preventDefault();state.query=$('coHistoryQuery').value.trim();void loadMessages();});button('coHistoryClear',()=>{state.query='';$('coHistoryQuery').value='';void loadMessages();});
+  const syncInbox=()=>{if(state.connected&&!document.hidden)void refreshInbox().then(()=>{if(state.peer&&state.connected&&(state.unread.get(state.peer)||0)>0)void loadMessages();});};
+  window.addEventListener('focus',syncInbox);setInterval(syncInbox,20000);
+  document.addEventListener('visibilitychange',syncInbox);
   $('coMessageForm').addEventListener('submit',ev=>void sendMessage(ev));
   $('coMessage').addEventListener('keydown',ev=>{
    if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();
@@ -403,7 +423,7 @@
   button('coMute',toggleMic);button('coCamera',toggleCamera);
   button('coShare',()=>void toggleShare());
   window.addEventListener('pagehide',()=>{
-   state.stream?.close();
+   state.connected=false;state.stream?.close();
    if(state.call?.id){
     fetch('/api/connect/calls/'+state.call.id+'/hangup',{
       method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},

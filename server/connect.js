@@ -2,7 +2,7 @@
 // Cricket Connect: isolated office communication. No npm dependencies.
 // SQLite stores text messages only; signaling and presence remain in memory.
 const crypto=require('node:crypto');
-const streams=new Map(),calls=new Map(),limits=new Map();
+const streams=new Map(),calls=new Map(),limits=new Map(),accessChecks=new WeakMap();
 const roles=new Set(['agent','qc','admin']);
 const error=(status,message)=>{const e=Error(message);e.status=status;throw e;};
 const key=(office,id)=>office+':'+id;
@@ -14,6 +14,8 @@ function setup(db){
   'body TEXT NOT NULL,created_at INTEGER NOT NULL)');
  db.exec('CREATE INDEX IF NOT EXISTS idx_connect_messages_from ON connect_messages(office_id,sender_id,recipient_id,created_at DESC)');
  db.exec('CREATE INDEX IF NOT EXISTS idx_connect_messages_to ON connect_messages(office_id,recipient_id,created_at DESC)');
+ db.exec('CREATE TABLE IF NOT EXISTS connect_read_receipts(message_id TEXT PRIMARY KEY REFERENCES connect_messages(id) ON DELETE CASCADE,office_id INTEGER NOT NULL REFERENCES offices(id) ON DELETE CASCADE,recipient_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,read_at INTEGER NOT NULL)');
+ db.exec('CREATE TABLE IF NOT EXISTS connect_send_keys(office_id INTEGER NOT NULL REFERENCES offices(id) ON DELETE CASCADE,sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,request_key TEXT NOT NULL,message_id TEXT NOT NULL REFERENCES connect_messages(id) ON DELETE CASCADE,PRIMARY KEY(office_id,sender_id,request_key))');
 }
 function rate(user,name,max){
  const at=Date.now(),id=key(user.office.id,user.id)+':'+name;
@@ -33,7 +35,7 @@ function notify(office,id,message){
  if(!recipients)return;
  const data='event: connect\ndata: '+JSON.stringify(message)+'\n\n';
  for(const res of [...recipients])if(!res.destroyed&&!res.writableEnded){
-   try{res.write(data);}catch(_){recipients.delete(res);}
+   try{if(message.type!=='disabled'&&!accessChecks.get(res)?.(office)){res.end();continue;}res.write(data);}catch(_){try{res.end();}catch(__){}}
  }
 }
 function tellOffice(office,message){
@@ -51,11 +53,11 @@ function events(req,res,user,hasAccess){
    'Cache-Control':'no-store, no-transform','Connection':'keep-alive',
    'X-Accel-Buffering':'no','X-Content-Type-Options':'nosniff'});
  res.write('retry: 3000\n\n');
- connections.add(res);
+ accessChecks.set(res,hasAccess);connections.add(res);
  notify(office,id,{type:'ready'});
  if(wasOffline)tellOffice(office,{type:'presence',userId:id,online:true});
  const timer=setInterval(()=>{
-   if(!hasAccess(office)){res.end();return;}
+   try{if(!hasAccess(office)){res.end();return;}}catch(_){res.end();return;}
    try{res.write(': heartbeat\n\n');}catch(_){}
  },20000);
  timer.unref?.();
@@ -136,6 +138,44 @@ function checkSignal(body){
   error(400,'Invalid ICE media index');
  return {candidate:p.candidate??null,sdpMid:p.sdpMid??null,sdpMLineIndex:p.sdpMLineIndex??null};
 }
+const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+function unread(db,user){
+ return db.prepare('SELECT m.sender_id AS peer,COUNT(*) AS n FROM connect_messages m JOIN users u ON u.id=m.sender_id AND u.office_id=m.office_id LEFT JOIN connect_read_receipts r ON r.message_id=m.id AND r.office_id=m.office_id AND r.recipient_id=m.recipient_id WHERE m.office_id=? AND m.recipient_id=? AND r.message_id IS NULL GROUP BY m.sender_id').all(user.office.id,user.id);
+}
+function inbox(db,user){const office=user.office.id;return {unread:unread(db,user),recent:db.prepare('SELECT sender_id AS senderId,recipient_id AS recipientId,created_at AS createdAt FROM connect_messages WHERE office_id=? AND (sender_id=? OR recipient_id=?) ORDER BY created_at DESC,id DESC LIMIT 100').all(office,user.id,user.id)};}
+function markRead(db,user,peer,ids){
+ colleague(db,user,peer);
+ if(!Array.isArray(ids)||ids.length>100||ids.some(x=>typeof x!=='string'||!UUID.test(x)))error(400,'Invalid message references');
+ db.exec('BEGIN IMMEDIATE');try{
+  for(const id of new Set(ids)){
+   const message=db.prepare('SELECT id FROM connect_messages WHERE id=? AND office_id=? AND sender_id=? AND recipient_id=?').get(id,user.office.id,peer,user.id);
+   if(!message)error(404,'Message not found in this conversation');
+   db.prepare('INSERT INTO connect_read_receipts(message_id,office_id,recipient_id,read_at) VALUES(?,?,?,?) ON CONFLICT(message_id) DO NOTHING').run(id,user.office.id,user.id,Date.now());
+  }
+  db.exec('COMMIT');
+ }catch(e){db.exec('ROLLBACK');throw e;}
+ return unread(db,user);
+}
+function history(db,user,peer,query=''){
+ colleague(db,user,peer);if(typeof query!=='string'||query.length>100)error(400,'Search must be at most 100 characters');
+ const filter=query?" AND LOWER(body) LIKE LOWER(?) ESCAPE '!'":'';
+ const args=query?['%'+query.replace(/[!%_]/g,x=>'!'+x)+'%']:[];
+ return db.prepare('SELECT id,sender_id AS senderId,recipient_id AS recipientId,body,created_at AS createdAt FROM connect_messages WHERE office_id=? AND ((sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?))'+filter+' ORDER BY created_at DESC,id DESC LIMIT 100').all(user.office.id,user.id,peer,peer,user.id,...args).reverse();
+}
+function storeMessage(db,user,other,body,requestKey){
+ if(requestKey!==undefined&&(typeof requestKey!=='string'||!UUID.test(requestKey)))error(400,'Invalid message reference');
+ const office=user.office.id;
+ db.exec('BEGIN IMMEDIATE');try{
+  if(requestKey!==undefined){
+   const old=db.prepare('SELECT m.id,m.sender_id AS senderId,m.recipient_id AS recipientId,m.body,m.created_at AS createdAt FROM connect_send_keys k JOIN connect_messages m ON m.id=k.message_id AND m.office_id=k.office_id AND m.sender_id=k.sender_id WHERE k.office_id=? AND k.sender_id=? AND k.request_key=?').get(office,user.id,requestKey);
+   if(old){if(old.recipientId!==other.id||old.body!==body)error(409,'Message reference already used');db.exec('COMMIT');return {message:old,duplicate:true};}
+  }
+  const id=crypto.randomUUID(),createdAt=Date.now();
+  db.prepare('INSERT INTO connect_messages(id,office_id,sender_id,recipient_id,body,created_at) VALUES(?,?,?,?,?,?)').run(id,office,user.id,other.id,body,createdAt);
+  if(requestKey!==undefined)db.prepare('INSERT INTO connect_send_keys(office_id,sender_id,request_key,message_id) VALUES(?,?,?,?)').run(office,user.id,requestKey,id);
+  db.exec('COMMIT');return {message:{id,senderId:user.id,recipientId:other.id,body,createdAt},duplicate:false};
+ }catch(e){db.exec('ROLLBACK');throw e;}
+}
 async function route({p,req,res,user,db,send,readBody,hasAccess}){
  if(!user)error(401,'Sign in required');
  if(!roles.has(user.role)||!user.office?.id)error(403,'Office account required');
@@ -147,27 +187,24 @@ async function route({p,req,res,user,db,send,readBody,hasAccess}){
   const recent=db.prepare('SELECT id,sender_id AS senderId,recipient_id AS recipientId,body,created_at AS createdAt FROM connect_messages WHERE office_id=? AND (sender_id=? OR recipient_id=?) ORDER BY created_at DESC,id DESC LIMIT 100')
    .all(office,user.id,user.id);
   return send(res,200,{self:{id:user.id,name:user.displayName||user.email},
-   office:{name:user.office.name},staff,recent,call:callView(db,active(user)),iceServers:iceServers()});
+   office:{name:user.office.name},staff,recent,unread:unread(db,user),call:callView(db,active(user)),iceServers:iceServers()});
+ }
+ if(p==='/api/connect/unread'&&verb==='GET')return send(res,200,inbox(db,user));
+ if(p==='/api/connect/read'&&verb==='POST'){
+  rate(user,'read',120);const data=await readBody(req);return send(res,200,{unread:markRead(db,user,Number(data?.peer),data?.ids)});
  }
  if(p==='/api/connect/messages'&&verb==='GET'){
-  const id=Number(new URL(req.url,'http://localhost').searchParams.get('peer'));
-  colleague(db,user,id);
-  const messages=db.prepare('SELECT id,sender_id AS senderId,recipient_id AS recipientId,body,created_at AS createdAt FROM connect_messages WHERE office_id=? AND ((sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?)) ORDER BY created_at DESC,id DESC LIMIT 100')
-   .all(office,user.id,id,id,user.id).reverse();
-  return send(res,200,{messages});
+  const params=new URL(req.url,'http://localhost').searchParams;
+  return send(res,200,{messages:history(db,user,Number(params.get('peer')),params.get('q')||'')});
  }
  if(p==='/api/connect/messages'&&verb==='POST'){
   rate(user,'messages',30);
   const data=await readBody(req),other=colleague(db,user,Number(data?.recipientId));
   const body=typeof data?.body==='string'?data.body.trim():'';
   if(!body||body.length>2000)error(400,'Message must contain 1–2000 characters');
-  const id=crypto.randomUUID(),createdAt=Date.now();
-  db.prepare('INSERT INTO connect_messages(id,office_id,sender_id,recipient_id,body,created_at) VALUES(?,?,?,?,?,?)')
-   .run(id,office,user.id,other.id,body,createdAt);
-  const message={id,senderId:user.id,recipientId:other.id,body,createdAt};
-  notify(office,other.id,{type:'message',from:user.id,to:other.id});
-  notify(office,user.id,{type:'message',from:user.id,to:other.id});
-  return send(res,201,{message});
+  const result=storeMessage(db,user,other,body,data.requestKey);
+  if(!result.duplicate){notify(office,other.id,{type:'message',from:user.id,to:other.id});notify(office,user.id,{type:'message',from:user.id,to:other.id});}
+  return send(res,result.duplicate?200:201,result);
  }
  if(p==='/api/connect/calls'&&verb==='GET')return send(res,200,{call:callView(db,active(user))});
  if(p==='/api/connect/calls'&&verb==='POST'){
@@ -215,4 +252,4 @@ async function route({p,req,res,user,db,send,readBody,hasAccess}){
  }
  return false;
 }
-module.exports={setup,route,disconnectOffice,closeAll};
+module.exports={setup,route,disconnectOffice,closeAll,unread,markRead,history,storeMessage};
