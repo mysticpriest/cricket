@@ -9,3 +9,6 @@ Office admins build drafts (text, single choice, rating 1–5), publish immutabl
 
 ## Docs sharing increment
 Owners can grant and revoke named read-only access to entitled colleagues in the same office (20 recipients/document, 200 incoming shares/account). Only current saved content is visible; historical versions, editing, grants and duplication stay owner-only. Recipients may export the current document. Revocation does not recall exported copies. Spotlight includes only authorized current titles. Duplicate creates an independent private copy of a saved owner document; no history or shares copied. No realtime coediting or public links.
+
+## Word and Forms templates increment
+DOCX download of the latest authorized saved document using an offline minimal WordprocessingML package (title, paragraphs, tabs, literal escaped text; no executable fields, external references, macros or rich formatting). No Word import. Forms has three starter templates and saved draft duplication; copied drafts do not include publications, results or responses. PostgreSQL API coverage for actual employee sharing, revocation and authorized Word download added. No production or billing changes.
