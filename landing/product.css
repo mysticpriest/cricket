@@ -21,3 +21,13 @@ figure{margin:0}.static-figure,.hero-static{min-width:0;text-align:center}.produ
 .filter-row button,.finder-options label{transition:background-color var(--cricket-motion-fast) ease,border-color var(--cricket-motion-fast) ease,color var(--cricket-motion-fast) ease}
 .finder-options label:hover{background:var(--soft);border-color:var(--blue)}
 @media(hover:hover) and (pointer:fine){.hero-static .product-image{transition:box-shadow var(--cricket-motion-standard) ease}.hero-static .product-image:hover{box-shadow:var(--cricket-shadow-hover)}}
+
+/* Match the homepage visual system throughout the product catalog. */
+.product-hero{background-color:var(--marketing-mist);background-image:var(--marketing-glow);border-color:var(--marketing-edge)}
+.product-hero h1{color:var(--marketing-ink);font-weight:660}
+.product-hero .hero-static{padding:12px;background:linear-gradient(145deg,#fff,#f0f7fc);border:1px solid var(--marketing-edge);border-radius:10px;box-shadow:var(--marketing-elevation);animation:cricket-enter 400ms var(--cricket-motion-ease) both}
+.product-hero .product-image{border-radius:6px;box-shadow:none}
+.product-details,.related-band{background:linear-gradient(180deg,#f7fbfe,#edf5fb)}
+.product-details .static-figure{padding:12px}
+@media(prefers-reduced-motion:reduce){.product-hero .hero-static{animation:none!important;transition:none!important}}
+@media(forced-colors:active){.product-hero,.product-hero .hero-static,.product-details,.related-band{background-image:none!important}}
