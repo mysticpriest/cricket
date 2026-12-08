@@ -107,7 +107,7 @@
    if(allowed.has('notifications.html')&&page!=='notifications.html'&&page!=='connect.html'){const a=document.createElement('a');a.href='notifications.html';a.className='crk-header-link';a.setAttribute('aria-label','Notification Center');const label=document.createElement('span');label.textContent='Alerts';a.append(svg('bell'),label);actions.append(a);}
  }
  function connectNotificationDrawer(navigation,page){
-   if(!document.body.dataset.crkOffice||!navigation.confirmed||!navigation.options.some(a=>a.href==='notifications.html')||page==='notifications.html')return;
+   if(!document.body?.dataset?.crkOffice||!navigation.confirmed||!navigation.options.some(a=>a.href==='notifications.html')||page==='notifications.html')return;
    const make=(tag,value,cls)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=String(value);if(cls)n.className=cls;return n;};
    let panel=document.getElementById('coNoticePanel'),trigger=document.getElementById('coNoticeToggle');
    if(!panel){
