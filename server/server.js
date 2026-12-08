@@ -12,6 +12,7 @@ const customers=require('./customers');
 const { workbookXlsx } = require('./xlsx');
 const lists=require('./lists');
 const cloud=require('./cloud');
+const teams=require('./teams');
 const { analyticsAgents, analyticsQc } = require('./analytics');
 const insights=require('./analytics-insights');
 const quality=require('./quality');
@@ -183,6 +184,7 @@ setupPersonalWorkspace(db);
 setupOpsSuite(db);
 lists.setup(db);
 cloud.setup(db);
+teams.setup(db);
 quality.setup(db);
 crm.setup(db);
 staffProfiles.setup(db);
@@ -459,6 +461,7 @@ function processAPI(req, res, url) {
   if(p.startsWith('/api/client/')||p==='/api/register/request'||p==='/api/privacy/request'||p.startsWith('/api/platform/privacy-requests')||p.startsWith('/api/platform/registration-requests')||p==='/api/subscription/plan'||/^\/api\/platform\/offices\/\d+\/plan$/.test(p))return customers.route({p,req,res,url,user,db,send,readBody,secure:COOKIE_SECURE,audit});
   const requiredModule=modules.moduleForApi(p);
   if(requiredModule)modules.requireModule(db,user,requiredModule);
+  if(p.startsWith('/api/ops/team/spaces')||p.startsWith('/api/ops/team/channels/'))return teams.route({p,req,res,url,user,db,send,readBody,audit});
   if(p.startsWith('/api/cloud/'))return cloud.route({p,req,res,user,db,send,readBody,audit});
   if(p.startsWith('/api/lists/'))return lists.route({p,req,res,user,db,send,readBody,sendXlsx});
   if(p==='/api/platform/quo')return quo.platformRoute({req,res,user,db,send,readBody});
@@ -1163,6 +1166,8 @@ const PAGE_ROLES = new Map([
   ['/workflow-builder.html', ['admin']],
   ['/workflow-runner.html', ['agent','admin']],
   ['/team-hub.html', ['agent','qc','admin']],
+  ['/teams.js',['agent','qc','admin']],
+  ['/teams.css',['agent','qc','admin']],
   ['/workforce.html', ['agent','qc','admin']],
   ['/ops-pages.js', ['agent','qc','admin']],
   ['/ops-pages.css', ['agent','qc','admin']],

@@ -1,13 +1,14 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f7f9fc">
-<title>Cricket | Team Hub</title>
+<title>Cricket Teams | Collaboration</title>
 <link rel="stylesheet" href="workspace.css">
 <link rel="stylesheet" href="ops-pages.css">
 <link rel="stylesheet" href="universal-tools.css">
 <link rel="stylesheet" href="portrait-layout.css">
 <script src="session-guard.js"></script>
 <script defer src="ops-pages.js"></script>
+<script defer src="teams.js"></script><link rel="stylesheet" href="teams.css">
 <script defer src="sound-engine.js"></script>
 <script defer src="universal-tools.js"></script>
 
@@ -16,14 +17,18 @@
 </head>
 <body data-ops-page="team"><header class="simple-topbar op-top">
 <a class="logo" href="index.html"><span class="logo-mark">C</span>cricket<span class="logo-period">.</span></a>
-<nav><a href="index.html">Overview</a><a href="team-hub.html">Team Hub</a>
+<nav><a href="index.html">Overview</a><a href="team-hub.html">Teams</a>
 <a href="workforce.html">Workforce</a><a href="workflow-builder.html">Workflow Builder</a></nav>
 </header><main class="op-page">
-<div class="op-eyebrow">CRICKET / CLIENT WORKSPACE</div>
-<div class="op-page-heading"><div><h1>Team Hub</h1><p>Keep office announcements and colleague communication in one protected workspace.</p></div>
+<div class="op-eyebrow">CRICKET / TEAMS</div>
+<div class="op-page-heading"><div><h1>Cricket Teams</h1><p>A dedicated space for department discussions and shared work.</p></div>
 <a class="op-back" href="index.html">← Overview</a></div>
 <p id="opStatus" class="op-status" role="status" aria-live="polite"></p>
 
+<section class="teams-studio" aria-label="Team collaboration"><aside class="teams-sidebar"><div class="teams-heading"><h2>Team spaces</h2><button id="tsNew" type="button" hidden>+ Team</button></div><div id="tsTeams"></div></aside><div class="teams-main"><div class="teams-heading"><div><p id="tsScope" class="op-muted">Select a team channel</p><h2 id="tsTitle">Your discussions</h2><p id="tsDescription" class="op-muted"></p></div><div class="teams-actions"><button id="tsChannel" hidden type="button">+ Channel</button><button id="tsMembers" hidden type="button">Members</button><button id="tsRefresh" type="button">Refresh</button></div></div><p id="tsStatus" role="status" aria-live="polite"></p><div id="tsContent" hidden><form id="tsSearchForm" class="teams-actions"><input id="tsSearch" maxlength="100" type="search" placeholder="Search messages in this channel" aria-label="Search messages"><button type="submit">Search</button><button id="tsClear" type="button">Clear</button></form><div id="tsThreadBar" hidden><button id="tsBack" type="button">← All discussions</button><strong>Thread replies</strong></div><div id="tsPosts" class="teams-posts"></div><form id="tsCompose" class="teams-compose"><label for="tsBody" id="tsComposeLabel">Start a discussion</label><textarea id="tsBody" maxlength="2000" required rows="3" placeholder="Write a message…"></textarea><button class="ts-primary" type="submit">Post message</button></form></div><p class="op-muted">Channel visibility follows its team. Private teams are visible only to members; all office employees can access office teams.</p></div></section>
+<dialog id="tsDialog" class="teams-dialog"><form id="tsForm"><h2 id="tsDialogTitle"></h2><label>Name<input id="tsName" required minlength="2" maxlength="60"></label><label>Description<textarea id="tsNote" maxlength="300" rows="2"></textarea></label><label id="tsVisibilityLabel">Visibility<select id="tsVisibility"><option value="office">Office-wide</option><option value="private">Private — invited employees</option></select></label><p id="tsDialogStatus" role="status"></p><div class="teams-actions"><button id="tsCancel" type="button">Cancel</button><button type="submit" class="ts-primary">Create</button></div></form></dialog>
+<dialog id="tsMemberDialog" class="teams-dialog"><h2>Private team members</h2><p class="op-muted">Members can read and post in every channel in this team, including existing history.</p><div id="tsMemberList"></div><form id="tsMemberForm" hidden><label>Invite employee<select id="tsEmployee" required></select></label><button class="ts-primary" type="submit">Add member</button></form><p id="tsMemberStatus" role="status"></p><button id="tsMemberClose" type="button">Close</button></dialog>
+<h2 class="teams-legacy">Office announcements &amp; previous messages</h2><p class="op-muted">Existing office announcements and colleague messages are preserved. For new direct conversations and calls, use Cricket Connect where enabled.</p>
 <div class="op-two-grid">
 <section class="op-panel"><div class="op-panel-heading"><h2>Office announcements</h2><span class="op-tag">Office-wide</span></div>
 <div id="teamAnnouncements" class="op-list"><p class="op-muted">Loading announcements…</p></div>

@@ -10,7 +10,7 @@ const CATALOG=Object.freeze([
   {key:'analytics',name:'Analytics',description:'Team and QC performance reports',status:'available',priceUsd:null,unit:'office'},
   {key:'cloud',name:'Cricket Cloud',description:'Private file library and read-only employee sharing (limited storage preview)',status:'available',priceUsd:null,unit:'office'},
   {key:'lists',name:'Cricket Lists',description:'Private spreadsheet workbooks and calculations (development preview)',status:'available',priceUsd:null,unit:'office'},
-  {key:'team_hub',name:'Team Hub',description:'Existing announcements and basic colleague messages',status:'available',priceUsd:null,unit:'office'},
+  {key:'team_hub',name:'Cricket Teams',description:'Department spaces, channels, discussions and office announcements',status:'available',priceUsd:null,unit:'office'},
   {key:'workforce',name:'Workforce',description:'Shifts, schedules and live operations',status:'available',priceUsd:null,unit:'office'},
   {key:'staff_accounts',name:'Staff Accounts',description:'User seats and administrative controls',status:'core',priceUsd:100,unit:'seat'},
   {key:'communications',name:'Cricket Connect',description:'Optional office messaging, one-to-one calls and screen sharing (development preview)',status:'available',priceUsd:250,unit:'office'}
@@ -31,7 +31,7 @@ const ACCESS_PATHS=Object.freeze({
   '/outbound.html':'workflow_builder','/office-workflow.html':'workflow_builder',
   '/office-workflow.js':'workflow_builder','/office-workflow.css':'workflow_builder',
   '/workflow-runner.html':'workflow_builder','/workflow-builder.html':'workflow_builder','/workflow-engine.js':'workflow_builder','/workflow-studio.css':'workflow_builder',
-  '/team-hub.html':'team_hub','/workforce.html':'workforce',
+  '/team-hub.html':'team_hub','/teams.js':'team_hub','/teams.css':'team_hub','/workforce.html':'workforce',
   '/operations.html':'workforce','/operations.js':'workforce','/operations.css':'workforce',
   '/connect.html':'communications','/connect.js':'communications','/connect.css':'communications',
   '/connect-alerts.js':'communications','/connect-alerts.css':'communications'
