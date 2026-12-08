@@ -2,6 +2,7 @@
 // Office-isolated operations suite. This is an internal/demo application:
 // keep fictional data only until a production security/compliance review.
 const crypto=require('node:crypto');
+const workforce=require('./workforce-overview');
 const uid=()=>crypto.randomUUID();
 const now=()=>Date.now();
 const iso=()=>new Date().toISOString();
@@ -276,6 +277,7 @@ function route(ctx){
     }catch(error){db.exec('ROLLBACK');throw error;}
     send(res,201,{ok:true,id});return true;
   });
+  if(p==='/api/ops/workforce/overview'&&verb==='GET'){send(res,200,workforce.overview(db,user,url));return true;}
   if(p==='/api/ops/workforce'&&verb==='GET'){
     send(res,200,{schedules:schedules(db,user),corrections:corrections(db,user),timesheets:timeEntries(db,user)});return true;
   }
@@ -289,10 +291,12 @@ function route(ctx){
     const employee=db.prepare('SELECT id FROM users WHERE id=? AND office_id=?').get(staffId,office);
     if(!employee)fail(404,'Employee does not belong to your office');
     const id=uid();
-    db.prepare("INSERT INTO ops_schedules(id,office_id,user_id,start_at,end_at,notes,created_by,created_at) VALUES(?,?,?,?,?,?,?,?)")
-      .run(id,office,staffId,start,end,note,user.id,iso());
-    notify(db,office,staffId,'schedule','New shift scheduled',new Date(start).toUTCString(),'workforce.html','schedule:'+id);
-    audit(null,user.id,'schedule_created','Staff schedule added');
+    db.exec('BEGIN IMMEDIATE');try{
+      if(workforce.overlap(db,office,staffId,start,end))fail(409,'This employee already has an overlapping scheduled shift');
+      db.prepare("INSERT INTO ops_schedules(id,office_id,user_id,start_at,end_at,notes,created_by,created_at) VALUES(?,?,?,?,?,?,?,?)").run(id,office,staffId,start,end,note,user.id,iso());
+      notify(db,office,staffId,'schedule','New shift scheduled',new Date(start).toUTCString(),'workforce.html','schedule:'+id);
+      audit(null,user.id,'schedule_created','Staff schedule added');db.exec('COMMIT');
+    }catch(e){db.exec('ROLLBACK');throw e;}
     send(res,201,{ok:true,id});return true;
   });
   const schedule=p.match(/^\/api\/ops\/workforce\/schedules\/([a-f0-9-]{36})$/i);
@@ -311,6 +315,7 @@ function route(ctx){
     assert(Number.isSafeInteger(shiftId)&&Number.isFinite(start)&&Number.isFinite(end)&&end>start&&end-start<=48*3600000&&reason.length>=8&&reason.length<=600,'Enter a completed shift, corrected times, and a reason (8–600 characters)');
     const shift=db.prepare("SELECT id FROM work_shifts WHERE id=? AND user_id=? AND office_id=? AND ended_at IS NOT NULL").get(shiftId,user.id,office);
     if(!shift)fail(404,'Your completed shift was not found');
+    db.exec('BEGIN IMMEDIATE');try{
     const existing=db.prepare("SELECT id FROM ops_shift_corrections WHERE office_id=? AND shift_id=? AND status='pending'").get(office,shiftId);
     if(existing)fail(409,'This shift already has a pending correction');
     const id=uid();
@@ -319,6 +324,7 @@ function route(ctx){
     for(const admin of db.prepare("SELECT id FROM users WHERE office_id=? AND role='admin'").all(office)){
       notify(db,office,admin.id,'correction','Shift correction requested',(user.displayName||user.email)+' requested a time adjustment','workforce.html','correction:'+id);
     }
+    db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
     send(res,201,{ok:true,id});return true;
   });
   const decision=p.match(/^\/api\/ops\/workforce\/corrections\/([a-f0-9-]{36})$/i);

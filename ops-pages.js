@@ -30,7 +30,7 @@
  const safe=fn=>async event=>{
    try{await fn(event);}catch(error){status(error.message,true);}
  };
- let user,workflows=[],selected=null,teamData=null,workforceData=null;
+ let user,workflows=[],selected=null,teamData=null,workforceData=null,wf=null,wfBusy=false,wfEpoch=0,wfSkew=0;
 
  function stepEditor(initial={}){
    const row=el('div','op-step-editor');
@@ -243,15 +243,15 @@
  async function loadWorkforce(){
    workforceData=await api('/api/ops/workforce');
    const scheduleHost=$('workSchedules');scheduleHost.replaceChildren();
-   if(!workforceData.schedules.length)scheduleHost.append(el('p','op-muted','No scheduled shifts yet.'));
-   for(const shift of workforceData.schedules){
+   if(!wf?.schedules.length)scheduleHost.append(el('p','op-muted','No scheduled shifts yet.'));
+   for(const shift of (wf?.schedules||[])){
      const item=card(shift.employee||'Scheduled shift',
        date(shift.startAt)+' → '+date(shift.endAt),shift.notes);
      if(user.role==='admin'){
        item.append(button('Remove schedule',safe(async()=>{
          if(!confirm('Remove this scheduled shift?'))return;
          await api('/api/ops/workforce/schedules/'+encodeURIComponent(shift.id),{method:'DELETE'});
-         await loadWorkforce();status('Scheduled shift removed.');
+         await refreshWf();status('Scheduled shift removed.');
        }),'op-remove'));
      }
      scheduleHost.append(item);
@@ -292,14 +292,30 @@
    }
  }
  async function loadStaff(){
-   const data=await api('/api/ops/team');
+   const data=await api('/api/ops/workforce/overview');
    const select=$('workEmployee');select.replaceChildren();
-   for(const person of data.staff){
-     const option=el('option','',person.displayName+' ('+person.role+')');
+   for(const person of data.roster){
+     const option=el('option','',person.name+' ('+person.role+')');
      option.value=String(person.id);select.append(option);
    }
  }
+ const wfLabels={working:'Working',break:'On break',meeting:'In meeting',system_issues:'System issues'};
+ const wfTime=ms=>{const n=Math.max(0,Math.floor((Number(ms)||0)/1000));return Math.floor(n/3600)+'h '+String(Math.floor(n%3600/60)).padStart(2,'0')+'m';};
+ function wfTick(){if(!wf)return;const a=wf.own;$('wfElapsed').textContent=a?wfTime(Date.now()+wfSkew-a.startedAt):'—';}
+ function wfControls(){const a=wf?.own;for(const b of document.querySelectorAll('[data-shift]'))b.disabled=wfBusy||!wf||(!a&&b.dataset.shift!=='start_shift')||(a&&((b.dataset.shift==='start_shift'&&a.status==='working')||b.dataset.shift===a.status));}
+ function renderWf(){$('wfSnapshot').textContent='Last confirmed: '+new Date(wf.serverTime).toLocaleTimeString();const a=wf.own;$('wfCurrent').textContent=a?(wfLabels[a.status]||a.status)+' · Since '+date(a.startedAt):'Not clocked in';wfTick();wfControls();
+   const host=$('wfMetrics');host.replaceChildren();for(const [k,label] of [['elapsed','Recorded elapsed'],['working','Working'],['break','Break'],['meeting','Meetings'],['system_issues','System issues'],['unknown','Unknown']]){const c=el('div','wf-metric');c.append(el('small','',label),el('strong','',wfTime(wf.totals[k])));host.append(c);}
+   $('wfTeam').hidden=!wf.canManage;const people=$('wfPeople');people.replaceChildren();if(wf.canManage){const map=new Map(wf.active.map(a=>[a.userId,a]));for(const person of wf.roster){const row=el('div','wf-person'),active=map.get(person.id);row.append(el('strong','',person.name),el('span','',active?(wfLabels[active.status]||active.status):'Not clocked in'));people.append(row);}}
+   const rows=$('wfRows');rows.replaceChildren();if(!wf.rows.length){rows.append(el('p','op-muted','No recorded attendance in this period.'));return;}const table=el('table'),head=el('thead'),tr=el('tr');for(const name of ['Employee','Clock in (local)','Clock out (local)','Elapsed in range','Working','Break','Meeting','Issues','Unknown']){const th=el('th','',name);th.scope='col';tr.append(th);}head.append(tr);table.append(head);const body=el('tbody');for(const shift of wf.rows){const row=el('tr');for(const value of [shift.employee,date(shift.startedAt),shift.endedAt?date(shift.endedAt):'Open',...['elapsed','working','break','meeting','system_issues','unknown'].map(k=>wfTime(shift[k]))])row.append(el('td','',value));body.append(row);}table.append(body);rows.append(table);
+ }
+ async function loadWf(){const token=++wfEpoch,query=new URLSearchParams({from:$('wfFrom').value,to:$('wfTo').value});const data=await api('/api/ops/workforce/overview?'+query,{cache:'no-store'});if(token!==wfEpoch)return;wf=data;wfSkew=data.serverTime-Date.now();renderWf();}
+ async function refreshWf(){await loadWf();await loadWorkforce();}
  function workforce(){
+   const today=new Date();$('wfFrom').value=new Date(+today-6*86400000).toISOString().slice(0,10);$('wfTo').value=new Date(+today+7*86400000).toISOString().slice(0,10);
+   $('wfApply').onclick=safe(refreshWf);$('wfRefresh').onclick=safe(refreshWf);
+   for(const b of document.querySelectorAll('[data-shift]'))b.onclick=safe(async()=>{if(wfBusy)return;if(b.dataset.shift==='end_shift'&&!confirm('Clock out of your attendance shift?'))return;wfBusy=true;wfControls();try{await api('/api/workspace/shift',json('POST',{action:b.dataset.shift}));await refreshWf();status('Attendance updated.');}finally{wfBusy=false;wfControls();}});
+   setInterval(wfTick,1000);
+   let wfPolling=false;setInterval(async()=>{if(document.hidden||wfBusy||wfPolling||!wf)return;wfPolling=true;try{await loadWf();}catch{ /* keep last confirmed snapshot; manual refresh reports failures */ }finally{wfPolling=false;}},15000);
    if(user.role==='admin'){
      $('workScheduleForm').hidden=false;
      $('workExport').hidden=false;
@@ -311,7 +327,7 @@
        userId:Number($('workEmployee').value),startAt:new Date($('workStart').value).toISOString(),
        endAt:new Date($('workEnd').value).toISOString(),notes:$('workNotes').value
      }));
-     event.target.reset();await loadWorkforce();status('Shift scheduled and employee notified.');
+     event.target.reset();await refreshWf();status('Shift scheduled and employee notified.');
    }));
    $('workShift').addEventListener('change',()=>{
      const o=$('workShift').selectedOptions[0];
@@ -325,7 +341,7 @@
      }));
      event.target.reset();await loadWorkforce();status('Correction request submitted for administrative review.');
    }));
-   void loadWorkforce().catch(error=>status(error.message,true));
+   void refreshWf().catch(error=>status(error.message,true));
  }
  async function boot(){
    try{

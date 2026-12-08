@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f7f9fc">
-<title>Cricket | Workforce Calendar</title>
+<title>Cricket Workforce | Attendance & scheduling</title>
 <link rel="stylesheet" href="workspace.css">
 <link rel="stylesheet" href="ops-pages.css">
 <link rel="stylesheet" href="universal-tools.css">
@@ -13,24 +13,26 @@
 
 <link rel="stylesheet" href="fluent.css">
 <script defer src="fluent-shell.js"></script>
-</head>
+<style>.wf-clock,.wf-overview{margin-bottom:16px}.wf-elapsed{font-size:30px;font-variant-numeric:tabular-nums;letter-spacing:-.04em}.wf-actions{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:12px 0}.wf-actions label{display:grid;gap:5px;font-size:12px}.wf-actions input{padding:8px;border:1px solid #b9cbd0;border-radius:6px;color:inherit;background:transparent}.wf-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:16px 0}.wf-metric{border:1px solid #dce5e8;border-radius:8px;padding:12px;display:grid;gap:5px}.wf-metric strong{font-size:22px;font-variant-numeric:tabular-nums}.wf-metric small{font-size:12px;color:var(--crk-muted)}.wf-team{margin:16px 0}.wf-person{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #dce5e8}.wf-table{overflow:auto;max-height:380px}.wf-table table{border-collapse:collapse;width:100%;min-width:700px;font-size:12px}.wf-table th,.wf-table td{text-align:left;padding:9px;border-bottom:1px solid #dce5e8;white-space:nowrap}.wf-table th{background:var(--crk-soft-blue);color:var(--crk-ink)}.wf-actions button:disabled{opacity:.55;cursor:not-allowed}</style></head>
 <body data-ops-page="workforce"><header class="simple-topbar op-top">
 <a class="logo" href="index.html"><span class="logo-mark">C</span>cricket<span class="logo-period">.</span></a>
 <nav><a href="index.html">Overview</a><a href="team-hub.html">Team Hub</a>
 <a href="workforce.html">Workforce</a><a href="workflow-builder.html">Workflow Builder</a></nav>
 </header><main class="op-page">
-<div class="op-eyebrow">CRICKET / CLIENT WORKSPACE</div>
-<div class="op-page-heading"><div><h1>Workforce Calendar</h1><p>See your upcoming shifts and request corrections. Office administrators can schedule staff and review timesheets.</p></div>
+<div class="op-eyebrow">CRICKET / WORKFORCE</div>
+<div class="op-page-heading"><div><h1>Workforce</h1><p>Manage attendance, plan shifts and keep work time transparent.</p></div>
 <a class="op-back" href="index.html">← Overview</a></div>
 <p id="opStatus" class="op-status" role="status" aria-live="polite"></p>
 
+<section class="op-panel wf-clock"><div class="op-panel-heading"><div><h2>My time clock</h2><p id="wfCurrent" class="op-muted" role="status">Checking attendance…</p></div><strong id="wfElapsed" class="wf-elapsed">—</strong></div><div id="wfActions" class="wf-actions"><button class="op-button" data-shift="start_shift" disabled>Start / resume work</button><button class="op-ghost" data-shift="break" disabled>Take break</button><button class="op-ghost" data-shift="meeting" disabled>Meeting</button><button class="op-ghost" data-shift="system_issues" disabled>System issues</button><button class="op-remove" data-shift="end_shift" disabled>Clock out</button></div><p class="op-muted">Attendance clock records are independent of CRM call-attribution shifts. Use the calling tracker for verified call attribution.</p></section>
+<section class="op-panel wf-overview"><div class="op-panel-heading"><div><h2>Attendance overview</h2><p class="op-muted">UTC reporting dates · original clock events · not payroll</p><p id="wfSnapshot" class="op-muted">Awaiting first snapshot</p></div><button id="wfRefresh" class="op-ghost" type="button">Refresh</button></div><div class="wf-actions"><label>From (UTC)<input id="wfFrom" type="date"></label><label>Through (UTC)<input id="wfTo" type="date"></label><button id="wfApply" class="op-button" type="button">Apply dates</button></div><div id="wfMetrics" class="wf-metrics"></div><div id="wfTeam" class="wf-team" hidden><h3>Live attendance</h3><div id="wfPeople"></div></div><h3>Shift breakdown</h3><div class="wf-table" id="wfRows"></div><p class="op-muted">Elapsed includes breaks, meetings and other statuses. Missing events are shown as unknown, not assumed work. Approved corrections are reviewed separately; totals reflect original records.</p></section>
 <div class="op-two-grid">
-<section class="op-panel"><div class="op-panel-heading"><h2>Shift calendar</h2><span class="op-tag">Upcoming & planned</span></div>
+<section class="op-panel"><div class="op-panel-heading"><h2>Shift planner</h2><span class="op-tag">Selected UTC date range</span></div>
 <div id="workSchedules" class="op-list"><p class="op-muted">Loading shifts…</p></div>
 <form id="workScheduleForm" class="op-form" hidden><h3>Schedule employee</h3>
 <label>Employee<select id="workEmployee" required></select></label>
-<div class="op-inline-fields"><label>Start<input id="workStart" type="datetime-local" required></label>
-<label>End<input id="workEnd" type="datetime-local" required></label></div>
+<div class="op-inline-fields"><label>Start (device local time)<input id="workStart" type="datetime-local" required></label>
+<label>End (device local time)<input id="workEnd" type="datetime-local" required></label></div>
 <label>Notes<input id="workNotes" maxlength="400" placeholder="Optional shift notes"></label>
 <button type="submit" class="op-button">Add scheduled shift</button></form></section>
 <section class="op-panel"><div class="op-panel-heading"><h2>Attendance & corrections</h2><span class="op-tag">Clock records</span></div>
@@ -42,6 +44,6 @@
 <label>Reason<textarea id="workReason" required minlength="8" maxlength="600" rows="2"></textarea></label>
 <button type="submit" class="op-button">Submit correction</button></form>
 <h3 class="op-subtitle">Correction requests</h3><div id="workCorrections" class="op-list"></div>
-<a id="workExport" href="/api/ops/workforce/export" class="op-button" hidden>Export office timesheets (CSV)</a>
+<a id="workExport" href="/api/ops/workforce/export" class="op-button" hidden>Export recent original office timesheets (CSV)</a>
 </section></div>
 <p class="op-footnote">Review decisions do not overwrite the immutable original clock-in/out timestamps. Timesheets are for internal planning, not certified payroll.</p></main></body></html>

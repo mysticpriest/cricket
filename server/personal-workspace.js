@@ -306,14 +306,12 @@ function route(ctx){
   if(p==='/api/workspace/shift'&&req.method==='POST')return readBody(req).then(data=>{
     if(!SHIFT_ACTIONS.has(data?.action))issue(400,'Unknown shift status');
     const action=data.action,target=SHIFT_ACTIONS.get(action),time=Date.now();
-    let shift=db.prepare(`SELECT * FROM work_shifts WHERE user_id=? AND office_id=?
-      AND ended_at IS NULL ORDER BY started_at DESC LIMIT 1`).get(id,office);
-    if(!shift&&action!=='start_shift')issue(409,'Start your shift first');
-    if(shift&&shift.status===target){
-      send(res,200,{shift:currentShift(db,user),serverTime:time,unchanged:true});return true;
-    }
     db.exec('BEGIN IMMEDIATE');
     try{
+      let shift=db.prepare(`SELECT * FROM work_shifts WHERE user_id=? AND office_id=?
+        AND ended_at IS NULL ORDER BY started_at DESC LIMIT 1`).get(id,office);
+      if(!shift&&action!=='start_shift')issue(409,'Start your shift first');
+      if(shift&&shift.status===target){db.exec('COMMIT');send(res,200,{shift:currentShift(db,user),serverTime:time,unchanged:true});return true;}
       if(!shift){
         const result=db.prepare(`INSERT INTO work_shifts(user_id,office_id,started_at,ended_at,status,updated_at)
           VALUES(?,?,?,NULL,'working',?)`).run(id,office,time,time);
