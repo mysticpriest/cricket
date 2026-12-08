@@ -186,3 +186,10 @@ body[data-crk-office=connect] .connect-person:focus-visible{outline-offset:-3px}
 @media(max-width:680px){body[data-crk-office=home] .intro{padding:14px}}
 @media(prefers-reduced-motion:reduce){body[data-crk-office] *,body[data-crk-office] *::before,body[data-crk-office] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media(forced-colors:active){body[data-crk-office] :is(.crk-office-rail a[aria-current=page],.rail button[aria-pressed=true],.co-inbox-filters button[aria-pressed=true],.connect-person.active){outline:2px solid Highlight;outline-offset:-2px}body[data-crk-office] :is(.appicon,.intro,.metric,.co-notice-group h3,.connect-person.active){background-image:none}}
+
+
+body[data-crk-office=home] .quick-app-label{display:inline-flex;gap:8px;align-items:center;min-width:0}
+body[data-crk-office=home] .quick-app-label svg{width:17px;height:17px;flex:none;color:var(--crk-blue)}
+body[data-crk-office=connect] .connect-icon-button{display:inline-flex;align-items:center;justify-content:center;gap:5px}
+body[data-crk-office=connect] .co-mobile-back{display:none}
+@media(max-width:680px){body[data-crk-office=connect][data-co-conversation=true] .co-mobile-back{display:inline-flex}}

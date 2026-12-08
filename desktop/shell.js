@@ -3,7 +3,7 @@
  const $=id=>document.getElementById(id),model=window.WorkspaceModel;
  const names={cricket:'Cricket workspace',research:'BBB research',quo:'Quo dialler'},symbols={cricket:'cricket.',research:'BBB',quo:'☎'};
  let current=null,draft=null,editorKey=null,dragged=null,navSignature='';
- function palette(name){const p=model.PALETTES[name]||model.PALETTES.cricket;for(const k of ['bg','panel','bar','border','ink','muted','accent','input','button'])document.documentElement.style.setProperty('--'+k,p[k]);document.documentElement.style.colorScheme=p.light?'light':'dark';}
+ function palette(name){const p=model.PALETTES[name]||model.PALETTES.cricket;for(const k of ['bg','panel','bar','border','ink','muted','accent','input','button'])document.documentElement.style.setProperty('--'+k,p[k]);document.documentElement.style.colorScheme=p.light?'light':'dark';document.documentElement.dataset.palette=p.light?'light':'dark';}
  function call(action,value){return window.desktop.action(action,value).catch(e=>{$('status').textContent=e.message;});}
  function updateNavigation(s){
  const nav=$('app-nav'),items=Array.isArray(s.destinations)?s.destinations:[],groups=s.launchGroups||{pinned:[],recent:[],other:items},sig=JSON.stringify([items,groups]);

@@ -7,6 +7,12 @@
 (()=>{
  const NS='http://www.w3.org/2000/svg';
  const GLYPHS=Object.freeze({
+   home:['M3 10l9-7 9 7v11H3z M9 21v-8h6v8'],
+   table:['M3 4h18v16H3z M3 9h18 M3 15h18 M9 9v11 M15 9v11'],
+   document:['M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h6'],
+   book:['M12 6v15 M3 4h5a4 4 0 0 1 4 3 4 4 0 0 1 4-3h5v15h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3z'],
+   check:['M4 4h16v16H4z M7 12l3 3 7-7'],
+   clock:['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 7v5l3 2'],
    chat:['M4 4h16v12H9l-5 4z','M8 9h8','M8 12h5'],
    phone:['M5 3h4l2 5-3 2a13 13 0 0 0 6 6l2-3 5 2v4c0 1-1 2-2 2A17 17 0 0 1 3 5c0-1 1-2 2-2z'],
    cloud:['M6 18h12a4 4 0 0 0 0-8h-1a5 5 0 0 0-10-1 4 4 0 0 0-1 9z'],
@@ -46,7 +52,7 @@
    }
    return node;
  }
- const glyphMap={home:'apps',dashboard:'overview',table:'cases',cloud:'cloud',people:'team',chat:'chat',check:'qc',calendar:'calendar',contact:'staff',phone:'outbound',clock:'calendar',workflow:'workflow',shield:'qc',chart:'analytics',settings:'settings'};
+ const glyphMap={home:'home',dashboard:'overview',table:'table',cloud:'cloud',people:'team',chat:'chat',check:'check',calendar:'calendar',contact:'staff',phone:'phone',clock:'clock',workflow:'workflow',shield:'qc',chart:'analytics',settings:'settings'};
  const hrefIcon=Object.freeze({'workspace.html':'apps','index.html':'overview','crm.html':'cases','analytics.html':'analytics','inbound.html':'inbound','outbound.html':'outbound','cases.html':'cases','qc.html':'qc','operations.html':'operations','workflow-runner.html':'workflow','team-hub.html':'team','connect.html':'chat','workforce.html':'calendar','workflow-builder.html':'workflow','staff.html':'staff','subscription.html':'apps','integrations.html':'settings'});
  const core=user=>user.role==='platform_admin'?[{title:'Platform Console',href:'platform.html',group:'Administration',icon:'dashboard'},{title:'Account security',href:'identity.html',group:'Administration',icon:'shield'}]:[{title:'Cricket Workspace',href:'workspace.html',group:'Workspace',icon:'home'},{title:'Overview',href:'index.html',group:'Workspace',icon:'dashboard'},{title:'Account security',href:'identity.html',group:'Administration',icon:'shield'}];
  function recentKey(user){return 'cricket_nav_recent_v1:'+user.role+':'+(user.office?.id??'platform')+':'+user.id;}
@@ -89,7 +95,7 @@
  }
 
  const OFFICE_RAIL=[
- ['workspace.html','Home','overview'],['connect.html','Messages','chat'],['crm.html','CRM','briefcase'],['flow.html','Calls','phone'],['calendar.html','Schedule','calendar'],['todo.html','Tasks','qc'],['lists.html','Lists','cases'],['docs.html','Docs','cases'],['forms.html','Forms','form'],['cloud.html','Cloud','cloud'],['team-hub.html','Teams','team'],['communities.html','Commons','team'],['knowledge.html','Knowledge','cases'],['notifications.html','Alerts','bell'],['spotlight.html','Search','search'],['identity.html','Account','settings']
+ ['workspace.html','Home','home'],['connect.html','Messages','chat'],['crm.html','CRM','briefcase'],['flow.html','Calls','phone'],['calendar.html','Schedule','calendar'],['todo.html','Tasks','check'],['lists.html','Lists','table'],['docs.html','Docs','document'],['forms.html','Forms','form'],['cloud.html','Cloud','cloud'],['team-hub.html','Teams','team'],['communities.html','Commons','team'],['knowledge.html','Knowledge','book'],['notifications.html','Alerts','bell'],['spotlight.html','Search','search'],['identity.html','Account','settings']
  ];
  function createOfficeRail(navigation,page){
    const body=document.body;if(!body?.dataset.crkOffice||!navigation.confirmed||document.querySelector('.crk-office-rail'))return;
@@ -145,7 +151,7 @@
    const host=document.querySelector('#dashboard .topbar .topbar-actions, .connect-top-right, .crm-top-links')||document.querySelector('body > header, body > .topbar, .shell > .content > header');
    const mount=host||document.body;if(!mount)return;
    const shell=document.createElement('div');shell.className='crk-switcher'+(!host?' crk-floating':'');
-   if(['teal','ocean','violet','forest','slate'].includes(navigation.branding?.palette))shell.setAttribute('data-crk-brand',navigation.branding.palette);
+   if(navigation.branding?.revision>0&&['teal','ocean','violet','forest','slate'].includes(navigation.branding?.palette))shell.setAttribute('data-crk-brand',navigation.branding.palette);
    const trigger=button('Open Cricket app switcher');
    trigger.setAttribute('aria-haspopup','true');
    trigger.setAttribute('aria-expanded','false');
@@ -177,7 +183,7 @@
    function addLink(item,parent,group,compact=false){
      const link=document.createElement('a');link.href=item.href;link.className=compact?'crk-quick-link':'crk-switcher-item';
      if(item.href===pathname)link.setAttribute('aria-current','page');
-     const icon=document.createElement('span');icon.className='crk-nav-icon';icon.append(svg(glyphMap[item.icon]||'apps'));
+     const icon=document.createElement('span');icon.className='crk-nav-icon';icon.append(svg(({ 'docs.html':'document','knowledge.html':'book','forms.html':'form','notifications.html':'bell','spotlight.html':'search','crm.html':'briefcase' })[item.href]||glyphMap[item.icon]||'apps'));
      const label=document.createElement('span');label.className='crk-nav-name';label.textContent=item.title;
      link.append(icon,label);
      if(!compact){const arrow=svg('arrow');arrow.setAttribute('class','crk-nav-arrow');link.append(arrow);}
