@@ -24,3 +24,5 @@ Daily/weekly series of 2–30 materialized occurrences, counted against existing
 
 ## Desktop launcher and action center
 Desktop app menu groups server-pinned apps, five session-recent authorized destinations and other available apps. No new remote IPC, arbitrary URL support, saved record URLs or multi-view lifecycle. Current profile changes clear recent activity. Notifications action center counts available unsubmitted current Forms versions, only when Communities entitlement is active. No new billing or live deployment. Desktop installer testing remains required.
+
+Calendar occurrence metadata is joined into the event query rather than fetched once per event. Backend CI also runs the pure Desktop workspace model tests and syntax checks for the Office/native entry scripts; this does not substitute for Electron runtime or installer tests.
