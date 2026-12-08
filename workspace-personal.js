@@ -30,7 +30,7 @@
     if(text!==undefined)n.textContent=String(text);
     return n;
   };
-  const data={user:null,layout:null,notes:[],reminders:[],shift:null,
+  const data={user:null,layout:null,notes:[],reminders:[],shift:null,shiftAvailable:false,
     edit:false,widgets:new Map(),nav:new Map(),busy:false,saveChain:Promise.resolve(),
     saveVersion:0,noteSaveChain:Promise.resolve(),
     serverOffset:0,ready:false,editingNote:null,editingReminder:null};
@@ -608,6 +608,7 @@
       byId('wsShiftMessage').textContent='Your shift status has been recorded.';
     }catch(error){
       window.CricketSound?.play('error');
+      if(error.status===403){data.shiftAvailable=false;data.shift=null;}
       byId('wsShiftMessage').textContent=error.message;drawShift();
     }
   }
@@ -615,13 +616,13 @@
     const shift=data.shift,active=!!shift&&!shift.endedAt;
     const status={working:'On shift',break:'On break',meeting:'In a meeting',
       system_issues:'System issues',ended:'Shift ended'};
-    const name=shift?status[shift.status]||shift.status:'Not clocked in';
+    const name=!data.shiftAvailable?'Workforce access unavailable':shift?status[shift.status]||shift.status:'Not clocked in';
     const el=byId('wsShiftStatus');if(!el)return;
     el.textContent=name;
     el.dataset.status=shift?.status||'not_started';
     for(const b of document.querySelectorAll('.ws-shift-action')){
       const action=b.dataset.action;
-      b.disabled=action==='start_shift'?active&&shift.status==='working':!active;
+      b.disabled=!data.shiftAvailable||(action==='start_shift'?active&&shift.status==='working':!active);
       b.classList.toggle('selected',(action==='start_shift'&&shift?.status==='working')||
         action===shift?.status);
     }
@@ -630,7 +631,7 @@
   function drawShiftTimer(){
     const target=byId('wsShiftTimer');if(!target)return;
     const shift=data.shift;
-    if(!shift){target.textContent='00:00:00';return;}
+    if(!shift){target.textContent=data.shiftAvailable?'00:00:00':'—';return;}
     const t=shift.endedAt||Date.now()-data.serverOffset;
     const seconds=Math.max(0,Math.floor((t-shift.startedAt)/1000));
     const two=n=>String(n).padStart(2,'0');
@@ -860,6 +861,7 @@
       data.layout=response.layout||defaultLayout();
       data.notes=response.notes||[];
       data.reminders=response.reminders||[];
+      data.shiftAvailable=response.shiftAvailable===true;
       data.shift=response.shift;
       data.serverOffset=Date.now()-response.serverTime;
       mountDashboard();

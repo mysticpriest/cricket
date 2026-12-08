@@ -35,10 +35,10 @@ const ACCESS_PATHS=Object.freeze({
   '/qc.css':'quality_control','/cases.html':'case_management','/cases.js':'case_management',
   '/inbound.html':'workflow_builder','/inbound.js':'workflow_builder','/inbound.css':'workflow_builder',
   '/outbound.html':'workflow_builder','/office-workflow.html':'workflow_builder',
-  '/office-workflow.js':'workflow_builder','/office-workflow.css':'workflow_builder',
+  '/qc-bridge.js':'workflow_builder','/office-workflow.js':'workflow_builder','/office-workflow.css':'workflow_builder',
   '/workflow-runner.html':'workflow_builder','/workflow-builder.html':'workflow_builder','/workflow-engine.js':'workflow_builder','/workflow-studio.css':'workflow_builder',
   '/team-hub.html':'team_hub','/teams.js':'team_hub','/teams.css':'team_hub','/workforce.html':'workforce',
-  '/operations.html':'workforce','/operations.js':'workforce','/operations.css':'workforce',
+  '/shift-operations.js':'workforce','/shift-operations.css':'workforce','/operations.html':'workforce','/operations.js':'workforce','/operations.css':'workforce',
   '/connect.html':'communications','/connect.js':'communications','/connect.css':'communications',
   '/connect-alerts.js':'communications','/connect-alerts.css':'communications'
 });
@@ -53,7 +53,7 @@ function moduleForApi(p){
   if(p.startsWith('/api/ops/workflows'))return 'workflow_builder';
   if(p.startsWith('/api/ops/team'))return 'team_hub';
   if(p.startsWith('/api/ops/workforce'))return 'workforce';
-  if(p==='/api/admin/shifts'||p==='/api/admin/operations'||p==='/api/active-agents')return 'workforce';
+  if(p==='/api/workspace/shift'||p==='/api/admin/shifts'||p==='/api/admin/operations'||p==='/api/active-agents')return 'workforce';
   if(p.startsWith('/api/qc/')||/^\/api\/cases\/[^/]+\/reviews$/.test(p))return 'quality_control';
   if(p==='/api/cases'||p.startsWith('/api/cases/'))return 'case_management';
   if(p.startsWith('/api/analytics/'))return 'analytics';

@@ -2,6 +2,7 @@
 // Office-isolated operations suite. This is an internal/demo application:
 // keep fictional data only until a production security/compliance review.
 const crypto=require('node:crypto');
+const access=require('./access');
 const workforce=require('./workforce-overview');
 const engine=require('../workflow-engine');
 const uid=()=>crypto.randomUUID();
@@ -71,10 +72,12 @@ function workflowPayload(body){
   return {title,description,status:body.status,steps};
 }
 function notify(db,officeId,userId,type,title,body,href,sourceKey=null){
+  const recipient=db.prepare('SELECT id,role FROM users WHERE office_id=? AND id=?').get(officeId,userId);
+  if(!recipient||!access.policy(db,{...recipient,office:{id:officeId}}).notice(type,href))return;
   db.prepare("INSERT OR IGNORE INTO ops_notifications(id,office_id,user_id,type,title,body,href,source_key,created_at) VALUES(?,?,?,?,?,?,?,?,?)")
     .run(uid(),officeId,userId,type,name(title,120),name(body,600),href,sourceKey,iso());
 }
-function automaticNotifications(db,user){
+function automaticNotifications(db,user,permissions){
   // Inbox evaluation is bounded and deduplicated. Polls do not create duplicate alerts.
   const limit=Date.now()+24*60*60*1000;
   const reminders=db.prepare("SELECT id,title,due_at FROM workspace_reminders WHERE office_id=? AND user_id=? AND done=0 AND due_at IS NOT NULL AND due_at<=? LIMIT 50")
@@ -84,6 +87,7 @@ function automaticNotifications(db,user){
       'Due '+new Date(r.due_at).toLocaleString('en-US',{timeZone:'UTC'})+' UTC',
       'index.html','reminder:'+r.id+':'+r.due_at);
   }
+  if(!permissions.has('workforce'))return;
   const schedules=db.prepare("SELECT id,start_at FROM ops_schedules WHERE office_id=? AND user_id=? AND start_at BETWEEN ? AND ? LIMIT 30")
     .all(user.office.id,user.id,Date.now()-60*60*1000,limit);
   for(const shift of schedules){
@@ -123,38 +127,32 @@ function route(ctx){
   const office=requireEmployee(user);
   const verb=req.method;
   if(p==='/api/ops/notifications'&&verb==='GET'){
-    automaticNotifications(db,user);
-    const list=db.prepare("SELECT id,type,title,body,href,read_at AS readAt,created_at AS createdAt FROM ops_notifications WHERE office_id=? AND user_id=? ORDER BY created_at DESC,id DESC LIMIT 80").all(office,user.id);
-    // The preview is limited; calculate the count across the full unread inbox.
-    const unread=db.prepare("SELECT COUNT(*) AS total FROM ops_notifications WHERE office_id=? AND user_id=? AND read_at IS NULL").get(office,user.id).total;
+    const permissions=access.policy(db,user),filter=permissions.noticeWhere();
+    automaticNotifications(db,user,permissions);
+    const list=db.prepare("SELECT id,type,title,body,href,read_at AS readAt,created_at AS createdAt FROM ops_notifications WHERE office_id=? AND user_id=? AND "+filter.sql+" ORDER BY created_at DESC,id DESC LIMIT 80").all(office,user.id,...filter.args);
+    const unread=db.prepare("SELECT COUNT(*) AS total FROM ops_notifications WHERE office_id=? AND user_id=? AND read_at IS NULL AND "+filter.sql).get(office,user.id,...filter.args).total;
     send(res,200,{notifications:list,unread});return true;
   }
   const seen=p.match(/^\/api\/ops\/notifications\/([a-f0-9-]{36})\/read$/i);
   if(seen&&verb==='POST'){
-    const x=db.prepare("UPDATE ops_notifications SET read_at=COALESCE(read_at,?) WHERE id=? AND office_id=? AND user_id=?")
-      .run(iso(),seen[1],office,user.id);
+    const filter=access.policy(db,user).noticeWhere();
+    const x=db.prepare("UPDATE ops_notifications SET read_at=COALESCE(read_at,?) WHERE id=? AND office_id=? AND user_id=? AND "+filter.sql)
+      .run(iso(),seen[1],office,user.id,...filter.args);
     if(!x.changes)fail(404,'Notification not found');
     send(res,200,{ok:true});return true;
   }
   if(p==='/api/ops/search'&&verb==='GET'){
     const q=name(url.searchParams.get('q'),80).toLowerCase();
     if(q.length<2){send(res,200,{results:[]});return true;}
-    const nav=[
-      ['Overview','index.html','page'],['Analytics','analytics.html','page'],
-      ['Inbound','inbound.html','page'],['Outbound','outbound.html','page'],
-      ['Office workflows','office-workflow.html','page'],
-      ['Team hub','team-hub.html','page'],['Workforce calendar','workforce.html','page']
-    ];
-    if(user.role==='admin')nav.push(['Workflow Builder','workflow-builder.html','page'],['Staff accounts','staff.html','page'],['Live Operations','operations.html','page'],['Case archive','cases.html','page']);
-    if(['admin','qc'].includes(user.role))nav.push(['Quality Control','qc.html','page']);
-    const results=nav.filter(x=>x[0].toLowerCase().includes(q)).map(x=>({title:x[0],href:x[1],type:x[2]}));
-    const workflows=db.prepare("SELECT id,title FROM ops_workflows WHERE office_id=? AND status='published' AND lower(title) LIKE ? ORDER BY updated_at DESC LIMIT 12")
-      .all(office,'%'+q.replaceAll('%','')+'%');
-    for(const wf of workflows)results.push({title:wf.title,href:'workflow-runner.html?id='+encodeURIComponent(wf.id),type:'workflow'});
-    if(['admin','qc'].includes(user.role)){
-      const matches=db.prepare("SELECT case_id FROM cases WHERE office_id=? AND deleted_at IS NULL AND case_id LIKE ? ORDER BY created_at DESC LIMIT 10")
-        .all(office,'%'+q.replaceAll('%','')+'%');
-      for(const row of matches)results.push({title:row.case_id,href:'qc.html',type:'case'});
+    const permissions=access.policy(db,user),pattern='%'+q.replace(/[!%_]/g,x=>'!'+x)+'%';
+    const results=permissions.navigation().filter(x=>x.title.toLowerCase().includes(q));
+    if(['agent','admin'].includes(user.role)&&permissions.has('workflow_builder')){
+      const workflows=db.prepare("SELECT id,title FROM ops_workflows WHERE office_id=? AND status='published' AND lower(title) LIKE ? ESCAPE '!' ORDER BY updated_at DESC LIMIT 12").all(office,pattern);
+      for(const wf of workflows)results.push({title:wf.title,href:'workflow-runner.html?id='+encodeURIComponent(wf.id),type:'workflow'});
+    }
+    if(['admin','qc'].includes(user.role)&&permissions.has('case_management')&&(user.role==='admin'||permissions.has('quality_control'))){
+      const matches=db.prepare("SELECT case_id FROM cases WHERE office_id=? AND deleted_at IS NULL AND lower(case_id) LIKE ? ESCAPE '!' ORDER BY created_at DESC LIMIT 10").all(office,pattern);
+      for(const row of matches)results.push({title:row.case_id,href:user.role==='admin'?'cases.html':'qc.html',type:'case'});
     }
     send(res,200,{results:results.slice(0,25)});return true;
   }

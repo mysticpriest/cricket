@@ -4,6 +4,7 @@
  * are used for authorization, and no platform admin can read private notes.
  */
 const crypto=require('node:crypto');
+const access=require('./access');
 const WIDGET_IDS=['metrics','presence','divisions','quick','sticky','reminders','shift'];
 const NAV_IDS=['overview','analytics','inbound','outbound','cases','qc','operations','staff'];
 const SIZES=new Set(['compact','standard','wide']);
@@ -181,9 +182,10 @@ function jsonReminder(data){
   return {title,body,dueAt,done:data.done?1:0};
 }
 function employeeView(db,user){
+  const shiftAvailable=access.policy(db,user).has('workforce');
   return {
     layout:getLayout(db,user),notes:getNotes(db,user),reminders:getReminders(db,user),
-    shift:currentShift(db,user),serverTime:Date.now()
+    shiftAvailable,shift:shiftAvailable?currentShift(db,user):null,serverTime:Date.now()
   };
 }
 function adminShifts(db,user){
@@ -304,6 +306,7 @@ function route(ctx){
     send(res,200,{reminders:getReminders(db,user)});return true;
   }
   if(p==='/api/workspace/shift'&&req.method==='POST')return readBody(req).then(data=>{
+    if(!access.policy(db,user).has('workforce'))issue(403,'Workforce access required');
     if(!SHIFT_ACTIONS.has(data?.action))issue(400,'Unknown shift status');
     const action=data.action,target=SHIFT_ACTIONS.get(action),time=Date.now();
     db.exec('BEGIN IMMEDIATE');

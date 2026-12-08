@@ -215,6 +215,36 @@ test('Six operations features are tenant-isolated, role-gated and connected to c
   assert.ok(admins.data.results.some(x=>x.href==='staff.html'));
   const searchB=await req(url,'/api/ops/search?q=billing',{headers:{Cookie:officeB.cookie}});
   assert.ok(!searchB.data.results.some(x=>x.title===definition.title));
+  // Shared projections must respect both current module flags and saved history.
+  const officeId=admin.user.office.id,changeModule=(key,enabled)=>req(url,'/api/platform/offices/'+officeId+'/modules/'+key,json('PATCH',{enabled},platform.cookie));
+  const beforeDisable=await req(url,'/api/ops/notifications',{headers:{Cookie:agent.cookie}});
+  const scheduleNotice=beforeDisable.data.notifications.find(x=>x.type==='schedule');
+  assert.ok(scheduleNotice);
+  assert.equal((await changeModule('workforce',false)).status,200);
+  const hidden=await req(url,'/api/ops/notifications',{headers:{Cookie:agent.cookie}});
+  assert.ok(hidden.data.notifications.every(x=>!['schedule','correction'].includes(x.type)));
+  assert.equal(hidden.data.unread,hidden.data.notifications.filter(x=>!x.readAt).length);
+  assert.equal((await req(url,'/api/ops/notifications/'+scheduleNotice.id+'/read',json('POST',{},agent.cookie))).status,404);
+  const personal=await req(url,'/api/workspace/me',{headers:{Cookie:agent.cookie}});
+  assert.equal(personal.data.shiftAvailable,false);assert.equal(personal.data.shift,null);
+  assert.equal((await req(url,'/api/workspace/shift',json('POST',{action:'start_shift'},agent.cookie))).status,403);
+  assert.equal((await changeModule('workflow_builder',false)).status,200);
+  const deniedSearch=await req(url,'/api/ops/search?q=billing',{headers:{Cookie:agent.cookie}});
+  assert.ok(!deniedSearch.data.results.some(x=>x.title===definition.title));
+  assert.equal((await req(url,'/api/ops/workflows',{headers:{Cookie:agent.cookie}})).status,403);
+  assert.equal((await req(url,'/api/presence',json('POST',{division:'inbound',stage:'idle'},agent.cookie))).status,403);
+  assert.equal((await changeModule('quality_control',false)).status,200);
+  assert.equal((await changeModule('case_management',false)).status,200);
+  const dashboard=await req(url,'/api/dashboard',{headers:{Cookie:agent.cookie}});
+  assert.equal(dashboard.data.available,false);assert.equal(dashboard.data.total,null);
+  assert.equal((await req(url,'/api/analytics/agents',{headers:{Cookie:agent.cookie}})).status,403);
+  assert.equal((await changeModule('team_hub',false)).status,200);
+  const quiet=await req(url,'/api/ops/notifications',{headers:{Cookie:agent.cookie}});
+  assert.ok(quiet.data.notifications.every(x=>x.type==='reminder'));
+  for(const key of ['case_management','quality_control','workflow_builder','workforce','team_hub'])assert.equal((await changeModule(key,true)).status,200,key);
+  const restored=await req(url,'/api/ops/notifications',{headers:{Cookie:agent.cookie}});
+  assert.ok(restored.data.notifications.some(x=>x.id===scheduleNotice.id),'History retained');
+  assert.equal((await req(url,'/api/workspace/me',{headers:{Cookie:agent.cookie}})).data.shiftAvailable,true);
   // Static pages require employee role boundaries.
   assert.equal((await fetch(url+'/workflow-builder.html',{headers:{Cookie:agent.cookie}})).status,403);
   assert.equal((await fetch(url+'/workflow-builder.html',{headers:{Cookie:admin.cookie}})).status,200);

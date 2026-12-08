@@ -13,6 +13,7 @@ const { workbookXlsx } = require('./xlsx');
 const lists=require('./lists');
 const cloud=require('./cloud');
 const teams=require('./teams');
+const access=require('./access');
 const todo=require('./todo');
 const calendar=require('./calendar');
 const communities=require('./communities');
@@ -534,9 +535,9 @@ function processAPI(req, res, url) {
       const divisions = new Set(['overview','inbound','outbound','cases','qc','staff','operations','analytics']);
       const stages = new Set(['idle','intake','selecting','working','verification','documentation','completed']);
       const routes = new Set(['','appointment','clinic','scheduling']);
+      const division = data.division;
       if(user.office.workflowTemplate!=='neutrauma' && division==='inbound')
         err(403,'NeuTrauma routes are not available to this office');
-      const division = data.division;
       const stage = data.stage;
       const route = typeof data.route === 'string' ? data.route : '';
       const step = typeof data.step === 'string' ? data.step : '';
@@ -549,6 +550,7 @@ function processAPI(req, res, url) {
          (division !== 'inbound' && (stage !== 'idle' || step))) {
         err(400,'Invalid presence state');
       }
+      if(!access.policy(db,user).division(division))err(403,'Workspace module unavailable');
       // Server derives user identity from the session; no impersonation fields.
       const token = parseCookie(req);
       const hash = tokenHash(token);
@@ -591,6 +593,7 @@ function processAPI(req, res, url) {
       GROUP BY u.id,p.division,p.route,p.step,p.stage
       ORDER BY lastSeenAt DESC LIMIT 100`)
       .all(user.office.id,user.office.id,timestamp-PRESENCE_FRESH_MS,timestamp,timestamp-SESSION_IDLE_MS);
+    const permissions=access.policy(db,user);
     const agents = [];
     const unique=new Set();
     for(const row of rows){
@@ -600,7 +603,7 @@ function processAPI(req, res, url) {
         route:row.route,step:row.step,stage:row.stage,
         routeStartedAt:row.routeStartedAt,lastSeenAt:row.lastSeenAt});
     }
-    return send(res,200,{agents,total:agents.length,serverTime:timestamp,refreshSeconds:5});
+    return send(res,200,{agents:agents.map(row=>access.redactPresence(row,permissions)),total:agents.length,serverTime:timestamp,refreshSeconds:5});
   }
   if (p === '/api/admin/operations' && req.method === 'GET') {
     requireRole(user,'admin');
@@ -616,7 +619,8 @@ function processAPI(req, res, url) {
       .all(user.office.id,user.office.id,timestamp-PRESENCE_FRESH_MS,timestamp,timestamp-SESSION_IDLE_MS);
     const seen=new Set();
     const people=rows.filter(row=>{if(seen.has(row.id))return false;seen.add(row.id);return true;});
-    return send(res,200,{people,total:people.length,serverTime:timestamp});
+    const permissions=access.policy(db,user);
+    return send(res,200,{people:people.map(row=>access.redactPresence(row,permissions)),total:people.length,serverTime:timestamp});
   }
   if (p === '/api/admin/audit' && req.method === 'GET') {
     requireRole(user,'admin');
@@ -660,14 +664,17 @@ function processAPI(req, res, url) {
   // QC analytics are a separate, server-enforced QC/admin-only reporting scope.
   if (p === '/api/analytics/agents' && req.method === 'GET') {
     requireRole(user, 'agent', 'qc', 'admin');
+    modules.requireModule(db,user,'case_management');
     return send(res, 200, analyticsAgents(db, url.searchParams,user.office.id));
   }
   if (p === '/api/analytics/qc' && req.method === 'GET') {
     requireRole(user, 'qc', 'admin');
+    modules.requireModule(db,user,'case_management');modules.requireModule(db,user,'quality_control');
     return send(res, 200, analyticsQc(db, url.searchParams,user.office.id));
   }
   if (p === '/api/dashboard' && req.method === 'GET') {
     requireRole(user, 'agent', 'qc', 'admin');
+    if(!access.policy(db,user).has('case_management'))return send(res,200,{available:false,total:null,pending:null,approved:null,resolved:null,scope:null});
     const where = user.role === 'agent' ? 'WHERE office_id=? AND agent_id=?' : 'WHERE office_id=?';
     const args = user.role === 'agent' ? [user.office.id,user.id] : [user.office.id];
     const metrics = db.prepare(`SELECT COUNT(*) AS total,
@@ -676,7 +683,7 @@ function processAPI(req, res, url) {
       SUM(CASE WHEN outcome='resolved' THEN 1 ELSE 0 END) AS resolved
       FROM cases ${where ? where + ' AND deleted_at IS NULL' : 'WHERE deleted_at IS NULL'}`).get(...args);
     return send(res, 200, {
-      total: metrics.total || 0,
+      available:true,total: metrics.total || 0,
       pending: metrics.pending || 0,
       approved: metrics.approved || 0,
       resolved: metrics.resolved || 0,

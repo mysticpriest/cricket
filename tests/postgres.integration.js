@@ -20,6 +20,23 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   const a=await office(platform,'CRM test A','a@example.test'),b=await office(platform,'CRM test B','b@example.test');
   for(const o of [a,b]){const r=await request('/api/platform/offices/'+o.office.id+'/modules/clover_crm','PATCH',{enabled:true},platform);assert.equal(r.status,200,JSON.stringify(r.data));}
   const ac=await login(a.officeKey,'a@example.test','office-test-password'),bc=await login(b.officeKey,'b@example.test','office-test-password');
+  // Exercise shared authorization and new Office routes on actual PostgreSQL.
+  const task=await request('/api/todo/tasks','POST',{title:'Postgres private deadline',priority:'normal',due:'2030-01-05',assigneeId:(await request('/api/auth/me','GET',null,ac)).data.user.id},ac);
+  assert.equal(task.status,201,JSON.stringify(task.data));assert.equal((await request('/api/todo/tasks','GET',null,bc)).data.tasks.length,0);
+  const query='?from=2030-01-05&to=2030-01-06&utcFrom=2030-01-05T00%3A00%3A00.000Z&utcTo=2030-01-06T00%3A00%3A00.000Z';
+  const calendar=await request('/api/calendar/events'+query,'GET',null,ac);
+  assert.equal(calendar.status,200,JSON.stringify(calendar.data));assert.equal(calendar.data.tasks[0].id,task.data.task.id);
+  assert.equal((await request('/api/calendar/events'+query,'GET',null,bc)).data.tasks.length,0);
+  const disable=async (key,enabled)=>request('/api/platform/offices/'+a.office.id+'/modules/'+key,'PATCH',{enabled},platform);
+  assert.equal((await disable('todo',false)).status,200);
+  assert.equal((await request('/api/calendar/events'+query,'GET',null,ac)).data.tasks.length,0);
+  assert.equal((await request('/api/todo/tasks','GET',null,ac)).status,403);
+  assert.equal((await disable('todo',true)).status,200);
+  assert.equal((await disable('workforce',false)).status,200);
+  assert.equal((await request('/api/workspace/me','GET',null,ac)).data.shiftAvailable,false);
+  assert.equal((await request('/api/workspace/shift','POST',{action:'start_shift'},ac)).status,403);
+  assert.equal((await request('/api/ops/notifications','GET',null,ac)).status,200);
+  assert.equal((await disable('workforce',true)).status,200);
   const client=await request('/api/crm/clients','POST',{name:'Client A'},ac);assert.equal(client.status,201,JSON.stringify(client.data));
   const campaign=await request('/api/crm/campaigns','POST',{client_id:client.data.client.id,name:'Campaign',monthly_target:20},ac);assert.equal(campaign.status,201,JSON.stringify(campaign.data));
   const lead=await request('/api/crm/leads','POST',{company:'Example prospect',stage:'New',campaign_id:campaign.data.campaign.id},ac);assert.equal(lead.status,201,JSON.stringify(lead.data));

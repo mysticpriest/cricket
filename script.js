@@ -102,6 +102,7 @@ function renderUser(user) {
 async function loadMetrics(user) {
   try {
     const metrics = await api('/api/dashboard');
+    if(metrics.available===false){for(const id of ['#caseTotal','#casePending','#caseResolved'])setText(id,'—');return;}
     setText('#caseTotal', metrics.total.toLocaleString());
     setText('#casePending', metrics.pending.toLocaleString());
     setText('#caseResolved', (user.role === 'qc' ? metrics.approved : metrics.resolved).toLocaleString());
