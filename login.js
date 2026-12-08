@@ -37,7 +37,7 @@ function applyClientBrand(result){
   const office=result.office||{};
   const branding=office.branding||{};
   const platform=result.scope==='platform';
-  document.querySelector('#rememberField').hidden=platform||office.slug!=='clover-official';
+  document.querySelector('#rememberField').hidden=platform||office.rememberAllowed!==true;
   const name=platform?'Cricket Platform':office.name||'Your office';
   const color=/^#[0-9a-f]{6}$/i.test(branding.color||'')?branding.color:'#24679f';
   document.body.style.setProperty('--client-accent',color);

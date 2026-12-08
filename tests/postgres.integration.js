@@ -45,6 +45,14 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   assert.equal((await request('/api/workspace/shift','POST',{action:'start_shift'},ac)).status,403);
   assert.equal((await request('/api/ops/notifications','GET',null,ac)).status,200);
   assert.equal((await disable('workforce',true)).status,200);
+  const shiftPolicy=await request('/api/crm/shifts/policy','GET',null,ac);assert.equal(shiftPolicy.data.mode,'disabled');
+  assert.equal((await request('/api/crm/shifts/policy','POST',{mode:'account',confirm:true},ac)).status,201);
+  assert.equal((await request('/api/crm/shifts/policy','GET',null,bc)).data.mode,'disabled');
+  const shiftInfo=await request('/api/crm/shifts','GET',null,ac);assert.equal(shiftInfo.status,200,JSON.stringify(shiftInfo.data));assert.equal(shiftInfo.data.roster.length,1);
+  assert.equal((await request('/api/crm/shifts','POST',{action:'clock_in',worker:'Another employee'},ac)).status,403);
+  assert.equal((await request('/api/crm/shifts','POST',{action:'clock_in',worker:shiftInfo.data.roster[0]},ac)).status,201);
+  assert.equal((await request('/api/crm/shifts/current','GET',null,bc)).status,404);
+  assert.equal((await request('/api/crm/shifts','POST',{action:'clock_out'},ac)).status,200);
   const client=await request('/api/crm/clients','POST',{name:'Client A'},ac);assert.equal(client.status,201,JSON.stringify(client.data));
   const campaign=await request('/api/crm/campaigns','POST',{client_id:client.data.client.id,name:'Campaign',monthly_target:20},ac);assert.equal(campaign.status,201,JSON.stringify(campaign.data));
   const lead=await request('/api/crm/leads','POST',{company:'Example prospect',stage:'New',campaign_id:campaign.data.campaign.id},ac);assert.equal(lead.status,201,JSON.stringify(lead.data));
@@ -97,6 +105,8 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   await stop();await start();
   assert.equal((await request('/api/ready')).status,200);
   const again=await login(a.officeKey,'a@example.test','office-test-password');
+  assert.equal((await request('/api/crm/shifts/policy','GET',null,again)).data.mode,'account');
+  const pastShifts=await request('/api/crm/shifts','GET',null,again);assert.equal(pastShifts.data.active,null);assert.ok(pastShifts.data.history.some(s=>s.ended_at));
   assert.equal((await request('/api/crm/report','GET',null,again)).data.totals.outbound_calls,1);
   assert.equal((await request('/api/crm/leads','GET',null,again)).data.leads.length,1);
   assert.equal((await request('/api/client/report','GET',null,cc)).status,200);

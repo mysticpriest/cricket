@@ -16,6 +16,7 @@ const cloud=require('./cloud');
 const teams=require('./teams');
 const access=require('./access');
 const identity=require('./identity');
+const shiftPolicy=require('./crm-staff-shifts');
 const todo=require('./todo');
 const calendar=require('./calendar');
 const communities=require('./communities');
@@ -263,10 +264,10 @@ function publicUser(row) {
   return {
     id:row.id,email:row.email,loginEmail:row.login_email||row.email,sharedLogin:Boolean(row.login_email),role:row.role,
     displayName:row.displayName ?? row.display_name ?? '',
-    preferences:safePreferences(row),remembered:row.officeSlug==='clover-official'&&Number(row.remembered)===1,
+    preferences:safePreferences(row),remembered:Number(row.legacySessions)===1&&Number(row.remembered)===1,
     office:row.office_id ? {
       id:row.office_id,name:row.officeName||'Office',
-      workflowTemplate:row.workflowTemplate||'starter',idleMs:row.officeSlug==='clover-official'?EMPLOYEE_SESSION_MS:SESSION_IDLE_MS
+      workflowTemplate:row.workflowTemplate||'starter',idleMs:Number(row.legacySessions)===1?EMPLOYEE_SESSION_MS:SESSION_IDLE_MS
     } : null
   };
 }
@@ -326,15 +327,16 @@ function currentUser(req, touch = true) {
   const hash = tokenHash(token);
   const row = db.prepare(`SELECT u.id, u.email, u.role, u.office_id,
       u.display_name AS displayName,u.theme_color,u.theme_mode,u.ui_density,u.text_size,u.reduce_motion,p.login_email,
-      o.name AS officeName,o.slug AS officeSlug,o.workflow_template AS workflowTemplate,s.remembered
+      o.name AS officeName,o.slug AS officeSlug,o.workflow_template AS workflowTemplate,s.remembered,COALESCE(w.legacy_sessions,0) AS legacySessions
     FROM sessions s JOIN users u ON u.id=s.user_id
     LEFT JOIN staff_login_profiles p ON p.user_id=u.id AND p.office_id=u.office_id
     LEFT JOIN offices o ON o.id=u.office_id
-    WHERE s.token_hash=? AND s.expires_at>? AND ((o.slug='clover-official' AND s.remembered=1) OR s.last_active_at>CASE WHEN o.slug='clover-official' THEN CAST(? AS BIGINT) ELSE CAST(? AS BIGINT) END)
+    LEFT JOIN crm_staff_policies w ON w.office_id=o.id
+    WHERE s.token_hash=? AND s.expires_at>? AND ((COALESCE(w.legacy_sessions,0)=1 AND s.remembered=1) OR s.last_active_at>CASE WHEN COALESCE(w.legacy_sessions,0)=1 THEN CAST(? AS BIGINT) ELSE CAST(? AS BIGINT) END)
       AND (p.user_id IS NULL OR (p.enabled=1 AND u.role='agent')) AND (u.role='platform_admin' OR (o.id IS NOT NULL AND o.active=1))`)
     .get(hash, timestamp, timestamp - EMPLOYEE_SESSION_MS,timestamp - SESSION_IDLE_MS);
   if (row && touch) db.prepare('UPDATE sessions SET last_active_at=? WHERE token_hash=?').run(timestamp, hash);
-  if(!row)return null;const u=publicUser(row);if(row.officeSlug==='clover-official')Object.defineProperty(u,'sessionKey',{value:hash,enumerable:false});return u;
+  if(!row)return null;const u=publicUser(row);if(Number(row.legacySessions)===1)Object.defineProperty(u,'sessionKey',{value:hash,enumerable:false});return u;
 }
 function currentPlatform(req,touch=true){
   const token=platformCookie(req);
@@ -507,7 +509,7 @@ function processAPI(req, res, url) {
     if(!selected)err(401,'Select your office first');
     const office=selected.office_id?db.prepare('SELECT * FROM offices WHERE id=?').get(selected.office_id):null;
     return send(res,200,{scope:selected.scope,office:office?{
-      name:office.name,slug:office.slug,workflowTemplate:office.workflow_template,
+      name:office.name,slug:office.slug,workflowTemplate:office.workflow_template,rememberAllowed:Number(shiftPolicy.policy(db,office.id).legacy_sessions)===1,
       branding:brandForRow(office)
     }:null});
   }
@@ -524,7 +526,7 @@ function processAPI(req, res, url) {
       db.prepare('INSERT INTO office_selections(token_hash,office_id,scope,expires_at) VALUES(?,?,?,?)')
         .run(tokenHash(token),office?.id||null,scope,Date.now()+OFFICE_SELECTION_MS);
       return send(res,200,{ok:true,scope,office:office?{
-        name:office.name,slug:office.slug,workflowTemplate:office.workflow_template,
+        name:office.name,slug:office.slug,workflowTemplate:office.workflow_template,rememberAllowed:Number(shiftPolicy.policy(db,office.id).legacy_sessions)===1,
         branding:brandForRow(office)
       }:null},
         {'Set-Cookie':setOfficeCookie(token)});
@@ -743,19 +745,19 @@ function processAPI(req, res, url) {
     if(auth.profiles){loginAttempts.delete(email);return send(res,200,{profileRequired:true,profiles:auth.profiles});}
     const found=auth.found;if(!found)err(401,'Incorrect office or employee credentials');
     loginAttempts.delete(email);
-    db.prepare("DELETE FROM sessions WHERE expires_at<? OR (last_active_at<? AND user_id IN (SELECT u.id FROM users u JOIN offices o ON o.id=u.office_id WHERE o.slug<>'clover-official'))")
+    db.prepare("DELETE FROM sessions WHERE expires_at<? OR (last_active_at<? AND user_id IN (SELECT u.id FROM users u JOIN offices o ON o.id=u.office_id LEFT JOIN crm_staff_policies w ON w.office_id=o.id WHERE COALESCE(w.legacy_sessions,0)=0))")
       .run(Date.now(),Date.now()-SESSION_IDLE_MS);
-    const token=sessionToken();
-    const remember=data.rememberMe===true&&office.slug==='clover-official'&&(COOKIE_SECURE||(/^127\.0\.0\.1(?::\d+)?$/.test(req.headers.host||'')&&req.socket.remoteAddress==='127.0.0.1'));
+    const token=sessionToken(),legacySessions=Number(shiftPolicy.policy(db,office.id).legacy_sessions);
+    const remember=data.rememberMe===true&&legacySessions===1&&(COOKIE_SECURE||(/^127\.0\.0\.1(?::\d+)?$/.test(req.headers.host||'')&&req.socket.remoteAddress==='127.0.0.1'));
     const oldToken=parseCookie(req);if(oldToken&&/^[A-Za-z0-9_-]{43}$/.test(oldToken)){require('./crm-staff-shifts').closeSession(db,tokenHash(oldToken));db.prepare('DELETE FROM sessions WHERE token_hash=?').run(tokenHash(oldToken));}
     const issued=Date.now();db.prepare('INSERT INTO sessions(token_hash,user_id,expires_at,last_active_at,remembered) VALUES(?,?,?,?,?)')
-      .run(tokenHash(token),found.id,issued+(remember?REMEMBER_MS:office.slug==='clover-official'?EMPLOYEE_SESSION_MS:SESSION_AGE_MS),issued,Number(remember));
+      .run(tokenHash(token),found.id,issued+(remember?REMEMBER_MS:legacySessions===1?EMPLOYEE_SESSION_MS:SESSION_AGE_MS),issued,Number(remember));
     audit(null,found.id,'signed_in','Employee began an office session');
     const selectedToken=String(req.headers.cookie||'').split(';').map(x=>x.trim())
       .find(x=>x.startsWith(OFFICE_COOKIE+'='));
     if(selectedToken)db.prepare('DELETE FROM office_selections WHERE token_hash=?')
       .run(tokenHash(selectedToken.slice(OFFICE_COOKIE.length+1)));
-    return send(res,200,{user:publicUser({...found,officeName:office.name,officeSlug:office.slug,workflowTemplate:office.workflow_template,remembered:Number(remember)})},
+    return send(res,200,{user:publicUser({...found,officeName:office.name,officeSlug:office.slug,workflowTemplate:office.workflow_template,legacySessions,remembered:Number(remember)})},
       {'Set-Cookie':[setCookie(token,remember),clearOfficeCookie(),clearPlatformCookie()]});
   });
   if (p === '/api/auth/activity' && req.method === 'POST') {

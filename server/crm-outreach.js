@@ -47,7 +47,7 @@ function filters(url,db,office){
  if(!dateOnly(from)||!dateOnly(to)||to<from||Date.parse(to)-Date.parse(from)>365*86400000)fail(400,'Choose a valid date range of at most 366 days');
  const until=new Date(Date.parse(to+'T00:00:00Z')+86400000).toISOString();
  const where=['a.office_id=?','a.created_at>=?','a.created_at<?'],args=[office,from+'T00:00:00.000Z',until];
- const campaign=q.get('campaign')||'',agent=q.get('agent')||'',channel=q.get('channel')||'',worker=q.get('worker')||'',named=staffShifts.allowed(db,office),roster=named?staffShifts.roster(db,office):[];
+ const campaign=q.get('campaign')||'',agent=q.get('agent')||'',channel=q.get('channel')||'',worker=q.get('worker')||'',named=staffShifts.allowed(db,office),roster=named?staffShifts.reportRoster(db,office):[];
  if(worker){if(!named||![...roster,'Unassigned'].includes(worker))fail(400,'Invalid shift worker');where.push(WORKER+'=?');args.push(worker);}
  if(campaign==='unassigned')where.push('a.campaign_id IS NULL');else if(campaign){if(!db.prepare('SELECT id FROM clover_crm_campaigns WHERE office_id=? AND id=?').get(office,campaign))fail(404,'Campaign not found');where.push('a.campaign_id=?');args.push(campaign);}
  if(agent){if(!/^[1-9]\d*$/.test(agent)||!Number.isSafeInteger(Number(agent))||!db.prepare('SELECT id FROM users WHERE office_id=? AND id=?').get(office,Number(agent)))fail(404,'Employee not found');where.push('a.actor_id=?');args.push(Number(agent));}
