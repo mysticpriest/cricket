@@ -61,3 +61,21 @@ html:not([data-sales-theme=dark]) .sales-stage:not([data-stage=Won]):not([data-s
 html:not([data-sales-theme=dark]) .sales-timeline{border-color:var(--crm-line)}
 html:not([data-sales-theme=dark]) .sales-timeline .crm-history:before{background:var(--crm-forest)}
 html:not([data-sales-theme=dark]) .crm-main :is(a,button,input,select,textarea):focus-visible{outline:2px solid var(--crm-forest);outline-offset:2px}
+
+/* A dedicated left section navigator at desktop widths, with horizontal tabs on narrower screens. */
+.crm-main.crm-structured{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+.crm-content{min-width:0}
+.crm-main.crm-structured .crm-tabs{grid-row:1;margin:0;min-width:0}
+.crm-main.crm-structured .crm-tabs button{display:flex;align-items:center;gap:9px;text-align:left;font-size:12px}
+.crm-main.crm-structured .crm-tabs button svg{width:17px;height:17px;flex:none}
+.crm-main.crm-structured .crm-content>h1{font-size:26px}
+@media(min-width:1220px){
+ .crm-main.crm-structured{grid-template-columns:202px minmax(0,1fr);gap:18px}
+ .crm-main.crm-structured .crm-content{grid-column:2;grid-row:1}
+ .crm-main.crm-structured .crm-tabs{position:sticky;top:78px;left:auto;width:auto;display:flex;flex-direction:column;white-space:normal;max-height:calc(100dvh - 92px);overflow:auto;padding:8px 5px;gap:2px;border-radius:5px}
+ .crm-main.crm-structured .crm-nav-label{display:block;font-size:10px;letter-spacing:.08em;padding:9px 9px 7px}
+ .crm-main.crm-structured .crm-tabs button{width:100%;white-space:normal;min-height:37px;padding:8px 10px;border-radius:4px}
+ html:not([data-sales-theme=dark]) .crm-main.crm-structured .crm-tabs button[aria-current=page]{background:#eaf2ff;color:#0d55c6;border-color:#d5e4fc}
+ html:not([data-sales-theme=dark]) .crm-main.crm-structured .crm-tabs button:not([aria-current=page]):hover{background:#f0f3f7}
+}
+@media(max-width:1219px){.crm-main.crm-structured .crm-tabs{position:static;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin}}

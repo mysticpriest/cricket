@@ -89,7 +89,7 @@
     outer.append(bubble);box.append(outer);
    }
    roster();container.scrollTop=atBottom||wasEmpty||query?container.scrollHeight:priorScroll;
-   if(!document.hidden&&document.hasFocus()&&state.peer===id&&ticket===state.request){const ids=(state.unread.get(id)||0)>0?result.messages.filter(m=>m.recipientId===state.self.id).map(m=>m.id):[];if(ids.length){const token=++state.inboxTicket;const d=await api('/api/connect/read',json({peer:id,ids}));if(token===state.inboxTicket)updateInbox(d);}}
+   if(!document.hidden&&document.hasFocus()&&$('coChatBody').getClientRects().length>0&&state.peer===id&&ticket===state.request){const ids=(state.unread.get(id)||0)>0?result.messages.filter(m=>m.recipientId===state.self.id).map(m=>m.id):[];if(ids.length){const token=++state.inboxTicket;const d=await api('/api/connect/read',json({peer:id,ids}));if(token===state.inboxTicket)updateInbox(d);}}
   }catch(e){if(ticket!==state.request)return;if(e.status===401||e.status===403)disableConnect(e.message);else toast(e.message,true);}
  }
  async function sendMessage(ev){

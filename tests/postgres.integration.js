@@ -242,6 +242,12 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   assert.equal((await request(adminPath+'/refund','POST',{refund_sent:true,amount_cents:3500,refund_reference:'TEST-REFUND'},platform)).data.order.state,'refunded');
   const peerAccount=await request('/api/users','POST',{email:'docs-peer@example.test',password:'peer-test-password',role:'agent',displayName:'Docs Peer'},ac);assert.equal(peerAccount.status,201,JSON.stringify(peerAccount.data));
   const peerId=peerAccount.data.user.id,peerCookie=await login(a.officeKey,'docs-peer@example.test','peer-test-password');
+  assert.equal((await disable('communications',true)).status,200);assert.equal((await request('/api/platform/offices/'+b.office.id+'/modules/communications','PATCH',{enabled:true},platform)).status,200);
+  const firstPreview=await request('/api/connect/messages','POST',{recipientId:peerId,body:'Synthetic first preview'},ac);assert.equal(firstPreview.status,201,JSON.stringify(firstPreview.data));
+  const secondPreview=await request('/api/connect/messages','POST',{recipientId:peerId,body:'X'.repeat(160)},ac);assert.equal(secondPreview.status,201);
+  const previewInbox=await request('/api/connect/unread','GET',null,peerCookie);assert.equal(previewInbox.status,200,JSON.stringify(previewInbox.data));assert.equal(previewInbox.data.recent.length,1);assert.equal(previewInbox.data.recent[0].body,'X'.repeat(120));assert.equal(previewInbox.data.unread[0].n,2);
+  assert.deepEqual((await request('/api/connect/unread','GET',null,bc)).data.recent,[]);
+
   assert.equal((await request(docPath,'GET',null,peerCookie)).status,404);
   assert.equal((await request(docPath+'/shares','PUT',{recipientId:peerId,enabled:true},ac)).status,200);
   assert.equal((await request(docPath,'GET',null,peerCookie)).data.document.canEdit,false);

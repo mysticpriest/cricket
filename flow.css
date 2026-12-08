@@ -33,3 +33,6 @@ html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) :is(.panel,.tabl
 html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) .tablewrap:has(+.pager){scrollbar-color:#9caab8 #f0f2f5}
 html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) .crk-switcher{--cn-surface:#fff;--cn-canvas:#f7f8fa;--cn-ink:#20262d;--cn-muted:#59636e;--cn-border:#d1d8e0;--cn-accent:#1268e9;--cn-accent-ink:#0d55c6;--cn-soft:#eaf2ff;color-scheme:light}
 html[data-flow-theme=light]:not(:has(#cricket-desktop-palette)) :is(a,button,input,select,textarea):focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+
+/* The selected native Desktop palette controls Flow when present. */
+html:has(#cricket-desktop-palette) #flow-theme{display:none!important}
