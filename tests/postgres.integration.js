@@ -69,6 +69,7 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   assert.equal((await request(targetPath+'?month='+month,'GET',null,bc)).data.targets.find(x=>x.key==='cases').goal,null);
   assert.equal((await request(targetPath,'GET',null,platform)).status,403);
   const qualityReport=await request('/api/analytics/insights','GET',null,ac);assert.equal(qualityReport.status,200,JSON.stringify(qualityReport.data));assert.equal(qualityReport.data.feedback.evaluations,0);
+  const nav='/api/workspace/navigation';assert.equal((await request(nav)).status,401);const platformNav=await request(nav,'GET',null,platform);assert.ok(platformNav.data.apps.some(x=>x.href==='diagnostics.html'));assert.ok(!platformNav.data.apps.some(x=>x.href==='crm.html'));
   const home='/api/workspace/home',homeA=await request(home,'GET',null,ac);
   assert.equal(homeA.status,200,JSON.stringify(homeA.data));assert.ok(homeA.data.apps.some(x=>x.href==='todo.html'));
   assert.equal((await request(home,'GET',null,platform)).status,403);
@@ -76,6 +77,7 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   assert.equal((await request(home,'PUT',{revision:0,pinned:[],density:'comfortable'},ac)).status,409);
   assert.equal((await request(home,'PUT',{revision:1,pinned:['https://example.test'],density:'comfortable'},ac)).status,400);
   assert.deepEqual((await request(home,'GET',null,bc)).data.preferences.pinned,[]);
+  assert.deepEqual((await request(nav,'GET',null,ac)).data.pinned,['todo.html','crm.html']);assert.deepEqual((await request(nav,'GET',null,bc)).data.pinned,[]);
   const client=await request('/api/crm/clients','POST',{name:'Client A'},ac);assert.equal(client.status,201,JSON.stringify(client.data));
   const campaign=await request('/api/crm/campaigns','POST',{client_id:client.data.client.id,name:'Campaign',monthly_target:20},ac);assert.equal(campaign.status,201,JSON.stringify(campaign.data));
   const lead=await request('/api/crm/leads','POST',{company:'Example prospect',stage:'New',campaign_id:campaign.data.campaign.id},ac);assert.equal(lead.status,201,JSON.stringify(lead.data));
@@ -152,7 +154,7 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   const again=await login(a.officeKey,'a@example.test','office-test-password');
   assert.deepEqual((await request(home,'GET',null,again)).data.preferences,{revision:1,pinned:['todo.html','crm.html'],density:'compact'});
   assert.equal((await request('/api/platform/offices/'+a.office.id+'/modules/todo','PATCH',{enabled:false},platform)).status,200);
-  const restrictedHome=await request(home,'GET',null,again);assert.equal(restrictedHome.data.tasks,null);assert.ok(!restrictedHome.data.apps.some(x=>x.href==='todo.html'));assert.deepEqual(restrictedHome.data.preferences.pinned,['crm.html']);
+  const restrictedHome=await request(home,'GET',null,again);assert.equal(restrictedHome.data.tasks,null);assert.ok(!restrictedHome.data.apps.some(x=>x.href==='todo.html'));assert.deepEqual(restrictedHome.data.preferences.pinned,['crm.html']);const restrictedNav=await request(nav,'GET',null,again);assert.deepEqual(restrictedNav.data.pinned,['crm.html']);assert.ok(!restrictedNav.data.apps.some(x=>x.href==='todo.html'));
   assert.equal((await request('/api/platform/offices/'+a.office.id+'/modules/todo','PATCH',{enabled:true},platform)).status,200);
   const restoredAccount=await request('/api/client/login','POST',{mode:'account',...renewed});assert.equal(restoredAccount.status,200);
   assert.equal((await request('/api/client/requests','GET',null,restoredAccount.cookie)).data.requests.length,1);

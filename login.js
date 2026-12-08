@@ -7,6 +7,25 @@ const passwordInput=document.querySelector('#password');
 const profileField=document.querySelector('#profileField'),profileInput=document.querySelector('#profileId');
 function resetProfile(){profileField.hidden=true;profileInput.replaceChildren();}emailInput.addEventListener('input',resetProfile);passwordInput.addEventListener('input',resetProfile);
 const nextAllowed={
+  'lists.html':['agent','qc','admin'],
+  'cloud.html':['agent','qc','admin'],
+  'todo.html':['agent','qc','admin'],
+  'calendar.html':['agent','qc','admin'],
+  'communities.html':['agent','qc','admin'],
+  'team-hub.html':['agent','qc','admin'],
+  'connect.html':['agent','qc','admin'],
+  'workforce.html':['agent','qc','admin'],
+  'coaching.html':['agent','qc','admin'],
+  'workflow-builder.html':['admin'],
+  'subscription.html':['admin'],
+  'billing.html':['admin'],
+  'platform.html':['platform_admin'],
+  'diagnostics.html':['platform_admin'],
+  'billing-admin.html':['platform_admin'],
+  'customer-admin.html':['platform_admin'],
+  'privacy-admin.html':['platform_admin'],
+  'workflow-runner.html':['agent','admin'],
+  'integrations.html':['admin','platform_admin'],
   'workspace.html':['agent','qc','admin'],
   'identity.html':['agent','qc','admin','platform_admin'],
   'index.html':['agent','qc','admin'],
@@ -66,7 +85,7 @@ function applyClientBrand(result){
 }
 function goToAuthorizedDestination(user){
   if(!user||!user.role)throw Error('Employee account could not be verified.');
-  if(user.role==='platform_admin'){location.replace(destination==='identity.html'?'identity.html':'platform.html');return;}
+  if(user.role==='platform_admin'){location.replace(nextAllowed[destination].includes(user.role)?destination:'platform.html');return;}
   const safe=nextAllowed[destination].includes(user.role)?destination:'index.html';
   location.replace(user.office?.workflowTemplate==='starter'&&safe==='inbound.html'
     ?'office-workflow.html':safe);

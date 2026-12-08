@@ -504,6 +504,7 @@ function processAPI(req, res, url) {
   }
   // Persistent employee layout, private notes/reminders and server-authoritative
   // shift clock; administrators can read only their own office's staff clocks.
+  if(p==='/api/workspace/navigation'&&req.method==='GET')return send(res,200,require('./workspace-home').navigation(db,user));
   if(p==='/api/workspace/home')return require('./workspace-home').route({req,res,user,db,send,readBody});
   if (p.startsWith('/api/workspace/') || p==='/api/admin/shifts') {
     return personalWorkspaceRoute({p,req,res,user,db,readBody,send,audit});

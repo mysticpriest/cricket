@@ -47,7 +47,7 @@ test('Platform portfolio and subscription filters have matching real controls',(
  assert.match(clientJs,/data\.pricing\.knownSubtotalUsd/);
  assert.match(clientJs,/card\.hidden/);
 });
-function mock({role='agent',disabled=['team_hub','quality_control'],moduleFailure=false}={}){
+function mock({role='agent',disabled=['team_hub','quality_control'],moduleFailure=false,pinned=[],prior=[],identityMismatch=false}={}){
  class Element{
    constructor(tag){
      this.tagName=tag;this.children=[];this.attributes={};this.listeners={};
@@ -75,15 +75,27 @@ function mock({role='agent',disabled=['team_hub','quality_control'],moduleFailur
    querySelectorAll:()=>[],
    addEventListener:(type,cb)=>{events[type]=cb;}
  };
- const modules=['analytics','quality_control','team_hub','workflow_builder','workforce','case_management','clover_crm'];
- const fetch=async url=>({
-   ok:!(moduleFailure&&url==='/api/modules/me'),json:async()=>url==='/api/auth/me'
-     ?{user:{role,office:role==='platform_admin'?null:{id:1,workflowTemplate:'neutrauma'}}}
-     :{modules:modules.map(key=>({key,enabled:!disabled.includes(key)}))}
- });
+ const catalog=[
+ ['workspace.html','Cricket Workspace','Workspace',null,['agent','qc','admin']],
+ ['index.html','Overview','Workspace',null,['agent','qc','admin']],
+ ['identity.html','Account security','Administration',null,['agent','qc','admin','platform_admin']],
+ ['platform.html','Platform Console','Administration',null,['platform_admin']],
+ ['diagnostics.html','System health','Administration',null,['platform_admin']],
+ ['inbound.html','Inbound','Operations','workflow_builder',['agent','admin']],
+ ['flow.html','Cricket Flow','Operations','clover_crm',['agent','admin']],
+ ['call-operations.html','Live call operations','Operations','clover_crm',['admin']],
+ ['qc.html','Quality control','Operations','quality_control',['qc','admin']],
+ ['team-hub.html','Cricket Teams','Office','team_hub',['agent','qc','admin']],
+ ['staff.html','Staff accounts','Administration',null,['admin']]
+ ];
+ const apps=catalog.filter(x=>x[4].includes(role)&&!disabled.includes(x[3])).map(([href,title,group])=>({href,title,group,icon:'dashboard'}));
+ const user={id:7,role,office:role==='platform_admin'?null:{id:1,workflowTemplate:'neutrauma'}};
+ const fetch=async url=>({ok:!(moduleFailure&&url==='/api/workspace/navigation'),json:async()=>url==='/api/auth/me'?{user}:{apps:[...apps,{href:'https://evil.example',title:'Bad',group:'Office'}],pinned,identity:{id:identityMismatch?8:7,role,officeId:user.office?.id??null}}});
+ const storage=new Map([['cricket_nav_recent_v1:'+role+':'+(user.office?.id??'platform')+':7',JSON.stringify(prior)]]);
+ const sessionStorage={getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value)};
  const location={pathname:'/inbound.html'};
- vm.runInNewContext(script,{document,window:{},fetch,location,console},{filename:'fluent-shell.js'});
- return {host,events};
+ vm.runInNewContext(script,{document,window:{},fetch,location,console,sessionStorage},{filename:'fluent-shell.js'});
+ return {host,events,storage};
 }
 test('Accessible app switcher filters unavailable modules and role-restricted pages',async()=>{
  const agent=mock();
@@ -107,7 +119,7 @@ test('Accessible app switcher filters unavailable modules and role-restricted pa
  const admin=mock({role:'platform_admin'});
  await new Promise(resolve=>setImmediate(resolve));
  const adminLinks=admin.host.children[0].children[1].children.filter(x=>x.tagName==='a');
- assert.deepEqual(adminLinks.map(x=>x.href),['identity.html','platform.html']);
+ assert.deepEqual(adminLinks.map(x=>x.href),['identity.html','platform.html','diagnostics.html']);
 });
 
 test('Navigator search respects entitlements and fails closed when module data is unavailable',async()=>{
@@ -122,4 +134,13 @@ test('Navigator search respects entitlements and fails closed when module data i
 test('Navigator is shared with the standalone sales screens without importing global Fluent overrides',()=>{
  const nav=fs.readFileSync(path.join(ROOT,'cricket-navigator.css'),'utf8');assert.match(nav,/data-sales-theme=dark/);assert.match(nav,/@media\(forced-colors:active\)/);assert.match(nav,/focus-visible/);
  for(const page of ['crm.html','flow.html','shift-tracker.html','call-operations.html','client-access.html']){const source=fs.readFileSync(path.join(ROOT,page),'utf8');assert.match(source,/href="cricket-navigator\.css"/);assert.match(source,/src="fluent-shell\.js"/);}
+});
+
+test('Navigator quick links only include confirmed apps, recent visits are tab scoped, and identity mismatches fail closed',async()=>{
+ const a=mock({pinned:['flow.html','qc.html','https://evil.example'],prior:['index.html','staff.html','team-hub.html']});
+ await new Promise(resolve=>setImmediate(resolve));const menu=a.host.children[0].children[1],quick=menu.children.find(x=>x.className==='crk-quick');
+ const links=quick.children.filter(x=>x.className==='crk-quick-grid').flatMap(x=>x.children.map(a=>a.href));
+ assert.deepEqual(links,['flow.html','index.html']);assert.deepEqual(JSON.parse(a.storage.get('cricket_nav_recent_v1:agent:1:7')),['inbound.html','index.html']);
+ assert.ok(!menu.children.some(x=>x.href==='https://evil.example'));
+ const mismatch=mock({identityMismatch:true});await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(mismatch.host.children[0].children[1].children.filter(x=>x.tagName==='a').map(x=>x.href),['workspace.html','index.html','identity.html']);
 });

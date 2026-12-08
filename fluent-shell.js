@@ -41,38 +41,11 @@
    }
    return node;
  }
- const moduleItems=[
-  {title:'Account security',href:'identity.html',icon:'settings',roles:['agent','qc','admin']},
-  {title:'Cricket Communities',href:'communities.html',icon:'cases',module:'communities',roles:['agent','qc','admin']},
-  {title:'Cricket Calendar',href:'calendar.html',icon:'cases',module:'calendar',roles:['agent','qc','admin']},
-  {title:'Cricket To-Do',href:'todo.html',icon:'cases',module:'todo',roles:['agent','qc','admin']},
-  {title:'Cricket Cloud',href:'cloud.html',icon:'cases',module:'cloud',roles:['agent','qc','admin']},
-  {title:'Cricket Lists',href:'lists.html',icon:'overview',module:'lists',roles:['agent','qc','admin']},
-  {title:'Cricket Flow',href:'flow.html',icon:'outbound',module:'clover_crm',roles:['agent','admin']},
-  {title:'Shift Tracker',href:'shift-tracker.html',icon:'calendar',module:'clover_crm',roles:['agent','admin']},
-  {title:'Live call operations',href:'call-operations.html',icon:'operations',module:'clover_crm',roles:['admin']},
-  {title:'Client access',href:'client-access.html',icon:'staff',module:'clover_crm',roles:['admin']},
-  {title:'Cricket CRM',href:'crm.html',icon:'cases',module:'clover_crm',roles:['agent','admin']},
-  {title:'Cricket Workspace',href:'workspace.html',icon:'apps'},
-  {title:'Overview',href:'index.html',icon:'overview'},
-  {title:'Analytics',href:'analytics.html',icon:'analytics',module:'analytics'},
-  {title:'Inbound',href:'inbound.html',icon:'inbound',module:'workflow_builder',roles:['agent','admin'],template:'neutrauma'},
-  {title:'Outbound',href:'outbound.html',icon:'outbound',module:'workflow_builder',roles:['agent','admin'],template:'neutrauma'},
-  {title:'Office workflows',href:'office-workflow.html',icon:'workflow',module:'workflow_builder',roles:['agent','admin'],template:'starter'},
-  {title:'Guided workflows',href:'workflow-runner.html',icon:'workflow',module:'workflow_builder',roles:['agent','admin']},
-  {title:'Quality control',href:'qc.html',icon:'qc',module:'quality_control',roles:['qc','admin']},
-  {title:'Quality feedback',href:'coaching.html',icon:'qc',module:'quality_control',roles:['agent','qc','admin']},
-  {title:'Case archive',href:'cases.html',icon:'cases',module:'case_management',roles:['admin']},
-  {title:'Cricket Teams',href:'team-hub.html',icon:'team',module:'team_hub'},
-  {title:'Cricket Connect',href:'connect.html',icon:'video',module:'communications'},
-  {title:'Workforce',href:'workforce.html',icon:'calendar',module:'workforce'},
-  {title:'Live operations',href:'operations.html',icon:'operations',module:'workforce',roles:['admin']},
-  {title:'Workflow Builder',href:'workflow-builder.html',icon:'workflow',module:'workflow_builder',roles:['admin']},
-  {title:'Staff accounts',href:'staff.html',icon:'staff',roles:['admin']},
-  {title:'My modules',href:'subscription.html',icon:'apps',roles:['admin']}
- ];
- const groupFor=item=>['communities.html','calendar.html','todo.html','cloud.html','lists.html','team-hub.html','connect.html'].includes(item.href)?'Office': ['staff.html','subscription.html','platform.html'].includes(item.href)?'Administration':['index.html','workspace.html'].includes(item.href)?'Workspace':'Operations';
- const hrefIcon=Object.freeze(Object.fromEntries(moduleItems.map(x=>[x.href,x.icon])));
+ const glyphMap={home:'apps',dashboard:'overview',table:'cases',cloud:'apps',people:'team',chat:'team',check:'qc',calendar:'calendar',contact:'staff',phone:'outbound',clock:'calendar',workflow:'workflow',shield:'qc',chart:'analytics',settings:'settings'};
+ const hrefIcon=Object.freeze({'workspace.html':'apps','index.html':'overview','crm.html':'cases','analytics.html':'analytics','inbound.html':'inbound','outbound.html':'outbound','cases.html':'cases','qc.html':'qc','operations.html':'operations','workflow-runner.html':'workflow','team-hub.html':'team','connect.html':'video','workforce.html':'calendar','workflow-builder.html':'workflow','staff.html':'staff','subscription.html':'apps','integrations.html':'settings'});
+ const core=user=>user.role==='platform_admin'?[{title:'Platform Console',href:'platform.html',group:'Administration',icon:'dashboard'},{title:'Account security',href:'identity.html',group:'Administration',icon:'shield'}]:[{title:'Cricket Workspace',href:'workspace.html',group:'Workspace',icon:'home'},{title:'Overview',href:'index.html',group:'Workspace',icon:'dashboard'},{title:'Account security',href:'identity.html',group:'Administration',icon:'shield'}];
+ function recentKey(user){return 'cricket_nav_recent_v1:'+user.role+':'+(user.office?.id??'platform')+':'+user.id;}
+ function recent(user,options,pathname){const allowed=new Set(options.map(x=>x.href));let prior=[];try{const value=JSON.parse(sessionStorage.getItem(recentKey(user))||'[]');if(Array.isArray(value))prior=value.filter(x=>typeof x==='string'&&allowed.has(x));}catch(_){}const list=[...new Set([...(allowed.has(pathname)?[pathname]:[]),...prior])].slice(0,6);try{sessionStorage.setItem(recentKey(user),JSON.stringify(list));}catch(_){}return list;}
  function insertNavIcons(){
    for(const link of document.querySelectorAll('#appSidebar .nav-item')){
      const raw=link.getAttribute('href')||'';
@@ -99,20 +72,21 @@
      return data.user||null;
    }catch(_){return null;}
  }
- async function getModules(user){
-   if(!user.office)return {};
+ async function getNavigation(user){
    try{
-     const response=await fetch('/api/modules/me',{credentials:'same-origin'});
-     if(!response.ok)return {};
+     const response=await fetch('/api/workspace/navigation',{credentials:'same-origin',cache:'no-store'});
+     if(!response.ok)throw Error('Unavailable');
      const data=await response.json();
-     return Object.fromEntries((data.modules||[]).map(x=>[x.key,x.enabled]));
-   }catch(_){return {};}
+     if(!Array.isArray(data.apps)||!Array.isArray(data.pinned)||data.identity?.id!==user.id||data.identity?.role!==user.role||data.identity?.officeId!==(user.office?.id??null))throw Error('Session changed');
+     // No arbitrary URLs, fragments or query parameters are allowed in the app launcher.
+     return {options:data.apps.filter(a=>typeof a.href==='string'&&/^[a-z][a-z0-9-]*\.html$/.test(a.href)&&typeof a.title==='string'&&['Workspace','Office','Operations','Administration'].includes(a.group)),pinned:data.pinned,confirmed:true};
+   }catch(_){return {options:core(user),pinned:[],confirmed:false};}
  }
- function createSwitcher(user,availability){
+ function createSwitcher(user,navigation){
    if(document.querySelector('.crk-switcher'))return;
-   const host=document.querySelector('#dashboard .topbar .topbar-actions, .connect-top-right, .crm-top-links')||document.querySelector('body > header, body > .topbar');
-   if(!host)return;
-   const shell=document.createElement('div');shell.className='crk-switcher';
+   const host=document.querySelector('#dashboard .topbar .topbar-actions, .connect-top-right, .crm-top-links')||document.querySelector('body > header, body > .topbar, .shell > .content > header');
+   const mount=host||document.body;if(!mount)return;
+   const shell=document.createElement('div');shell.className='crk-switcher'+(!host?' crk-floating':'');
    const trigger=button('Open Cricket app switcher');
    trigger.setAttribute('aria-haspopup','true');
    trigger.setAttribute('aria-expanded','false');
@@ -127,7 +101,7 @@
    menu.setAttribute('aria-label','Cricket apps and workspaces');
    menu.hidden=true;
    const title=document.createElement('div');title.className='crk-switcher-title';
-   title.textContent='Cricket Navigator';
+   title.textContent='Cricket Workspace';
    menu.append(title);
    const description=document.createElement('p');description.className='crk-nav-description';
    description.textContent='Move between your available workspaces.';
@@ -135,44 +109,45 @@
    search.setAttribute('aria-label','Search available Cricket applications');search.setAttribute('autocomplete','off');
    const status=document.createElement('p');status.className='crk-nav-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
    menu.append(description,search,status);
-   const options=user.role==='platform_admin'
-     ? [{title:'Platform administration',href:'platform.html',icon:'apps'},{title:'Account security',href:'identity.html',icon:'settings'}]
-     :moduleItems.filter(item=>{
-       if(item.roles&&!item.roles.includes(user.role))return false;
-       if(item.template&&item.template!==user.office?.workflowTemplate)return false;
-       if(item.module&&availability[item.module]!==true)return false;
-       return true;
-     });
+   const options=navigation.options;
    const pathname=location.pathname.split('/').pop()||'index.html';
-   const groups=['Workspace','Office','Operations','Administration'];
+   const current=options.find(a=>a.href===pathname);
+   description.textContent=current?'You are in '+current.title+'. Switch to another application.':'Move between your available workspaces.';
+   const quick=document.createElement('div');quick.className='crk-quick';menu.append(quick);
    const entries=[],headings=[];
-   for(const group of groups){
-     const items=options.filter(item=>groupFor(item)===group);
+   function addLink(item,parent,group,compact=false){
+     const link=document.createElement('a');link.href=item.href;link.className=compact?'crk-quick-link':'crk-switcher-item';
+     if(item.href===pathname)link.setAttribute('aria-current','page');
+     const icon=document.createElement('span');icon.className='crk-nav-icon';icon.append(svg(glyphMap[item.icon]||'apps'));
+     const label=document.createElement('span');label.className='crk-nav-name';label.textContent=item.title;
+     link.append(icon,label);
+     if(!compact){const arrow=svg('arrow');arrow.setAttribute('class','crk-nav-arrow');link.append(arrow);}
+     parent.append(link);const entry={link,search:(item.title+' '+group+' '+(item.description||'')).toLowerCase(),compact};entries.push(entry);return entry;
+   }
+   const quickGroups=[];
+   for(const [label,keys] of [['Pinned',navigation.pinned],['Recent in this tab',recent(user,options,pathname).filter(x=>x!==pathname)]]){
+     const items=[...new Set(keys)].map(h=>options.find(a=>a.href===h)).filter(Boolean).slice(0,6);
      if(!items.length)continue;
+     const heading=document.createElement('div');heading.className='crk-nav-group';heading.textContent=label;const grid=document.createElement('div');grid.className='crk-quick-grid';quick.append(heading,grid);
+     const members=items.map(item=>addLink(item,grid,label,true));quickGroups.push({heading,members,grid});
+   }
+   for(const group of ['Workspace','Office','Operations','Administration']){
+     const items=options.filter(item=>item.group===group);if(!items.length)continue;
      const heading=document.createElement('div');heading.className='crk-nav-group';heading.textContent=group;menu.append(heading);
-     const members=[];headings.push({heading,members});
-     for(const item of items){
-       const link=document.createElement('a');
-       link.href=item.href;link.className='crk-switcher-item';
-       if(item.href===pathname)link.setAttribute('aria-current','page');
-       const icon=document.createElement('span');icon.className='crk-nav-icon';icon.append(svg(item.icon));
-       const label=document.createElement('span');label.className='crk-nav-name';label.textContent=item.title;
-       const arrow=svg('arrow');arrow.setAttribute('class','crk-nav-arrow');
-       link.append(icon,label,arrow);menu.append(link);
-       const entry={link,search:(item.title+' '+group).toLowerCase()};entries.push(entry);members.push(entry);
-     }
+     const members=items.map(item=>addLink(item,menu,group));headings.push({heading,members});
    }
    function filter(){
      const words=search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
      let count=0;
-     for(const entry of entries){entry.link.hidden=!words.every(word=>entry.search.includes(word));if(!entry.link.hidden)count++;}
+     for(const entry of entries){entry.link.hidden=(entry.compact&&words.length>0)||!words.every(word=>entry.search.includes(word));if(!entry.link.hidden&&!entry.compact)count++;}
+     for(const g of quickGroups){g.heading.hidden=g.grid.hidden=g.members.every(e=>e.link.hidden);}
      for(const group of headings)group.heading.hidden=group.members.every(entry=>entry.link.hidden);
      status.textContent=count?count+' available '+(count===1?'destination':'destinations'):'No matching applications. Try another search.';
    }
    search.addEventListener('input',filter);filter();
-   if(user.office&&!Object.keys(availability).length){
+   if(!navigation.confirmed){
      const unavailable=document.createElement('p');unavailable.className='crk-nav-status';
-     unavailable.textContent='Module access could not be confirmed. Some apps may be hidden until you reload.';menu.append(unavailable);
+     unavailable.textContent='Application access could not be confirmed. Only core links are shown. Reload to retry.';menu.append(unavailable);
    }
    const footer=document.createElement('div');footer.className='crk-switcher-hint';
    footer.textContent='↑ ↓ Navigate · Enter Open · Esc Close · Alt + G';
@@ -180,8 +155,8 @@
    shell.append(trigger,menu);
    // The dashboard header has right-side identity/sign-out controls. Preserve
    // their order. Other pages can append at the end of their own header.
-   if(host.classList.contains('topbar-actions'))host.prepend(shell);
-   else host.append(shell);
+   if(host?.classList.contains('topbar-actions'))mount.prepend(shell);
+   else mount.append(shell);
    const setOpen=(visible,restore=true)=>{
      menu.hidden=!visible;
      trigger.setAttribute('aria-expanded',String(visible));
@@ -244,10 +219,10 @@
    if(document.head&&!document.querySelector('link[href="cricket-navigator.css"]')){
      const style=document.createElement('link');style.rel='stylesheet';style.href='cricket-navigator.css';document.head.append(style);
    }
-   const available=await getModules(user);
-   createSwitcher(user,available);
+   const navigation=await getNavigation(user);
+   createSwitcher(user,navigation);
    const salesPages=['crm.html','flow.html','shift-tracker.html','call-operations.html','client-access.html'];
-   if(available.communications===true&&page!=='connect.html'&&!salesPages.includes(page))
+   if(navigation.confirmed&&navigation.options.some(x=>x.href==='connect.html')&&page!=='connect.html'&&!salesPages.includes(page))
      void startConnectAlerts();
    // In legacy rendering a navigation link may be replaced after login, so
    // restore glyphs when its underlying element changes, never a label.

@@ -37,6 +37,20 @@ function scope(u){if(!u)fail(401,'Sign in required');if(!u.office?.id||!['agent'
 function apps(policy){return policy.navigation().filter(x=>Object.hasOwn(META,x.href)&&x.href!=='workspace.html').map(x=>{const [group,icon,description]=META[x.href];return {...x,group,icon,description};});}
 function prefs(db,u){const row=db.prepare('SELECT revision,preferences_json FROM cricket_home_preferences WHERE office_id=? AND user_id=?').get(scope(u),u.id);return row?{revision:row.revision,...JSON.parse(row.preferences_json)}:{revision:0,pinned:[],density:'comfortable'};}
 function validate(b,allowed){if(!Number.isSafeInteger(b?.revision)||b.revision<0||!Array.isArray(b.pinned)||b.pinned.length>12||new Set(b.pinned).size!==b.pinned.length||!b.pinned.every(x=>typeof x==='string'&&allowed.has(x))||!['comfortable','compact'].includes(b.density))fail(400,'Invalid or unavailable workspace preference');return {pinned:b.pinned,density:b.density};}
+const PLATFORM_APPS=[
+ {title:'Platform Console',href:'platform.html',group:'Administration',icon:'dashboard',description:'Manage organizations and platform settings.'},
+ {title:'System health',href:'diagnostics.html',group:'Administration',icon:'chart',description:'Current service diagnostics.'},
+ {title:'Account security',href:'identity.html',group:'Administration',icon:'shield',description:'Manage password and sessions.'},
+ {title:'Integrations',href:'integrations.html',group:'Administration',icon:'settings',description:'Platform integrations.'},
+ {title:'Customer administration',href:'customer-admin.html',group:'Administration',icon:'contact',description:'Registration requests.'},
+ {title:'Privacy requests',href:'privacy-admin.html',group:'Administration',icon:'shield',description:'Manage privacy requests.'},
+ {title:'Billing administration',href:'billing-admin.html',group:'Administration',icon:'table',description:'Manual billing preview.'}
+];
+function navigation(db,u){
+ if(!u)fail(401,'Sign in required');
+ if(u.role==='platform_admin')return {apps:PLATFORM_APPS,pinned:[],identity:{role:u.role,id:u.id,officeId:null}};
+ scope(u);const available=[{title:'Cricket Workspace',href:'workspace.html',group:'Workspace',icon:'home',description:'Unified workspace home.'},...apps(access.policy(db,u))],allowed=new Set(available.map(a=>a.href));return {apps:available,pinned:prefs(db,u).pinned.filter(x=>allowed.has(x)),identity:{role:u.role,id:u.id,officeId:u.office.id}};
+}
 function view(db,u){const office=scope(u),policy=access.policy(db,u),available=apps(policy),saved=prefs(db,u),allowed=new Set(available.map(x=>x.href));const day=new Date().toISOString().slice(0,10);
  const reminders=db.prepare("SELECT id,title,due_at AS dueAt FROM workspace_reminders WHERE office_id=? AND user_id=? AND done=0 ORDER BY CASE WHEN due_at IS NULL THEN 1 ELSE 0 END,due_at,id LIMIT 5").all(office,u.id);
  const tasks=policy.has('todo')?{count:db.prepare("SELECT COUNT(*) AS n FROM cricket_tasks WHERE office_id=? AND assignee_id=? AND archived_at IS NULL AND status<>'done'").get(office,u.id).n,due:db.prepare("SELECT COUNT(*) AS n FROM cricket_tasks WHERE office_id=? AND assignee_id=? AND archived_at IS NULL AND status<>'done' AND due_date<=?").get(office,u.id,day).n,items:db.prepare("SELECT id,title,due_date AS dueDate,priority FROM cricket_tasks WHERE office_id=? AND assignee_id=? AND archived_at IS NULL AND status<>'done' ORDER BY CASE WHEN due_date IS NULL THEN 1 ELSE 0 END,due_date,id LIMIT 5").all(office,u.id)}:null;
@@ -45,4 +59,4 @@ function view(db,u){const office=scope(u),policy=access.policy(db,u),available=a
 }
 function save(db,u,b){const office=scope(u);db.exec('BEGIN IMMEDIATE');try{const value=validate(b,new Set(apps(access.policy(db,u)).map(x=>x.href))),old=prefs(db,u);if(old.revision!==b.revision)fail(409,'Workspace preferences changed. Refresh and try again.');db.prepare('INSERT INTO cricket_home_preferences(office_id,user_id,revision,preferences_json,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(office_id,user_id) DO UPDATE SET revision=excluded.revision,preferences_json=excluded.preferences_json,updated_at=excluded.updated_at').run(office,u.id,old.revision+1,JSON.stringify(value),new Date().toISOString());db.exec('COMMIT');return {revision:old.revision+1,...value};}catch(e){db.exec('ROLLBACK');throw e;}}
 async function route({req,res,user,db,send,readBody}){scope(user);if(req.method==='GET')return send(res,200,view(db,user));if(req.method==='PUT')return send(res,200,{preferences:save(db,user,await readBody(req))});fail(405,'Workspace endpoint unavailable');}
-module.exports={setup,apps,validate,view,save,route};
+module.exports={setup,apps,validate,view,save,route,navigation};
