@@ -18,6 +18,17 @@
  const steps=[['Identify the request','Review what the customer needs and select the appropriate process.'],['Review the details','Check the information required by your example workflow.'],['Document the outcome','Record a concise summary of the example interaction.']];let step=0;
  function renderWorkflow(){const done=step>=steps.length;[...$('workflow-steps').children].forEach((li,i)=>{li.classList.toggle('current',i===step);li.classList.toggle('done',i<step);if(i===step)li.setAttribute('aria-current','step');else li.removeAttribute('aria-current');});$('workflow-count').textContent=done?'Completed':'Step '+(step+1)+' of '+steps.length;$('workflow-title').textContent=done?'Route complete':steps[step][0];$('workflow-description').textContent=done?'You completed the fictional workflow. Restart to try again.':steps[step][1];$('workflow-next').textContent=step===steps.length-1?'Complete sample route':'Continue →';$('workflow-next').disabled=done;}
  $('workflow-next').addEventListener('click',()=>{if(step>=steps.length)return;step++;renderWorkflow();$('workflow-status').textContent=step===steps.length?'Sample workflow completed. No data submitted.':'';});$('workflow-reset').addEventListener('click',()=>{step=0;renderWorkflow();$('workflow-status').textContent='Example workflow restarted.';});renderWorkflow();
+
+ // Solution tabs and first-party mega menus: no third-party tracking.
+ const mega=[...nav.querySelectorAll('.mega')];
+ mega.forEach(d=>d.addEventListener('toggle',()=>{if(d.open)mega.forEach(other=>{if(other!==d)other.open=false;});}));
+ nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>mega.forEach(d=>d.open=false)));
+ document.addEventListener('click',e=>{if(!nav.contains(e.target))mega.forEach(d=>d.open=false);});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'){const open=mega.find(d=>d.open);if(open){open.open=false;open.querySelector('summary').focus();}}});
+ const benefits=[...document.querySelectorAll('[data-benefit]')];
+ function selectBenefit(index,focus=false){benefits.forEach((b,i)=>{const active=i===index;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;$(b.getAttribute('aria-controls')).hidden=!active;if(active&&focus)b.focus({preventScroll:true});});}
+ benefits.forEach((b,i)=>{b.addEventListener('click',()=>selectBenefit(i));b.addEventListener('keydown',e=>{let next=i;if(e.key==='ArrowRight')next=(i+1)%benefits.length;else if(e.key==='ArrowLeft')next=(i+benefits.length-1)%benefits.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=benefits.length-1;else return;e.preventDefault();selectBenefit(next,true);});});
+
  const dialog=$('plan-dialog');let opener;const registration='https://app.getcricketapp.online/register.html';
  document.querySelectorAll('[data-plan]').forEach(b=>b.addEventListener('click',()=>{const plan=b.dataset.plan.toLowerCase();if(!['standard','business','enterprise'].includes(plan))return;const href=registration+'?plan='+encodeURIComponent(plan);if(typeof dialog.showModal!=='function'){location.href=href;return;}$('plan-title').textContent=b.dataset.plan;$('plan-amount').textContent='$'+b.dataset.price+' USD / month';$('plan-questionnaire').href=href;opener=b;dialog.showModal();document.documentElement.classList.add('dialog-open');$('plan-close').focus();}));$('plan-close').addEventListener('click',()=>dialog.close());dialog.addEventListener('close',()=>{document.documentElement.classList.remove('dialog-open');opener?.focus();});document.documentElement.classList.add('enhanced');
 })();
