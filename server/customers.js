@@ -4,6 +4,7 @@ const {randomBytes,randomUUID,createHash}=require('node:crypto');
 const {snapshot}=require('./crm-appointments');
 const modules=require('./modules');
 const space=require('./client-space');
+const accounts=require('./client-identity');
 const PLANS={standard:10,business:15,enterprise:35};
 const DAY=86400000,COOKIE='cricket_client_session';
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -26,6 +27,7 @@ function setup(db){
  for(const [name,definition] of [["privacy_version","TEXT NOT NULL DEFAULT ''"],["privacy_ack_at","TEXT NOT NULL DEFAULT ''"],["terms_version","TEXT NOT NULL DEFAULT ''"],["terms_ack_at","TEXT NOT NULL DEFAULT ''"]])if(!db.prepare("PRAGMA table_info(signup_requests)").all().some(c=>c.name===name))db.exec("ALTER TABLE signup_requests ADD COLUMN "+name+" "+definition);
  db.exec("CREATE TABLE IF NOT EXISTS privacy_requests(id TEXT PRIMARY KEY,email TEXT NOT NULL,category TEXT NOT NULL,message TEXT NOT NULL,privacy_version TEXT NOT NULL,created_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',resolved_at TEXT,resolved_by INTEGER REFERENCES platform_admins(id)); CREATE INDEX IF NOT EXISTS idx_privacy_requests_status ON privacy_requests(status,created_at)");
  space.setup(db);
+ accounts.setup(db);
 }
 function cookie(value,secure,clear=false){return COOKIE+'='+value+'; Path=/api/client/; HttpOnly; SameSite=Strict'+(secure?'; Secure':'')+(clear?'; Max-Age=0':'');}
 function token(req){const item=String(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(COOKIE+'='));const value=item?.slice(COOKIE.length+1);return /^[A-Za-z0-9_-]{43}$/.test(value||'')?value:null;}
@@ -42,19 +44,19 @@ function requestForOffice(db,id,email){if(!validId(id))fail(400,'Invalid registr
 function finishRequest(db,id,office){const changed=db.prepare("UPDATE signup_requests SET status='provisioned',office_id=?,reviewed_at=? WHERE id=? AND status='pending'").run(office,stamp(),id);if(!changed.changes)fail(409,'Registration already processed');}
 async function route({p,req,res,url,user,db,send,readBody,secure,audit}){
  const verb=req.method;
+ const issueSession=g=>{const t=secret();db.prepare('DELETE FROM client_access_sessions WHERE expires_at<=?').run(Date.now());const prior=token(req);if(prior)db.prepare('DELETE FROM client_access_sessions WHERE token_hash=?').run(hash(prior));db.prepare('INSERT INTO client_access_sessions(token_hash,grant_id,expires_at) VALUES(?,?,?)').run(hash(t),g.id,Math.min(g.expires_at,Date.now()+8*3600000));return t;};
+ if(p==='/api/client/enroll'&&verb==='POST'){rate('client-login',120,60000);const t=await accounts.enroll(db,await readBody(req),grant,allowed,issueSession);return send(res,200,{ok:true},{'Set-Cookie':cookie(t,secure)});}
  if(p==='/api/client/login'&&verb==='POST'){
   rate('client-login',120,60000);
   const b=await readBody(req),code=b?.code;
+  if(b?.mode==='account'){const t=await accounts.authenticate(db,b,grant,allowed,issueSession);return send(res,200,{ok:true},{'Set-Cookie':cookie(t,secure)});}
   if(typeof code!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(code))fail(401,'Invalid or expired access code');
   const row=db.prepare('SELECT id FROM client_access_grants WHERE secret_hash=?').get(hash(code)),g=row&&grant(db,row.id);
-  if(!allowed(db,g))fail(401,'Invalid or expired access code');
-  const t=secret();db.prepare('DELETE FROM client_access_sessions WHERE expires_at<=?').run(Date.now());
-  const prior=token(req);if(prior)db.prepare('DELETE FROM client_access_sessions WHERE token_hash=?').run(hash(prior));
-  db.prepare('INSERT INTO client_access_sessions(token_hash,grant_id,expires_at) VALUES(?,?,?)').run(hash(t),g.id,Math.min(g.expires_at,Date.now()+8*3600000));
-  return send(res,200,{ok:true},{'Set-Cookie':cookie(t,secure)});
+  if(!allowed(db,g)||accounts.read(db,g.id))fail(401,'Invalid or expired access code');
+  const t=issueSession(g);return send(res,200,{ok:true},{'Set-Cookie':cookie(t,secure)});
  }
  if(p==='/api/client/logout'&&verb==='POST'){const t=token(req);if(t)db.prepare('DELETE FROM client_access_sessions WHERE token_hash=?').run(hash(t));return send(res,200,{ok:true},{'Set-Cookie':cookie('',secure,true)});}
- if(p==='/api/client/report'&&verb==='GET'){rate('client-report',360,60000);const g=clientSession(db,req),settings=space.read(db,g.office_id,g.campaign_id);return send(res,200,{...space.redact(snapshot(db,g.office_id,g.campaign_id,url),settings),provider:{name:g.office_name,brand:settings.theme},portal:{title:settings.title||g.office_name,welcome:settings.welcome,theme:settings.theme}});}
+ if(p==='/api/client/report'&&verb==='GET'){rate('client-report',360,60000);const g=clientSession(db,req),settings=space.read(db,g.office_id,g.campaign_id);return send(res,200,{...space.redact(snapshot(db,g.office_id,g.campaign_id,url),settings),provider:{name:g.office_name,brand:settings.theme},portal:{title:settings.title||g.office_name,welcome:settings.welcome,theme:settings.theme},access:{label:g.label,mode:accounts.read(db,g.id)?'account':'code',expiresAt:g.expires_at}});}
  if(p==='/api/client/requests'&&['GET','POST'].includes(verb)){rate('client-requests',360,60000);const g=clientSession(db,req);if(!space.read(db,g.office_id,g.campaign_id).requests)fail(403,'Client requests are disabled');if(verb==='GET')return send(res,200,{requests:space.clientRequests(db,g)});const body=await readBody(req);const live=clientSession(db,req);if(live.id!==g.id)fail(401,'Client access changed');const result=space.createRequest(db,live,body);return send(res,result.duplicate?200:201,result);}
  const portal=p.match(/^\/api\/crm\/client-access\/space\/([a-f0-9-]{36})(?:\/(requests)(?:\/([a-f0-9-]{36})\/resolve)?)?$/i);
  if(portal){const office=officeAdmin(user),campaign=portal[1];space.ensureCampaign(db,office,campaign);
@@ -67,18 +69,22 @@ async function route({p,req,res,url,user,db,send,readBody,secure,audit}){
  if(p.startsWith('/api/client/'))fail(404,'Unknown client endpoint');
  if(p==='/api/crm/client-access'&&verb==='GET'){
   const office=officeAdmin(user);
-  return send(res,200,{grants:db.prepare('SELECT id,campaign_id,label,created_at,expires_at,revoked_at FROM client_access_grants WHERE office_id=? ORDER BY created_at DESC LIMIT 200').all(office)});
+  return send(res,200,{grants:db.prepare('SELECT g.id,g.campaign_id,g.label,g.created_at,g.expires_at,g.revoked_at,CASE WHEN c.grant_id IS NULL THEN \'code\' ELSE \'account\' END AS mode,c.enrolled_at FROM client_access_grants g LEFT JOIN client_account_credentials c ON c.grant_id=g.id WHERE g.office_id=? ORDER BY g.created_at DESC LIMIT 200').all(office)});
  }
  if(p==='/api/crm/client-access'&&verb==='POST'){
   const office=officeAdmin(user),b=await readBody(req);
   if(!modules.has(db,office,'clover_crm'))fail(403,'CRM disabled');
   if(!validId(b?.campaign_id)||!db.prepare('SELECT id FROM clover_crm_campaigns WHERE office_id=? AND id=?').get(office,b.campaign_id))fail(404,'Campaign not found');
   const label=field(b.label,100),days=b.days??30;if(![1,7,30].includes(days))fail(400,'Choose 1, 7 or 30 days');
+  const mode=b.mode??'code';if(!['code','account'].includes(mode))fail(400,'Choose an access mode');
   const id=randomUUID(),code=secret(),expires=Date.now()+days*DAY;
-  db.prepare('INSERT INTO client_access_grants(id,office_id,campaign_id,label,secret_hash,created_by,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?)').run(id,office,b.campaign_id,label,hash(code),user.id,stamp(),expires);
-  audit(null,user.id,'client_access_created','Grant '+id);
-  return send(res,201,{id,code,expires_at:expires});
+  db.exec('BEGIN IMMEDIATE');try{db.prepare('INSERT INTO client_access_grants(id,office_id,campaign_id,label,secret_hash,created_by,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?)').run(id,office,b.campaign_id,label,hash(code),user.id,stamp(),expires);
+  if(mode==='account')accounts.create(db,id);
+  audit(null,user.id,'client_access_created','Grant '+id);db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
+  return send(res,201,{id,code,expires_at:expires,mode});
  }
+ const reset=p.match(/^\/api\/crm\/client-access\/([a-f0-9-]{36})\/reset-invitation$/i);
+ if(reset&&verb==='POST'){const office=officeAdmin(user);return send(res,200,accounts.reset(db,office,reset[1],grant,allowed,audit,user.id));}
  const revoke=p.match(/^\/api\/crm\/client-access\/([a-f0-9-]{36})\/revoke$/i);
  if(revoke&&verb==='POST'){
   const office=officeAdmin(user),g=grant(db,revoke[1]);if(!g||g.office_id!==office)fail(404,'Access grant not found');

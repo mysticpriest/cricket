@@ -1,0 +1,12 @@
+# Cricket Client Space refinement — Individual client accounts
+Phase 2 Operations refinement slice 06. Previous Analytics CI passed. Payments remain deferred.
+
+## Delivered
+- Office administrator chooses individual account (UI default) or legacy reusable access code when issuing campaign access. Old API default and existing grants remain compatible.
+- Individual account ID is the grant UUID. Recipient privately receives a one-time 43-character invitation and activates it with a unique 12–128 character password. Passwords use asynchronous salted scrypt. Enrollment rotates the stored invitation hash, so it cannot be reused. Password login is separate from staff identity. Named accounts have one active session at a time, 8 hours maximum and never beyond the grant expiration (1/7/30 days). Persistent five-attempt/15-minute account sign-in limit plus existing global client sign-in limit. Credential revision and grant validity rechecked inside write transaction after password work.
+- Administrator can reset an active account's invitation; this invalidates its password and sessions, preserves its account ID, campaign, existing expiration and request history. Revoke remains available. Reset only within issuing organization. Admin must independently verify recipient identity before delivering invitations. No email verification or email delivery; no claims of MFA or identity proofing. Existing code-only access is not silently converted.
+- Client dashboard shows recipient label, access mode and expiration; activation/sign-in/legacy options. Admin listing shows account ID and activation state, with one-time copy of invitation details. Neither password hashes nor secrets returned by lists. Existing visibility settings, reporting and requests continue to use exact grant scope.
+- Regression tests cover invitation replay, password attempt limit, reset, tenant isolation, legacy coexistence and persistence. No production test accounts or real client invitations created.
+
+## Remaining
+Named account renewal after expiry (currently issue new grant; request history is not merged), self-service password change/recovery, MFA, verified email identity, login abuse isolation beyond global + per-account limits, full session revocation of already rendered content, client documents, branding logos, independent portal acceptance, accessibility and performance. Campaign archive behavior remains as before. Payment and subscription settings unchanged. This is a development preview, not a commercial security certification.
