@@ -44,7 +44,7 @@ function toggle(open){panel.hidden=!open;launch.setAttribute('aria-expanded',Str
 function setBusy(value){busy=value;send.disabled=value;suggestions.forEach(b=>b.disabled=value);}
 function guide(text){
  const q=text.toLowerCase();
- if(/price|pricing|cost|budget|\$|\bpay\b|how much|standard|enterprise|subscription|business plan/.test(q))return ['Our planned monthly plans are Standard $10, Business $15 and Enterprise $35 USD. Plan inclusions and total are agreed privately. Manual bank-transfer payment requests are available after written agreement; there is no automatic checkout.',['pricing','fit']];
+ if(/price|pricing|cost|budget|\$|\bpay\b|how much|standard|enterprise|subscription|business plan/.test(q))return ['Our planned suites are Cricket Office ($6.99), Operations ($19.99) and One ($24.99), proposed USD per seat per month. These are not active subscriptions. Existing workspace requests still use the previous indicative tiers. Manual bank transfers require written agreement; no automatic checkout is available.',['pricing','fit']];
  if(/cloud|storage|files|drive/.test(q))return ['Cricket Cloud is intended to organize business files and resources. It is in development; storage quotas and production availability are not yet confirmed.',['apps','fit']];
  if(/lists|spreadsheet|excel/.test(q))return ['Cricket Lists is a spreadsheet-style workspace for organizing information. It is in development; specific file compatibility and feature limits are not yet confirmed.',['apps']];
  if(/to.do|task|community|communities/.test(q))return ['Cricket To-Do and Communities are planned tools for personal tasks and team collaboration. Both are in development.',['apps','fit']];
