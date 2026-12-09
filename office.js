@@ -13,6 +13,7 @@ const brandColor=color=>/^#[0-9a-f]{6}$/i.test(color||'')?color:'#215d90';
 document.querySelector('#officeToggle').addEventListener('click',()=>{
   const show=keyInput.type==='password';keyInput.type=show?'text':'password';
   document.querySelector('#officeToggle').textContent=show?'Hide':'Show';
+  document.querySelector('#officeToggle').setAttribute('aria-label',show?'Hide office key':'Show office key');
 });
 function showOfficeHandoff(result){
   const office=result.office||{};
@@ -33,10 +34,10 @@ function showOfficeHandoff(result){
   requestAnimationFrame(()=>overlay.classList.add('is-visible'));
 }
 keyForm.addEventListener('submit',async event=>{
-  event.preventDefault();selecting=true;
+  event.preventDefault();if(selecting)return;
   const key=keyInput.value.trim();
   if(key.length<16){message.textContent='Enter the office key issued by your organization.';return;}
-  submit.disabled=true;submit.textContent='Checking key…';message.textContent='';
+  selecting=true;keyForm.setAttribute('aria-busy','true');submit.disabled=true;submit.textContent='Checking key…';message.textContent='';
   try{
     // A new office selection always ends the previous employee/platform session.
     await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'});
@@ -54,6 +55,6 @@ keyForm.addEventListener('submit',async event=>{
     window.setTimeout(()=>location.replace('login.html?next='+encodeURIComponent(dest)),delay);
   }catch(error){
     message.textContent=error.message==='Failed to fetch'?'Cannot reach the Cricket server.':error.message;
-    submit.disabled=false;submit.innerHTML='Continue <span aria-hidden="true">→</span>';
+    selecting=false;keyForm.removeAttribute('aria-busy');submit.disabled=false;submit.innerHTML='Continue <span aria-hidden="true">→</span>';
   }
 });
