@@ -5,17 +5,19 @@
  function decorate(html,prefix='./landing/'){
    if(typeof html!=='string'||!/<\/head\s*>/i.test(html)||!/<body(?:\s[^>]*)?>/i.test(html)||/class="cricket-loader"/.test(html)||/<meta[^>]+http-equiv=["']?refresh/i.test(html))return html;
    if(!['./','./landing/','/landing/'].includes(prefix))throw Error('Invalid loader asset prefix');
-   return html.replace(/<\/head\s*>/i,'<link rel="stylesheet" href="'+prefix+'loading.css?v=2"><script src="'+prefix+'loading.js?v=2"></script></head>').replace(/<body(?:\s[^>]*)?>/i,m=>m+markup);
+   return html.replace(/<\/head\s*>/i,'<link rel="stylesheet" href="'+prefix+'loading.css?v=3"><script src="'+prefix+'loading.js?v=3"></script></head>').replace(/<body(?:\s[^>]*)?>/i,m=>m+markup);
  }
  if(typeof module==='object'&&module.exports){module.exports={decorate,markup};return;}
  const root=document.documentElement;
  if(document.readyState!=='loading'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const native=root.hasAttribute('data-cricket-native-loading');
- let show=0,limit=0,done=false;
- function finish(){if(done)return;done=true;clearTimeout(show);clearTimeout(limit);root.classList.remove('cricket-loading');}
+ const started=performance.now(),minimum=1100;
+ let show=0,limit=0,readyTimer=0,done=false;
+ function finish(){if(done)return;done=true;clearTimeout(show);clearTimeout(limit);clearTimeout(readyTimer);root.classList.remove('cricket-loading');}
+ function ready(){if(done)return;clearTimeout(readyTimer);const remaining=minimum-(performance.now()-started);if(remaining<=0)finish();else readyTimer=setTimeout(finish,remaining);}
  show=setTimeout(()=>{if(!done)root.classList.add('cricket-loading');},native?0:90);
  limit=setTimeout(finish,2000);
- document.addEventListener(native?'cricket:workspace-ready':'DOMContentLoaded',finish,{once:true});
- if(!native)window.addEventListener('pageshow',finish,{once:true});
+ document.addEventListener(native?'cricket:workspace-ready':'DOMContentLoaded',ready,{once:true});
+ if(!native)window.addEventListener('pageshow',e=>{if(e.persisted)finish();else ready();},{once:true});
  window.addEventListener('pagehide',finish,{once:true});
 })();
