@@ -13,6 +13,8 @@ jobs:
           node-version: "22"
       - run: npm install --no-audit --no-fund
       - run: npm test
+      - name: Render native marketing animation in Chrome
+        run: node scripts/test-native-tour-browser.js
   postgres:
     runs-on: ubuntu-latest
     services:
