@@ -3,9 +3,9 @@
 const dashboard = document.querySelector('#dashboard');
 const notice = document.querySelector('#notice');
 const roleDescriptions = {
-  agent: { title: 'Agent', intro: 'Your inbound call workspace and call documentation, all in one place.', action: 'inbound.html', label: 'Start handling calls', quickHeading: 'Ready for your next call?', quickDescription: 'Open Inbound to handle a fictional patient inquiry and submit documentation directly to QC.' },
+  agent: { title: 'Agent', intro: 'Your inbound call workspace and call documentation, all in one place.', action: 'inbound.html', label: 'Start handling calls', quickHeading: 'Ready for your next call?', quickDescription: 'Open Inbound to handle an inquiry and submit documentation directly to QC.' },
   qc: { title: 'QC reviewer', intro: 'Your quality review queue, case histories, and scorecards in one workspace.', action: 'qc.html', label: 'Open review queue', quickHeading: 'Ready to review a case?', quickDescription: 'Open the QC console to search Case IDs, inspect documented actions, and evaluate the outcome.' },
-  admin: { title: 'Administrator', intro: 'Manage Cricket operations, employee access, and quality oversight.', action: 'inbound.html', label: 'Explore inbound workflows', quickHeading: 'Present the full call journey', quickDescription: 'Use the Inbound workspace to create a fictional case, then open QC to review the same Case ID.' }
+  admin: { title: 'Administrator', intro: 'Manage Cricket operations, employee access, and quality oversight.', action: 'inbound.html', label: 'Explore inbound workflows', quickHeading: 'Present the full call journey', quickDescription: 'Use the Inbound workspace to create a case, then open QC to review the same Case ID.' }
 };
 async function api(path, options = {}) {
   const response = await fetch(path, { credentials: 'same-origin', ...options });
@@ -48,7 +48,7 @@ function renderUser(user) {
     intro:'Your office-specific routes, instructions, and workspace tools in one place.',
     action:'office-workflow.html',label:'Open office workflows',
     quickHeading:'Ready for your next workflow?',
-    quickDescription:'Choose your office route to view the instructions and prepare a fictional draft note.'
+    quickDescription:'Choose your office route to view the instructions and prepare a draft note.'
   } : base;
   if (!settings) throw new Error('Unknown employee role.');
   const email = user.email || 'Employee';
