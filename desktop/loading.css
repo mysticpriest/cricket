@@ -1,0 +1,23 @@
+/* Shared Cricket loading scene. Vector badge and smooth, bounded presentation. */
+.cricket-loader{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;overflow:hidden;isolation:isolate;pointer-events:none;opacity:0;visibility:hidden;background:radial-gradient(ellipse at 50% 43%,#f9fdff 0%,#e6f5ff 30%,transparent 69%),radial-gradient(ellipse at 94% 12%,#b8defb 0%,transparent 61%),linear-gradient(145deg,#f6fbff 0%,#d9edfc 53%,#a9d9fa 100%);transition:opacity 200ms ease,visibility 200ms ease}
+html.cricket-loading .cricket-loader{visibility:visible;opacity:1;animation:cricket-loader-failsafe 2200ms linear forwards}
+.cricket-loader-waves{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cricket-loader-content{position:relative;z-index:1;display:grid;justify-items:center;gap:clamp(18px,3vh,30px);transform:translateY(-2vh)}
+.cricket-loader-badge-wrap{position:relative;width:clamp(128px,21vmin,216px);aspect-ratio:240/250;filter:drop-shadow(0 18px 25px #1973bf28) drop-shadow(0 0 24px #6fc9ff65)}
+.cricket-loader-badge-wrap:before{content:"";position:absolute;inset:15% 8%;border-radius:50%;background:#e7f9ff;box-shadow:0 0 65px 38px #edfbff80;z-index:-1}
+.cricket-loader-badge{display:block;width:100%;height:100%;overflow:visible;transform-origin:center}
+.cricket-loader-dots{display:flex;align-items:center;justify-content:center;gap:10px}
+.cricket-loader-dots i{display:block;width:8px;height:8px;border-radius:50%;background:#1f81d6;opacity:.35;box-shadow:0 0 0 1px #fff7}
+html.cricket-loading .cricket-loader-badge{animation:cricket-loader-hover 2.1s ease-in-out infinite}
+html.cricket-loading .cricket-loader-sheen{animation:cricket-loader-sweep 2.1s cubic-bezier(.42,0,.58,1) infinite}
+html.cricket-loading .cricket-loader-wave-layer{animation:cricket-loader-wave-drift 3.8s ease-in-out infinite}
+html.cricket-loading .cricket-loader-dots i{animation:cricket-loader-pulse 1.05s ease-in-out infinite}
+html.cricket-loading .cricket-loader-dots i:nth-child(2){animation-delay:.15s}
+html.cricket-loading .cricket-loader-dots i:nth-child(3){animation-delay:.3s}
+@keyframes cricket-loader-hover{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes cricket-loader-sweep{0%,12%{transform:translateX(-30px);opacity:0}20%{opacity:1}78%{opacity:1}90%,100%{transform:translateX(355px);opacity:0}}
+@keyframes cricket-loader-wave-drift{0%,100%{transform:translate(0,0)}50%{transform:translate(-12px,7px)}}
+@keyframes cricket-loader-pulse{0%,100%{opacity:.32;transform:scale(.88)}50%{opacity:1;transform:scale(1.12)}}
+@keyframes cricket-loader-failsafe{0%,89%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){.cricket-loader{display:none!important}}
+@media(forced-colors:active){.cricket-loader{background:Canvas}.cricket-loader-waves{display:none}.cricket-loader-dots i{background:Highlight}}

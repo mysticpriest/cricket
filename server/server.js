@@ -1162,7 +1162,8 @@ function processAPI(req, res, url) {
 
 /* Authenticated workspace files are protected on the server.
    Frontend role cards are only visual hints; this is the access boundary. */
-const PUBLIC_FILES = new Set(['/cricket-design.css','/login.html','/login.js','/login.css','/workspace.css','/fluent.css',
+const {decorate:decorateLoading}=require('../landing/loading');
+const PUBLIC_FILES = new Set(['/cricket-design.css','/landing/loading.css','/landing/loading.js','/login.html','/login.js','/login.css','/workspace.css','/fluent.css',
   '/office.html','/office.js','/office.css','/assets/neutrauma-logo.webp',
   '/assets/cricket-support.webp','/client.html','/client.js','/customer.css','/register.html','/register.js','/legal.html','/terms.html','/privacy.html','/refund.html','/cookies.html','/accessibility.html','/business.html','/trust.css','/privacy-ui.css','/privacy-request.html','/privacy-request.js']);
 const PAGE_ROLES = new Map([
@@ -1319,7 +1320,7 @@ function serveStatic(req, res, pathname) {
   fs.readFile(filename, (error, content) => {
     if (error) return send(res, 404, { error: 'Not found' });
     res.writeHead(200, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Referrer-Policy':'no-referrer','Content-Security-Policy': "default-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'" });
-    res.end(req.method === 'HEAD' ? undefined : content);
+    res.end(req.method === 'HEAD' ? undefined : (type.startsWith('text/html')&&/^\/(?:landing\/)?[a-z0-9-]+\.html$/i.test(decoded)?decorateLoading(content.toString('utf8'),'/landing/'):content));
   });
 }
 
