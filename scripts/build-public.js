@@ -37,8 +37,9 @@ for(const [,href] of header.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)){
 
 // Do not publish the superseded low-resolution trailer.
 fs.rmSync(path.join(dest,'landing','cricket-showcase.mp4'),{force:true});
-const loadingMarkup='<div class="cricket-loader" aria-hidden="true"><div class="cricket-loader-content"><div class="cricket-loader-brand"><img src="./cricket-icon.svg" alt="" width="43" height="43">cricket.</div><span class="cricket-loader-copy">Your business. Connected.</span><div class="cricket-loader-line"></div></div></div>';
-for(const name of marketing){const file=path.join(dest,'landing',name),source=fs.readFileSync(file,'utf8');fs.writeFileSync(file,source.replace('</head>','<link rel="stylesheet" href="./loading.css?v=1"><script src="./loading.js?v=1"></script></head>').replace('<body>','<body>'+loadingMarkup));}
+const {decorate}=require('../landing/loading');
+for(const name of marketing){const file=path.join(dest,'landing',name);fs.writeFileSync(file,decorate(fs.readFileSync(file,'utf8'),'./'));}
+for(const name of policyPages){const file=path.join(dest,name);fs.writeFileSync(file,decorate(fs.readFileSync(file,'utf8'),'./landing/'));}
 
 // Content-address local stylesheet and script references in the deploy output.
 const crypto=require('node:crypto');
