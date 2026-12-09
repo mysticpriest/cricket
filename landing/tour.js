@@ -55,7 +55,7 @@
  if(previous!==i||lastVisible.length!==visible.length){groups.forEach((g,j)=>g.style.display=visible.includes(j)?'inline':'none');if(previous!==i)svg.insertBefore(groups[i],cursor);previous=i;lastVisible=visible;}
  if(visible.length===2){const old=groups[prior];transform(old,'translate('+(-70*trans)+' 0)');opacity(old,1-trans*.75);}
  const g=groups[i];transform(g,'translate('+((1-trans)*120)+' 0)');opacity(g,trans);
- const camera=g.firstElementChild,zoom=scene.cursor?1+.035*ease(p):1;transform(camera,'translate('+((1-zoom)*640)+' '+((1-zoom)*360)+') scale('+zoom+')');
+ // Keep each application at its original scale throughout its scene.
  if(i===0||i===7)transform(part.splashCards,'translate('+((1-ease(p))*35)+' 0)');
  if(i===1)opacity(part.homeFocus,a);
  if(i===2){opacity(part.selected,a);opacity(part.detail,a);transform(part.detail,'translate('+((1-a)*65)+' 0)');}
@@ -63,7 +63,7 @@
  if(i===4){opacity(part.cell,a);opacity(part.total,a);opacity(part.formula,a);}
  if(i===5){opacity(part.fileFocus,a);opacity(part.fileInfo,a);transform(part.fileInfo,'translate(0 '+((1-a)*16)+')');}
  if(i===6){for(let j=0;j<7;j++){const v=Math.max(.03,ease((p-.05-j*.045)/.34));transform(part['bar'+j],'translate(0 '+613*(1-v)+') scale(1 '+v+')');}opacity(part.tip,ease((p-.63)/.2));}
- if(scene.cursor){const [from,to]=scene.cursor,q=f.cursorProgress,x=from[0]+(to[0]-from[0])*q,y=from[1]+(to[1]-from[1])*q;cursor.style.display='inline';transform(cursor,'translate('+((x-640)*zoom+640)+' '+((y-360)*zoom+360)+')');opacity(cursor,trans);const click=clamp((p-.46)/.22);ring.setAttribute('r',String(7+click*27));opacity(ring,p>.46&&p<.68?(1-click)*.85:0);}else cursor.style.display='none';
+ if(scene.cursor){const [from,to]=scene.cursor,q=f.cursorProgress,x=from[0]+(to[0]-from[0])*q,y=from[1]+(to[1]-from[1])*q;cursor.style.display='inline';transform(cursor,'translate('+x+' '+y+')');opacity(cursor,trans);const click=clamp((p-.46)/.22);ring.setAttribute('r',String(7+click*27));opacity(ring,p>.46&&p<.68?(1-click)*.85:0);}else cursor.style.display='none';
  }
  function suspend(){if(playing){elapsed+=Math.max(0,performance.now()-started);playing=false;}cancelAnimationFrame(raf);raf=0;}
  function fallback(){suspend();elapsed=0;tour.hidden=true;delete host.dataset.tourActive;}
