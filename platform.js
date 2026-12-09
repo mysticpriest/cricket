@@ -26,9 +26,9 @@ function parseRoutes(input){
 }
 function routesText(routes){return routes.map(r=>r.name+' | '+r.instructions).join('\n');}
 const NORTHSTAR_DEMO=[
-  {name:'Order Status Inquiry',instructions:'Confirm a fictional order reference, check the order stage and explain the next expected update.'},
+  {name:'Order Status Inquiry',instructions:'Confirm an authorized order reference, check the order stage and explain the next expected update.'},
   {name:'Refund Request',instructions:'Clarify the refund concern. Explain eligibility according to the client policy, without promising approval.'},
-  {name:'Delivery Issue',instructions:'Check a fictional tracking reference, record the issue and explain supported escalation options.'},
+  {name:'Delivery Issue',instructions:'Check an authorized tracking reference, record the issue and explain supported escalation options.'},
   {name:'Product Exchange',instructions:'Confirm the item, exchange reason and permitted options under the organization’s policy.'},
   {name:'Billing Question',instructions:'Clarify the charge in question and explain authorized billing procedures.'},
   {name:'Supervisor Escalation',instructions:'Summarize prior actions and refer the issue when the escalation criteria are met.'}
@@ -37,7 +37,7 @@ byId('platformLoadDemo').addEventListener('click',()=>{
   byId('platformOfficeName').value='Northstar Support';
   byId('platformRoutes').value=routesText(NORTHSTAR_DEMO);
   byId('platformAdminName').focus();
-  announce('platformCreateStatus','Northstar demo routes loaded. Supply an administrator name, email and password, then create the office.');
+  announce('platformCreateStatus','Northstar starter routes loaded. Supply an administrator name, email and password, then create the office.');
 });
 async function displayOffices(){
   const {offices}=await api('/api/platform/offices');
@@ -145,7 +145,7 @@ function renderModules(office,container,data){
   container.replaceChildren();
   const heading=make('h3','Module subscriptions');heading.className='platform-subscription-title';
   container.append(heading);
-  const explanatory=make('p','Configure this office’s modules. Pricing is a draft preview; no payments are collected.');
+  const explanatory=make('p','Configure this office’s modules. Pricing is provisional; no payments are collected.');
   explanatory.className='platform-subscription-help';container.append(explanatory);
   const list=make('div');list.className='platform-module-list';
   for(const mod of data.modules){
@@ -197,14 +197,14 @@ function renderModules(office,container,data){
     }catch(error){announce('platformListStatus',error.message);save.disabled=false;}
   });
   seatRow.append(limits,control,save);
-  const helper=make('small','Leave empty for unlimited during the current preview. The existing accounts are never removed when a limit changes.');
+  const helper=make('small','Leave empty for unlimited under the current configuration. The existing accounts are never removed when a limit changes.');
   helper.className='platform-subscription-help';
   container.append(seatRow,helper);
   const total=make('p',
     'Draft known-price subtotal: '+money(data.pricing.knownSubtotalUsd)+'/month'
     +(data.pricing.unpricedModules.length?' · Additional module prices TBD':''));
   total.className='platform-price-total';container.append(total);
-  const warning=make('p','PREVIEW ONLY · Not an invoice or an active paid subscription.');
+  const warning=make('p','ESTIMATE · Not an invoice or an active paid subscription.');
   warning.className='platform-subscription-disclaimer';container.append(warning);
 }
 
