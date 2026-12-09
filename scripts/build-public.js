@@ -6,7 +6,7 @@ for(const d of ['demo','crm-demo','portal'])fs.rmSync(path.join(dest,d),{recursi
 // Explicit public allowlist. Never copy private application pages or server source.
 for(const name of ['legal.html','terms.html','privacy.html','refund.html','cookies.html','accessibility.html','business.html','trust.css','cricket-design.css'])fs.copyFileSync(path.join(root,name),path.join(dest,name));
 for(const d of ['landing']){const source=path.join(root,d),target=path.join(dest,d);fs.mkdirSync(target,{recursive:true});for(const name of fs.readdirSync(source)){if(/\.(html|css|js|svg|webp|png|jpg|ico)$/i.test(name))fs.copyFileSync(path.join(source,name),path.join(target,name));}}
-fs.writeFileSync(path.join(dest,'index.html'),'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=./landing/"><title>Cricket</title><a href="./landing/">Cricket website</a>');
+fs.writeFileSync(path.join(dest,'index.html'),'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Cricket business software for teams, CRM, workflow management and office collaboration."><link rel="canonical" href="https://getcricketapp.online/landing/"><meta http-equiv="refresh" content="0;url=./landing/"><title>Cricket — Business workspace software</title></head><body><main><h1>Cricket — Business workspace software</h1><p>Explore our <a href="./landing/">products and plans</a>, <a href="./business.html">business information</a> and <a href="./legal.html">legal and privacy center</a>.</p></main></body></html>');
 fs.mkdirSync(path.join(dest,'portal'),{recursive:true});fs.writeFileSync(path.join(dest,'portal','index.html'),'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=https://app.getcricketapp.online/client.html"><title>Cricket client portal</title><a href="https://app.getcricketapp.online/client.html">Private client portal</a>');
 
 for(const d of ['demo','crm-demo']){const target=path.join(dest,d);fs.mkdirSync(target,{recursive:true});fs.copyFileSync(path.join(root,d,'index.html'),path.join(target,'index.html'));}
@@ -22,6 +22,16 @@ for(const name of marketing){
  const url=canonical(name),meta='<link rel="canonical" href="'+url+'"><meta property="og:type" content="website"><meta property="og:site_name" content="Cricket"><meta property="og:title" content="'+attr(title)+'"><meta property="og:description" content="'+description+'"><meta property="og:url" content="'+url+'"><meta name="twitter:card" content="summary">';
  fs.writeFileSync(file,html.replace('</head>',meta+'</head>'));
 }
+// Canonical legal documents and accurate site identity; no fabricated reviews or company registration.
+for(const name of policyPages){const file=path.join(dest,name),html=fs.readFileSync(file,'utf8');fs.writeFileSync(file,html.replace('</head>','<link rel="canonical" href="'+origin+'/'+name+'"><meta property="og:site_name" content="Cricket"><meta property="og:url" content="'+origin+'/'+name+'"></head>'));}
+const homeFile=path.join(dest,'landing','index.html'),homeHtml=fs.readFileSync(homeFile,'utf8');
+const identity={'@context':'https://schema.org','@type':'WebSite',name:'Cricket',url:origin+'/landing/',description:'Business workspace software for CRM, operations and office collaboration.',inLanguage:'en',publisher:{'@type':'Organization',name:'Cricket',url:origin,logo:origin+'/landing/cricket-icon.svg',description:'Individually operated business software project based in North Macedonia.',contactPoint:{'@type':'ContactPoint',contactType:'customer support',url:'https://app.getcricketapp.online/privacy-request.html'}}};
+fs.writeFileSync(homeFile,homeHtml.replace('</head>','<script type="application/ld+json">'+JSON.stringify(identity).replace(/</g,'\\u003c')+'</script></head>'));
+// A public security reporting contact (RFC 9116). Renew the expiry before 9 June 2027.
+const security='Contact: https://app.getcricketapp.online/privacy-request.html\nExpires: 2027-06-09T00:00:00Z\nPreferred-Languages: en\nCanonical: https://getcricketapp.online/.well-known/security.txt\nPolicy: https://getcricketapp.online/business.html#official\n';
+fs.mkdirSync(path.join(dest,'.well-known'),{recursive:true});
+fs.writeFileSync(path.join(dest,'.well-known','security.txt'),security);
+fs.writeFileSync(path.join(dest,'security.txt'),security);
 const urls=[...marketing.map(canonical),...policyPages.map(n=>origin+'/'+n)];
 fs.writeFileSync(path.join(dest,'sitemap.xml'),'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+urls.map(u=>'  <url><loc>'+u+'</loc></url>').join('\n')+'\n</urlset>\n');
 fs.writeFileSync(path.join(dest,'robots.txt'),'User-agent: *\nAllow: /\nDisallow: /demo/\nDisallow: /crm-demo/\nDisallow: /portal/\nSitemap: '+origin+'/sitemap.xml\n');
