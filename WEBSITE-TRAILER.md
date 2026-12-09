@@ -1,0 +1,3 @@
+# Cricket website trailer asset
+
+The public build includes an optional MP4 named `landing/cricket-showcase.mp4` (H.264, no audio, at most 15 MiB). Upload the approved trailer under that exact path. The build validates the file signature, copies only that named media file and adds a content-hashed URL. Without it, the site runs a short, self-hosted illustration sequence using the existing six SVG previews. Visitors can stop, replay or switch to the product illustrations. Playback does not start for reduced-motion or data-saving preferences, and stops when leaving the viewport or tab. The loader appears only for a slower document load and clears on DOM ready or a short hard timeout. No live product accounts or customer information are used.

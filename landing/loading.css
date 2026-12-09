@@ -1,0 +1,13 @@
+/* Non-blocking, fail-open public-site loading treatment. */
+.cricket-loader{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;pointer-events:none;opacity:0;visibility:hidden;background:radial-gradient(ellipse at 85% 15%,#e0efff,transparent 65%),linear-gradient(145deg,#fff,#edf6fc);color:#183b53;font-family:"Segoe UI",system-ui,sans-serif;transition:opacity 150ms ease,visibility 150ms ease}
+html.cricket-loading .cricket-loader{visibility:visible;opacity:1;animation:cricket-loader-failsafe 1400ms linear forwards}
+.cricket-loader-content{display:grid;justify-items:center;gap:16px}
+.cricket-loader-brand{display:flex;align-items:center;gap:10px;font-size:36px;letter-spacing:-.065em;font-weight:750;line-height:1}
+.cricket-loader-brand img{width:43px;height:43px}
+.cricket-loader-copy{font-size:12px;letter-spacing:.04em;color:#486276}
+.cricket-loader-line{height:3px;width:128px;border-radius:99px;background:#d9e6f6;overflow:hidden}
+.cricket-loader-line:after{content:'';display:block;width:42%;height:100%;border-radius:99px;background:linear-gradient(90deg,#75b5fa,#1268e9);animation:cricket-loader-flow 680ms cubic-bezier(.4,0,.2,1) infinite}
+@keyframes cricket-loader-flow{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
+@keyframes cricket-loader-failsafe{0%,88%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){.cricket-loader{display:none!important}}
+@media(forced-colors:active){.cricket-loader{background:Canvas;color:CanvasText}.cricket-loader-line:after{background:Highlight}}

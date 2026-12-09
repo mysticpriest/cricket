@@ -35,6 +35,13 @@ for(const [,href] of header.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)){
  if(url.hash){const target=decodeURIComponent(url.hash.slice(1)),html=fs.readFileSync(local,'utf8');if(![...html.matchAll(/\bid="([^"]+)"/g)].some(m=>m[1]===target))throw Error('Broken navbar fragment: '+href);}
 }
 
+// Opt in to the exact approved trailer only when its named asset is present.
+const trailerName='cricket-showcase.mp4',trailerSource=path.join(root,'landing',trailerName),trailerTarget=path.join(dest,'landing',trailerName);
+fs.rmSync(trailerTarget,{force:true});
+if(fs.existsSync(trailerSource)){const bytes=fs.readFileSync(trailerSource);if(bytes.length<12||bytes.length>15*1024*1024||bytes.subarray(4,8).toString()!=='ftyp')throw Error('Invalid Cricket trailer MP4');fs.writeFileSync(trailerTarget,bytes);const version=require('node:crypto').createHash('sha256').update(bytes).digest('hex').slice(0,12),file=path.join(dest,'landing','index.html'),source=fs.readFileSync(file,'utf8');fs.writeFileSync(file,source.replace('id="hero-tour"','id="hero-tour" data-video-src="./'+trailerName+'?v='+version+'"'));}
+const loadingMarkup='<div class="cricket-loader" aria-hidden="true"><div class="cricket-loader-content"><div class="cricket-loader-brand"><img src="./cricket-icon.svg" alt="" width="43" height="43">cricket.</div><span class="cricket-loader-copy">Your business. Connected.</span><div class="cricket-loader-line"></div></div></div>';
+for(const name of marketing){const file=path.join(dest,'landing',name),source=fs.readFileSync(file,'utf8');fs.writeFileSync(file,source.replace('</head>','<link rel="stylesheet" href="./loading.css?v=1"><script src="./loading.js?v=1"></script></head>').replace('<body>','<body>'+loadingMarkup));}
+
 // Content-address local stylesheet and script references in the deploy output.
 const crypto=require('node:crypto');
 for(const name of marketing){const file=path.join(dest,'landing',name);let html=fs.readFileSync(file,'utf8');html=html.replace(/((?:href|src)="\.\/([a-z0-9-]+\.(?:css|js)))\?v=[^"]+"/gi,(_all,prefix,asset)=>{const bytes=fs.readFileSync(path.join(dest,'landing',asset));return prefix+'?v='+crypto.createHash('sha256').update(bytes).digest('hex').slice(0,12)+'"';});fs.writeFileSync(file,html);}
