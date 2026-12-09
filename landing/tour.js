@@ -23,7 +23,7 @@
  }
  function start(manual){
    stop();const token=++epoch;active=true;playing=true;tour.hidden=false;host.dataset.tourActive='true';update();
-   if(hasVideo){tour.dataset.mode='video';slides.hidden=true;video.hidden=false;video.muted=true;if(!video.getAttribute('src'))video.src=tour.dataset.videoSrc;video.onended=()=>end(token);video.onerror=()=>{if(token!==epoch)return;hasVideo=false;playSlides(token);};video.play().catch(()=>{if(token!==epoch)return;if(manual){hasVideo=false;playSlides(token);}else{stop();}});}
+   if(hasVideo){tour.dataset.mode='video';slides.hidden=true;video.hidden=false;video.muted=true;if(!video.getAttribute('src'))video.src=tour.dataset.videoSrc;else if(video.readyState>0)video.currentTime=0;video.onended=()=>end(token);video.onerror=()=>{if(token!==epoch)return;hasVideo=false;playSlides(token);};video.play().catch(()=>{if(token!==epoch)return;if(manual){hasVideo=false;playSlides(token);}else{stop();}});}
    else playSlides(token);
  }
  toggle.hidden=false;toggle.addEventListener('click',()=>{autoAttempted=true;if(playing)stop();else start(true);});
