@@ -1,0 +1,11 @@
+/* Shared application interaction layer. Does not alter workspace layout or custom colors. */
+.crk-connection-status[hidden]{display:none!important}
+.crk-connection-status{position:fixed;z-index:12000;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);max-width:calc(100vw - 32px);width:max-content;box-sizing:border-box;display:flex;align-items:center;gap:9px;padding:11px 16px;border-radius:8px;border:1px solid #e0b978;color:#6d450c;background:#fff8e8;box-shadow:0 4px 18px #182b4320;font:500 13px/1.45 "Segoe UI",system-ui,sans-serif;pointer-events:none;animation:crk-status-in 180ms ease-out both}
+.crk-connection-status[data-state=online]{border-color:#a8d8bc;color:#176c3e;background:#f0faf4}
+.crk-connection-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+@keyframes crk-status-in{from{opacity:0;transform:translate(-50%,5px)}to{opacity:1;transform:translate(-50%,0)}}
+:where(button,a,input,textarea,select,summary,[tabindex]):focus-visible{outline:2px solid var(--cricket-design-blue,#1268e9);outline-offset:3px}
+:where(form[aria-busy=true]) button:disabled{cursor:wait}
+:where(button,summary){touch-action:manipulation}
+@media(prefers-reduced-motion:reduce){.crk-connection-status{animation:none!important}}
+@media(forced-colors:active){.crk-connection-status{color:CanvasText;background:Canvas;border:1px solid CanvasText;box-shadow:none}:where(button,a,input,textarea,select,summary,[tabindex]):focus-visible{outline-color:Highlight}}

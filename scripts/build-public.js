@@ -22,8 +22,10 @@ for(const name of marketing){
  const url=canonical(name),meta='<link rel="canonical" href="'+url+'"><meta property="og:type" content="website"><meta property="og:site_name" content="Cricket"><meta property="og:title" content="'+attr(title)+'"><meta property="og:description" content="'+description+'"><meta property="og:url" content="'+url+'"><meta name="twitter:card" content="summary">';
  fs.writeFileSync(file,html.replace('</head>',meta+'</head>'));
 }
+// Local-only content policy for public legal pages; HTTP-level anti-framing must be configured at the hosting edge.
+const legalPolicy=`<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">`;
 // Canonical legal documents and accurate site identity; no fabricated reviews or company registration.
-for(const name of policyPages){const file=path.join(dest,name),html=fs.readFileSync(file,'utf8');fs.writeFileSync(file,html.replace('</head>','<link rel="canonical" href="'+origin+'/'+name+'"><meta property="og:site_name" content="Cricket"><meta property="og:url" content="'+origin+'/'+name+'"></head>'));}
+for(const name of policyPages){const file=path.join(dest,name),html=fs.readFileSync(file,'utf8');fs.writeFileSync(file,html.replace('</head>',legalPolicy+'<link rel="canonical" href="'+origin+'/'+name+'"><meta property="og:site_name" content="Cricket"><meta property="og:url" content="'+origin+'/'+name+'"></head>'));}
 const homeFile=path.join(dest,'landing','index.html'),homeHtml=fs.readFileSync(homeFile,'utf8');
 const identity={'@context':'https://schema.org','@type':'WebSite',name:'Cricket',url:origin+'/landing/',description:'Business workspace software for CRM, operations and office collaboration.',inLanguage:'en',publisher:{'@type':'Organization',name:'Cricket',url:origin,logo:origin+'/landing/cricket-icon.svg',description:'Individually operated business software project based in North Macedonia.',contactPoint:{'@type':'ContactPoint',contactType:'customer support',url:'https://app.getcricketapp.online/privacy-request.html'}}};
 fs.writeFileSync(homeFile,homeHtml.replace('</head>','<script type="application/ld+json">'+JSON.stringify(identity).replace(/</g,'\\u003c')+'</script></head>'));

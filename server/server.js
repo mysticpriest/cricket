@@ -9,6 +9,7 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 const { openDatabase } = require('./database');
 const {createRuntime}=require('./runtime-health');
+const {isBrowserAsset,applyResponseSafety,decorateInterface}=require('./response-safety');
 const customers=require('./customers');
 const { workbookXlsx } = require('./xlsx');
 const lists=require('./lists');
@@ -1163,7 +1164,7 @@ function processAPI(req, res, url) {
 /* Authenticated workspace files are protected on the server.
    Frontend role cards are only visual hints; this is the access boundary. */
 const {decorate:decorateLoading}=require('../landing/loading');
-const PUBLIC_FILES = new Set(['/cricket-design.css','/landing/loading.css','/landing/loading.js','/login.html','/login.js','/login.css','/workspace.css','/fluent.css',
+const PUBLIC_FILES = new Set(['/cricket-design.css','/cricket-interface.css','/cricket-interface.js','/landing/loading.css','/landing/loading.js','/login.html','/login.js','/login.css','/workspace.css','/fluent.css',
   '/office.html','/office.js','/office.css','/assets/neutrauma-logo.webp',
   '/assets/cricket-support.webp','/client.html','/client.js','/customer.css','/register.html','/register.js','/legal.html','/terms.html','/privacy.html','/refund.html','/cookies.html','/accessibility.html','/business.html','/trust.css','/privacy-ui.css','/privacy-request.html','/privacy-request.js']);
 const PAGE_ROLES = new Map([
@@ -1312,6 +1313,7 @@ function serveStatic(req, res, pathname) {
   try { decoded = decodeURIComponent(pathname); } catch (_) { return send(res, 400, { error: 'Invalid path' }); }
   if (decoded === '/') decoded = '/index.html';
   if (decoded.includes('\\') || decoded.includes('\0') || decoded !== path.posix.normalize(decoded) || decoded.split('/').includes('..')) return send(res, 403, { error: 'Forbidden' });
+  if (!isBrowserAsset(decoded)) return send(res,404,{error:'Not found'});
   const filename = path.resolve(ROOT, '.' + decoded);
   if (!filename.startsWith(ROOT + path.sep) || filename.startsWith(path.join(ROOT, 'server') + path.sep) || filename.startsWith(path.join(ROOT, 'tests') + path.sep) || filename.startsWith(path.join(ROOT, 'data') + path.sep) || filename.startsWith(path.join(ROOT, 'node_modules') + path.sep) || filename.startsWith(path.join(ROOT, 'deploy') + path.sep) || path.basename(filename).startsWith('.')) return send(res, 404, { error: 'Not found' });
   const type = FILE_TYPES[path.extname(filename)];
@@ -1319,8 +1321,8 @@ function serveStatic(req, res, pathname) {
   if (denyWorkspaceAccess(req, res, decoded)) return;
   fs.readFile(filename, (error, content) => {
     if (error) return send(res, 404, { error: 'Not found' });
-    res.writeHead(200, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Referrer-Policy':'no-referrer','Content-Security-Policy': "default-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'" });
-    res.end(req.method === 'HEAD' ? undefined : (type.startsWith('text/html')&&/^\/(?:landing\/)?[a-z0-9-]+\.html$/i.test(decoded)?decorateLoading(content.toString('utf8'),'/landing/'):content));
+    res.writeHead(200, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Referrer-Policy':'no-referrer','Content-Security-Policy': "default-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" });
+    res.end(req.method === 'HEAD' ? undefined : (type.startsWith('text/html')&&/^\/(?:landing\/)?[a-z0-9-]+\.html$/i.test(decoded)?(decoded.startsWith('/landing/')?decorateLoading(content.toString('utf8'),'/landing/'):decorateInterface(decorateLoading(content.toString('utf8'),'/landing/'))):content));
   });
 }
 
@@ -1387,6 +1389,7 @@ if(process.env.CRICKET_SEED_DEMO_OFFICE==='1'){
 const runtime=createRuntime({probe:()=>db.prepare('SELECT 1 AS ok').get()?.ok===1,databaseStats:()=>db.diagnostics?.()||{engine:'sqlite',adapter:'local_sync'}});
 let activeHandlers=0,serverClosed=false,shutdownTimer=null,finishedShutdown=false;
 const requestHandler = async (req, res) => {
+  applyResponseSafety(res,SECURE);
   const requestId=crypto.randomUUID();res.setHeader('X-Request-ID',requestId);runtime.observe(res);
   if(runtime.isDraining()){res.setHeader('Connection','close');return send(res,503,{error:'Service restarting; reconnect shortly',requestId});}
   activeHandlers++;

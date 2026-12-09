@@ -127,25 +127,30 @@ const sessionInitialization=(async()=>{
     message.textContent='Cannot reach Cricket. Confirm the server is running.';
   }
 })();
+let signingIn=false;
 form.addEventListener('submit',async event=>{
   event.preventDefault();
+  if(signingIn)return;
+  signingIn=true;submit.disabled=true;form.setAttribute('aria-busy','true');
+  function release(){signingIn=false;submit.disabled=false;form.removeAttribute('aria-busy');}
   await sessionInitialization;
   message.textContent='';
   if(!emailInput.validity.valid||!passwordInput.value){
-    message.textContent='Enter a valid work email and password.';return;
+    message.textContent='Enter a valid work email and password.';release();return;
   }
-  if(!profileField.hidden&&!profileInput.value){message.textContent='Select your own name.';return;}
+  if(!profileField.hidden&&!profileInput.value){message.textContent='Select your own name.';release();return;}
   submit.disabled=true;submit.textContent='Signing in…';
   try{
     const result=await api('/api/auth/login',{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({email:emailInput.value.trim(),password:passwordInput.value,rememberMe:!document.querySelector('#rememberField').hidden&&document.querySelector('#rememberMe').checked,...(!profileField.hidden&&profileInput.value?{profileId:Number(profileInput.value)}:{})})
     });
-    if(result.profileRequired){profileInput.replaceChildren(new Option('Select your name',''),...result.profiles.map(p=>new Option(p.name+' · #'+p.id,String(p.id))));profileField.hidden=false;profileInput.focus();message.textContent='Choose your staff profile, then sign in.';submit.disabled=false;submit.textContent='Continue';return;}const user=result.user;
+    if(result.profileRequired){profileInput.replaceChildren(new Option('Select your name',''),...result.profiles.map(p=>new Option(p.name+' · #'+p.id,String(p.id))));profileField.hidden=false;profileInput.focus();message.textContent='Choose your staff profile, then sign in.';release();submit.textContent='Continue';return;}const user=result.user;
     initializeTab(user);
+    passwordInput.value='';
     goToAuthorizedDestination(user);
   }catch(error){
     message.textContent=error.message==='Failed to fetch'?'Cannot reach the Cricket server.':error.message;
-    submit.disabled=false;submit.innerHTML='Sign in <span aria-hidden="true">→</span>';
+    release();submit.innerHTML='Sign in <span aria-hidden="true">→</span>';
   }
 });

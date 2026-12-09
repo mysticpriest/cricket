@@ -90,6 +90,15 @@ test('Cricket can host LAN HTTPS and accept secure-origin login with Secure cook
   assert.equal(signed.body.user.role,'admin');
   const css=await request(portNumber,'/fluent.css');
   assert.equal(css.status,200,'Login design stylesheet still works on HTTPS');
+  assert.equal(css.headers['x-frame-options'],'DENY');
+  assert.equal(css.headers['referrer-policy'],'no-referrer');
+  assert.match(css.headers['permissions-policy'],/microphone=\(self\)/);
+  assert.equal(css.headers['strict-transport-security'],undefined,'Local certificate tests do not install HSTS');
+  for(const endpoint of ['/scripts/build-public.js','/desktop/main.js','/.github/workflows/qc-tests.yml','/public-site/landing/index.html','/server/server.js']){
+    const blocked=await request(portNumber,endpoint);assert.equal(blocked.status,404,endpoint);
+  }
+  assert.equal((await request(portNumber,'/cricket-interface.js')).status,200);
+  assert.equal((await request(portNumber,'/cricket-interface.css')).status,200);
  }finally{
   if(child){
    child.kill('SIGTERM');
