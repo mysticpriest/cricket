@@ -183,3 +183,77 @@ body{background:#fff;font-family:var(--sans)}
 @media(max-width:540px){.site-header .mega-grid,.site-header [data-mega=resources] .mega-grid{grid-template-columns:1fr}.site-header .nav-actions>.sign-in{display:none}.site-header .mega-feature img{display:none}.site-header .mega-footer{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){.site-header *{animation:none!important;transition:none!important}.site-header .nav-cta:hover .nav-glyph{transform:none}}
 @media(forced-colors:active){.site-header .mega[open] summary,.site-header .mega-link:focus-visible{outline:2px solid Highlight;outline-offset:-2px}}
+
+
+/* Public experience: restrained blue depth, tactile navigation, no autoplay. */
+:root{--marketing-ink:#183b53;--marketing-blue:#1268e9;--marketing-deep:#0d55c6;--marketing-mist:#edf6fc;--marketing-sky:#e0eff9;--marketing-edge:#cfdfed;--marketing-glow:radial-gradient(ellipse at 88% 16%,#dceffc 0%,transparent 58%),linear-gradient(145deg,#f9fcfe 0%,#edf6fc 60%,#e1eff9 100%);--marketing-elevation:0 12px 35px #234e7414,0 2px 7px #234e7409}
+.site-header{transition:box-shadow 180ms ease,background-color 180ms ease}
+.site-header[data-scrolled=true]{box-shadow:0 4px 20px #183b5315}
+.site-header .mega-heading{background:linear-gradient(110deg,#f8fcff,#e6f2fb)}
+.site-header .mega-feature{background:linear-gradient(145deg,#f9fcff,#e4f1fb)}
+.site-header .mega-icon{background:linear-gradient(145deg,#fff,#eaf3fb);border-color:#d9e7f2}
+.site-header .mega-link:hover .mega-icon{color:var(--marketing-deep);border-color:#a9c9ed}
+.weave-hero{background-color:var(--marketing-mist);background-image:var(--marketing-glow);border-color:var(--marketing-edge);padding:clamp(44px,5.7vw,84px) 0}
+.weave-hero .hero-composition{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(25px,4vw,64px)}
+.weave-hero h1{font-size:clamp(42px,5vw,75px);color:var(--marketing-ink);font-weight:660;letter-spacing:-.05em;line-height:1.06}
+.hero-emphasis{color:#2561a0}
+.weave-hero .eyebrow{color:#346384}
+.hero-description{color:#486276}
+.weave-hero .hero-copy{animation:cricket-enter 500ms var(--cricket-motion-ease) both}
+.hero-showcase{min-width:0;background:#fff;border:1px solid var(--marketing-edge);border-radius:12px;box-shadow:var(--marketing-elevation);padding:14px;animation:cricket-enter 520ms var(--cricket-motion-ease) both}
+.showcase-top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 3px 10px;color:#45627a;font-size:10px;font-weight:600}
+.showcase-label{display:flex;align-items:center;gap:7px;letter-spacing:.06em}
+.showcase-dot{width:7px;height:7px;background:var(--marketing-blue);border-radius:50%;box-shadow:0 0 0 3px #eaf2ff}
+.showcase-kind{color:#59636e;text-align:right}
+.showcase-tabs{display:flex;gap:5px;background:#f1f5f9;border:1px solid #dde7f0;padding:4px;border-radius:7px;margin-bottom:11px;overflow-x:auto;scrollbar-width:thin}
+.showcase-tabs[hidden]{display:none}
+.showcase-tabs button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;white-space:nowrap;padding:7px 9px;background:transparent;color:#415d74;border:1px solid transparent;border-radius:5px;font:600 12px var(--sans);cursor:pointer;transition:background-color 150ms ease,color 150ms ease,border-color 150ms ease}
+.showcase-tabs button .icon{width:15px;height:15px;stroke-width:1.7}
+.showcase-tabs button:hover{background:#fff}
+.showcase-tabs button[aria-pressed=true]{background:#fff;color:var(--marketing-deep);border-color:#d4e2ef;box-shadow:0 1px 4px #254e7310}
+.showcase-figure{background:linear-gradient(145deg,#f7faff,#edf5fb);border-radius:7px;padding:7px}
+.showcase-figure .product-image{box-shadow:none;border-color:#cfdde9;border-radius:6px;aspect-ratio:1000/620;object-fit:contain}
+.showcase-figure figcaption{margin:7px 0 0;font-size:10px}
+.showcase-figure[data-changed=true]{animation:cricket-soft-fade 240ms ease both}
+.showcase-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 3px 2px;text-align:left}
+.showcase-bottom strong{font-size:14px;color:var(--marketing-ink)}
+.showcase-bottom p{font-size:11px;color:var(--muted);margin:4px 0 0;line-height:1.45}
+.showcase-bottom a{font-size:12px;color:var(--marketing-deep);font-weight:650;flex:none}
+.showcase-bottom a span,.text-link span{display:inline-block;transition:transform 180ms var(--cricket-motion-ease)}
+.showcase-bottom a:hover span,.text-link:hover span{transform:translateX(3px)}
+.suite-section{background:linear-gradient(180deg,#fff,#f4f8fc)}
+.suite-card{background:linear-gradient(180deg,#fff,#fafdff);border-color:var(--marketing-edge);border-top:3px solid #a5c6e4}
+.suite-card.suite-one{background:linear-gradient(160deg,#fff,#eaf4fc);border-top-color:var(--marketing-blue)}
+.suite-card h3,.center-heading h2,.desktop-copy h3,.benefit-copy h3{color:var(--marketing-ink)}
+.suite-card .suite-price strong{color:var(--marketing-ink)}
+.suite-apps a{transition:color 120ms ease}
+.suite-apps a:hover{color:var(--marketing-deep)}
+.benefit-section{background:#fff}
+.benefit-tabs{gap:5px;padding:5px;background:#f0f5fa;border:1px solid var(--marketing-edge);border-radius:9px;margin-bottom:28px}
+.benefit-tabs button{min-height:52px;border:1px solid transparent;border-radius:6px;font-size:14px;color:#415e76}
+.benefit-tabs button[aria-selected=true]{background:#fff;color:var(--marketing-deep);border:1px solid #cddff1;box-shadow:0 2px 6px #204a7010}
+.benefit-tabs button .icon{stroke-width:1.7}
+.benefit-tabs button:hover{background:#f9fcff}
+.benefit-pane .static-figure,.desktop-layout .static-figure{background:linear-gradient(140deg,#e9f3fb,#f7fbfe);border:1px solid var(--marketing-edge);border-radius:10px;padding:13px}
+.benefit-pane .product-image,.desktop-layout .product-image{border-radius:7px;box-shadow:var(--marketing-elevation)}
+.desktop-band{background-color:#edf6fc;background-image:var(--marketing-glow);border-color:var(--marketing-edge)}
+.desktop-band .detail-point .icon{color:var(--marketing-blue);stroke-width:1.7}
+.app-card,.step{border-color:var(--marketing-edge);border-radius:9px;transition:transform 200ms var(--cricket-motion-ease),box-shadow 200ms ease,border-color 160ms ease}
+.app-card .feature-icon,.step>div .icon{color:var(--marketing-blue)}
+.app-card .feature-icon{background:linear-gradient(145deg,#fff,#e6f1fc)}
+.app-card .text-link{color:var(--marketing-deep)}
+.catalog-tools{padding:14px;background:#f8fbfe;border:1px solid var(--marketing-edge);border-radius:8px}
+.catalog-search input:focus{border-color:var(--marketing-blue)}
+.finder-band{background-image:var(--marketing-glow)}
+.finder-panel{box-shadow:var(--marketing-elevation)}
+.finder-options label:has(input:checked){background:#eaf2ff;border-color:#92b9e8}
+.faq-list details{transition:border-color 150ms ease,background-color 150ms ease}
+.faq-list details[open]{border-color:#b8d0e7;background:#f7fbff}
+.faq-list summary span{transition:transform 180ms ease}
+.faq-list details[open] summary span{transform:rotate(45deg)}
+.closing{background-image:var(--marketing-glow)}
+@media(hover:hover) and (pointer:fine){.app-card:hover,.step:hover{transform:translateY(-2px);box-shadow:var(--marketing-elevation);border-color:#a8c6e2}.suite-card:hover{box-shadow:var(--marketing-elevation)}.showcase-tabs button:hover .icon{color:var(--marketing-blue)}}
+@media(max-width:850px){.weave-hero .hero-composition{grid-template-columns:minmax(0,1fr)}.hero-showcase{max-width:680px;width:100%;margin:auto}.weave-hero h1{font-size:clamp(38px,8vw,64px)}.benefit-tabs button{font-size:12px;min-height:46px}}
+@media(max-width:480px){.hero-showcase{padding:9px}.showcase-tabs button{padding:6px;font-size:11px}.showcase-tabs button .icon{display:none}.showcase-bottom{align-items:flex-start;flex-direction:column;gap:6px}.showcase-top{font-size:9px}.benefit-tabs button{gap:5px;padding:8px 4px}.benefit-tabs button .icon{display:none}}
+@media(prefers-reduced-motion:reduce){.site-header,.hero-showcase,.weave-hero .hero-copy,.showcase-figure,.showcase-tabs button,.app-card,.step,.showcase-bottom a span,.text-link span,.faq-list summary span{animation:none!important;transition:none!important}.app-card:hover,.step:hover,.showcase-bottom a:hover span,.text-link:hover span{transform:none!important}}
+@media(forced-colors:active){.weave-hero,.hero-showcase,.showcase-figure,.suite-section,.suite-card,.benefit-tabs,.benefit-pane .static-figure,.desktop-band,.finder-band,.closing{background-image:none!important}.showcase-tabs button[aria-pressed=true],.benefit-tabs button[aria-selected=true]{outline:2px solid Highlight;outline-offset:-2px}}

@@ -34,3 +34,7 @@ for(const [,href] of header.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)){
  if(!local.startsWith(dest+path.sep)||!fs.existsSync(local)||!fs.statSync(local).isFile())throw Error('Broken navbar destination: '+href);
  if(url.hash){const target=decodeURIComponent(url.hash.slice(1)),html=fs.readFileSync(local,'utf8');if(![...html.matchAll(/\bid="([^"]+)"/g)].some(m=>m[1]===target))throw Error('Broken navbar fragment: '+href);}
 }
+
+// Content-address local stylesheet and script references in the deploy output.
+const crypto=require('node:crypto');
+for(const name of marketing){const file=path.join(dest,'landing',name);let html=fs.readFileSync(file,'utf8');html=html.replace(/((?:href|src)="\.\/([a-z0-9-]+\.(?:css|js)))\?v=[^"]+"/gi,(_all,prefix,asset)=>{const bytes=fs.readFileSync(path.join(dest,'landing',asset));return prefix+'?v='+crypto.createHash('sha256').update(bytes).digest('hex').slice(0,12)+'"';});fs.writeFileSync(file,html);}
