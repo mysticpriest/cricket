@@ -34,7 +34,7 @@ CREATE INDEX IF NOT EXISTS idx_clover_crm_campaigns_office ON clover_crm_campaig
  // Existing records remain unassigned until explicitly linked. Never infer identity from a name.
  for(const table of ['clover_crm_leads','clover_crm_activity'])if(!db.prepare('PRAGMA table_info('+table+')').all().some(c=>c.name==='campaign_id'))db.exec('ALTER TABLE '+table+' ADD COLUMN campaign_id TEXT REFERENCES clover_crm_campaigns(id)');
  db.exec('CREATE INDEX IF NOT EXISTS idx_crm_lead_campaign ON clover_crm_leads(office_id,campaign_id); CREATE INDEX IF NOT EXISTS idx_crm_activity_campaign ON clover_crm_activity(office_id,campaign_id,created_at)');
- outreach.setup(db);directory.setup(db);appointments.setup(db);salesLists.setup(db);quo.setup(db);phoneQueue.preserveOptOuts(db);require('./crm-call-operations').setup(db);
+ outreach.setup(db);directory.setup(db);appointments.setup(db);salesLists.setup(db);quo.setup(db);require('./crm-workspace-tools').setup(db);phoneQueue.preserveOptOuts(db);require('./crm-call-operations').setup(db);
 }
 function lead(db,office,id){const row=db.prepare('SELECT * FROM clover_crm_leads WHERE office_id=? AND id=?').get(office,id);if(!row)fail(404,'Lead not found');return row;}
 function admin(user){if(user.role!=='admin')fail(403,'CRM administrator access required');}
@@ -67,6 +67,9 @@ function clientRoutes({p,req,res,user,db,send,readBody,audit,office}){
 }
 function route({p,req,res,url,user,db,send,readBody,audit}){
  const office=staff(user),verb=req.method;
+ if(p==='/api/crm/workspace-tools'||p.startsWith('/api/crm/device-dial/'))return require('./crm-workspace-tools').route({p,req,res,user,office,db,send,readBody,audit});
+ // Existing verified calls can still be documented; no new Quo calls in another mode.
+ if((p==='/api/crm/quo/status'||p==='/api/crm/quo/incoming'||/\/quo\/leads\/[a-f0-9-]{36}\/dial$/i.test(p))&&require('./crm-workspace-tools').read(db,office).calling_mode!=='quo'){if(p.endsWith('/status'))return send(res,200,{enabled:false,lines:[]});if(p.endsWith('/incoming'))return send(res,200,{calls:[]});fail(403,'Quo calling is not selected for this workspace');}
  if(p==='/api/crm/flow/settings')return require('./crm-flow-settings').route({req,res,user,office,db,send,readBody,audit});
  if(p==='/api/crm/directory'||p.startsWith('/api/crm/directory/'))return directory.route({p,req,res,url,user,office,db,send,readBody,audit});
  if(p==='/api/crm/operations'||p.startsWith('/api/crm/operations/'))return require('./crm-call-operations').route({p,req,res,user,office,db,send,readBody,audit});
