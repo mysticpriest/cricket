@@ -1,10 +1,8 @@
 'use strict';
-const $=id=>document.getElementById(id);
-const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);if(cls)n.className=cls;return n;};
-const status=s=>$('status').textContent=s;
-async function api(path,method='GET',body){const r=await fetch(path,{method,credentials:'same-origin',cache:'no-store',...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});const d=await r.json();if(!r.ok)throw Object.assign(Error(d.error||'Request failed'),{status:r.status});return d;}
-const safe=fn=>async e=>{e?.preventDefault?.();try{status('');await fn(e);}catch(err){status(err.message);}};
-function option(text,value){return new Option(text,value);}
-$('request').onsubmit=safe(async e=>{const f=e.target,b=f.querySelector('button');b.disabled=true;try{await api('/api/register/request','POST',Object.fromEntries(new FormData(f)));f.reset();f.hidden=true;$('confirmation').hidden=false;}finally{b.disabled=false;}});
-// Preselect only recognized plan codes from the public pricing page; server validates again.
-const requestedPlan=new URLSearchParams(location.search).get('plan');if(['standard','business','enterprise'].includes(requestedPlan))$('request').elements.plan.value=requestedPlan;
+const $=id=>document.getElementById(id),f=$('request'),status=s=>$('status').textContent=s;
+let busy=false;
+function custom(selectId,labelId,inputName){const select=$(selectId),label=$(labelId),input=f.elements[inputName];const sync=()=>{const enabled=select.value==='custom';label.hidden=!enabled;input.disabled=!enabled;input.required=enabled;if(!enabled)input.value='';};select.addEventListener('change',sync);sync();}
+custom('phone-provider','phone-custom','phoneName');custom('research-provider','research-custom','researchName');
+$('business-type').addEventListener('change',()=>{const healthcare=['healthcare','mixed'].includes(f.elements.businessType.value);$('healthcare-note').hidden=!healthcare;for(const check of f.querySelectorAll('[name=tools]'))check.checked=healthcare;});
+const requestedPlan=new URLSearchParams(location.search).get('plan');if(['standard','business','enterprise'].includes(requestedPlan))f.elements.plan.value=requestedPlan;
+f.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;busy=true;const b=f.querySelector('button');b.disabled=true;f.setAttribute('aria-busy','true');status('');try{const fields=new FormData(f),body=Object.fromEntries(fields);body.operating_profile={businessType:fields.get('businessType'),phone:fields.get('phone'),phoneName:fields.get('phoneName')||'',research:fields.get('research'),researchName:fields.get('researchName')||'',tools:fields.getAll('tools')};for(const key of ['businessType','phone','phoneName','research','researchName','tools'])delete body[key];const r=await fetch('/api/register/request',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok||d.ok!==true)throw Error(d.error||'Registration could not be submitted');location.assign('/payment.html?plan='+encodeURIComponent(body.plan));}catch(err){status(err.message==='Failed to fetch'?'Connection unavailable. Check your network and try again.':err.message);busy=false;b.disabled=false;f.removeAttribute('aria-busy');}});
