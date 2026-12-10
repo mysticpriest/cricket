@@ -491,6 +491,7 @@ function processAPI(req, res, url) {
       }});
   if(p==='/api/platform/billing'||p.startsWith('/api/platform/billing/')||p==='/api/subscription/billing'||p.startsWith('/api/subscription/billing/'))return require('./manual-billing').route({p,req,res,user,db,send,readBody});
   if(p.startsWith('/api/client/')||p==='/api/register/request'||p==='/api/privacy/request'||p.startsWith('/api/platform/privacy-requests')||p.startsWith('/api/platform/registration-requests')||p==='/api/subscription/plan'||/^\/api\/platform\/offices\/\d+\/plan$/.test(p))return customers.route({p,req,res,url,user,db,send,readBody,secure:COOKIE_SECURE,audit});
+  if(p==='/api/workspace/integration-preferences'&&req.method==='GET'){if(!user?.office?.id)err(403,'Office account required');const profile=operatingProfiles.read(db,user.office.id);return send(res,200,{research:profile?.research||'none',phone:profile?.phone||'none'});}
   const requiredModule=modules.moduleForApi(p);
   if(requiredModule)modules.requireModule(db,user,requiredModule);
   if(p.startsWith('/api/forms/'))return require('./forms').route({p,req,res,url,user,db,send,readBody,audit});
