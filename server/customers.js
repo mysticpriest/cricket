@@ -3,6 +3,7 @@
 const {randomBytes,randomUUID,createHash}=require('node:crypto');
 const {snapshot}=require('./crm-appointments');
 const modules=require('./modules');
+const profiles=require('./operating-profile');
 const space=require('./client-space');
 const accounts=require('./client-identity');
 const PLANS={standard:10,business:15,enterprise:35};
@@ -26,6 +27,8 @@ function setup(db){
  "CREATE TABLE IF NOT EXISTS office_plan_selection(office_id INTEGER PRIMARY KEY REFERENCES offices(id) ON DELETE CASCADE,plan TEXT NOT NULL CHECK(plan IN ('standard','business','enterprise')),status TEXT NOT NULL CHECK(status IN ('preview','manual_active','paused')),updated_at TEXT NOT NULL)");
  for(const [name,definition] of [["privacy_version","TEXT NOT NULL DEFAULT ''"],["privacy_ack_at","TEXT NOT NULL DEFAULT ''"],["terms_version","TEXT NOT NULL DEFAULT ''"],["terms_ack_at","TEXT NOT NULL DEFAULT ''"]])if(!db.prepare("PRAGMA table_info(signup_requests)").all().some(c=>c.name===name))db.exec("ALTER TABLE signup_requests ADD COLUMN "+name+" "+definition);
  db.exec("CREATE TABLE IF NOT EXISTS privacy_requests(id TEXT PRIMARY KEY,email TEXT NOT NULL,category TEXT NOT NULL,message TEXT NOT NULL,privacy_version TEXT NOT NULL,created_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',resolved_at TEXT,resolved_by INTEGER REFERENCES platform_admins(id)); CREATE INDEX IF NOT EXISTS idx_privacy_requests_status ON privacy_requests(status,created_at)");
+ if(!db.prepare('PRAGMA table_info(signup_requests)').all().some(c=>c.name==='operating_profile_json'))db.exec("ALTER TABLE signup_requests ADD COLUMN operating_profile_json TEXT NOT NULL DEFAULT ''");
+ profiles.setup(db);
  space.setup(db);
  accounts.setup(db);
 }
@@ -103,10 +106,11 @@ async function route({p,req,res,url,user,db,send,readBody,secure,audit}){
   if(b?.terms_ack!==TERMS_VERSION)fail(400,'Read and agree to the current Terms of Service');
   const company=field(b?.company,80,3),contact=field(b?.contact,80,2),email=field(b?.email,254).toLowerCase(),selected=b?.plan;
   if(!validEmail(email)||!Object.hasOwn(PLANS,selected)||!/^[\p{L}\p{M}][\p{L}\p{M} .'-]*$/u.test(contact))fail(400,'Enter a valid name, email and plan');
+  const operating=b.operating_profile===undefined?null:profiles.validate(b.operating_profile);
   db.exec('BEGIN IMMEDIATE');try{
    // Generic acknowledgement prevents account discovery; requests never provision accounts automatically.
    if(!db.prepare("SELECT id FROM signup_requests WHERE email=? AND status='pending'").get(email))
-    db.prepare("INSERT INTO signup_requests(id,company,contact,email,plan,status,created_at,privacy_version,privacy_ack_at,terms_version,terms_ack_at) VALUES(?,?,?,?,?,'pending',?,?,?,?,?)").run(randomUUID(),company,contact,email,selected,stamp(),POLICY_VERSION,stamp(),TERMS_VERSION,stamp());
+    db.prepare("INSERT INTO signup_requests(id,company,contact,email,plan,status,created_at,privacy_version,privacy_ack_at,terms_version,terms_ack_at,operating_profile_json) VALUES(?,?,?,?,?,'pending',?,?,?,?,?,?)").run(randomUUID(),company,contact,email,selected,stamp(),POLICY_VERSION,stamp(),TERMS_VERSION,stamp(),operating?JSON.stringify(operating):'');
    db.exec('COMMIT');
   }catch(e){db.exec('ROLLBACK');throw e;}
   return send(res,202,{ok:true});
@@ -121,7 +125,7 @@ async function route({p,req,res,url,user,db,send,readBody,secure,audit}){
  if(p==='/api/platform/privacy-requests'&&verb==='GET'){platform(user);return send(res,200,{requests:db.prepare("SELECT id,email,category,message,privacy_version,created_at,status,resolved_at FROM privacy_requests ORDER BY CASE WHEN status='pending' THEN 0 ELSE 1 END,created_at DESC LIMIT 200").all()});}
  const privacyResolve=p.match(/^\/api\/platform\/privacy-requests\/([a-f0-9-]{36})\/resolve$/i);if(privacyResolve&&verb==='POST'){platform(user);const result=db.prepare("UPDATE privacy_requests SET status='resolved',resolved_at=?,resolved_by=? WHERE id=? AND status='pending'").run(stamp(),user.id,privacyResolve[1]);if(!result.changes)fail(404,'Pending request not found');return send(res,200,{ok:true});}
  if(p==='/api/platform/registration-requests'&&verb==='GET'){
-  platform(user);return send(res,200,{requests:db.prepare('SELECT id,company,contact,email,plan,status,created_at,office_id,terms_version,terms_ack_at FROM signup_requests ORDER BY created_at DESC LIMIT 200').all()});
+  platform(user);return send(res,200,{requests:db.prepare('SELECT id,company,contact,email,plan,status,created_at,office_id,terms_version,terms_ack_at,operating_profile_json FROM signup_requests ORDER BY created_at DESC LIMIT 200').all().map(({operating_profile_json,...r})=>({...r,operatingProfile:profiles.fromRequest({operating_profile_json})}))});
  }
  const decline=p.match(/^\/api\/platform\/registration-requests\/([a-f0-9-]{36})\/decline$/i);
  if(decline&&verb==='POST'){

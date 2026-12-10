@@ -11,6 +11,7 @@ const { openDatabase } = require('./database');
 const {createRuntime}=require('./runtime-health');
 const {isBrowserAsset,applyResponseSafety,decorateInterface}=require('./response-safety');
 const customers=require('./customers');
+const operatingProfiles=require('./operating-profile');
 const { workbookXlsx } = require('./xlsx');
 const lists=require('./lists');
 const cloud=require('./cloud');
@@ -831,6 +832,8 @@ function processAPI(req, res, url) {
             brand.tagline,brand.color,brand.logoUrl||'',brand.welcome);
         const officeId=Number(result.lastInsertRowid);
         modules.ensureOffice(db,officeId);
+        const operating=operatingProfiles.fromRequest(registration);
+        if(operating)operatingProfiles.provision(db,officeId,operating);
         if(registration){customers.assignPlan(db,officeId,registration.plan,'preview');customers.finishRequest(db,registration.id,officeId);}
         db.prepare(`INSERT INTO users(email,display_name,role,password_hash,created_at,theme_color,office_id)
           VALUES(?,?,?,?,?,?,?)`).run(adminEmail,adminName,'admin',hashPassword(password),timestamp,randomThemeColor(),officeId);
@@ -1166,7 +1169,7 @@ function processAPI(req, res, url) {
 const {decorate:decorateLoading}=require('../landing/loading');
 const PUBLIC_FILES = new Set(['/cricket-design.css','/cricket-interface.css','/cricket-interface.js','/landing/loading.css','/landing/loading.js','/login.html','/login.js','/login.css','/workspace.css','/fluent.css',
   '/office.html','/office.js','/office.css','/assets/neutrauma-logo.webp',
-  '/assets/cricket-support.webp','/client.html','/client.js','/customer.css','/register.html','/register.js','/legal.html','/terms.html','/privacy.html','/refund.html','/cookies.html','/accessibility.html','/business.html','/trust.css','/privacy-ui.css','/privacy-request.html','/privacy-request.js']);
+  '/assets/cricket-support.webp','/client.html','/client.js','/customer.css','/register.html','/register.js','/payment.html','/payment.js','/legal.html','/terms.html','/privacy.html','/refund.html','/cookies.html','/accessibility.html','/business.html','/trust.css','/privacy-ui.css','/privacy-request.html','/privacy-request.js']);
 const PAGE_ROLES = new Map([
   ...['forms.html','forms.js','forms.css','forms-logic.js'].map(x=>['/'+x,['agent','qc','admin']]),
   ...['docs.html','docs.js','docs.css','docs-format.js'].map(x=>['/'+x,['agent','qc','admin']]),
