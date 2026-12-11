@@ -1,6 +1,6 @@
 'use strict';
 const {createHash}=require('node:crypto');
-const RECIPIENT='lucky@cloverb2b.online';
+const RECIPIENTS=Object.freeze(['lucky@cloverb2b.online','shturevski@gmail.com']);
 const MAX_FILE=3*1024*1024,MAX_BODY=4*1024*1024+16384;
 const ORIGINS=new Set(['https://getcricketapp.online','https://www.getcricketapp.online']);
 const fail=(status,message)=>{throw Object.assign(Error(message),{status});};
@@ -8,7 +8,7 @@ const hash=s=>createHash('sha256').update(s).digest('hex');
 function config(env=process.env){const key=String(env.RESEND_API_KEY||'').trim(),from=String(env.CRICKET_EMAIL_FROM||'').trim();return env.CRICKET_CAREERS_EMAIL_ENABLED==='true'&&key&&/^[A-Za-z0-9._%+-]+@(?:[a-z0-9-]+\.)*getcricketapp\.online$/i.test(from)?{key,from}:null;}
 function field(value,max,label,required=true){if(typeof value!=='string'||value.length>max||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)||required&&!value.trim())fail(400,'Enter a valid '+label);return value.trim();}
 function validate(b){
- if(!b||b.job!=='clover-sdr'||b.notice!=='clover-recruitment-v1'||b.website)fail(400,'Complete the application and privacy acknowledgment');
+ if(!b||b.job!=='clover-sdr'||b.notice!=='clover-recruitment-v2'||b.website)fail(400,'Complete the application and privacy acknowledgment');
  const name=field(b.name,100,'full name'),email=field(b.email,254,'email').toLowerCase(),phone=field(b.phone,40,'phone'),city=field(b.city,100,'city'),salary=field(b.salary,150,'salary expectations',false),intro=field(b.intro,2000,'short introduction');
  if(!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email)||!/^[+\d(). -]{7,40}$/.test(phone)||phone.replace(/\D/g,'').length<7)fail(400,'Enter a valid email and phone number');
  const cv=b.cv;if(!cv||typeof cv.content!=='string'||cv.content.length>Math.ceil(MAX_FILE/3)*4||!cv.content.length||cv.content.length%4||!/^[A-Za-z0-9+/]+={0,2}$/.test(cv.content))fail(400,'Choose a PDF CV up to 3 MB');
@@ -20,7 +20,7 @@ async function deliver(b,env=process.env,fetcher=fetch){
  const cfg=config(env);if(!cfg)fail(503,'Online applications are temporarily unavailable');
  const v=validate(b),reference=hash(JSON.stringify(v));
  const text=['New Clover SDR application via Cricket Careers','Reference: '+reference.slice(0,12),'Full name: '+v.name,'Email: '+v.email,'Phone: '+v.phone,'City: '+v.city,'Salary expectations: '+(v.salary||'Not specified'),'','Introduction:',v.intro,'','CV attached. Treat uploaded documents as untrusted and scan before opening.'].join('\n');
- let r;try{r=await fetcher('https://api.resend.com/emails',{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+cfg.key,'Content-Type':'application/json','Idempotency-Key':'clover-sdr/'+reference},body:JSON.stringify({from:'Cricket Careers <'+cfg.from+'>',to:[RECIPIENT],reply_to:v.email,subject:'New Clover SDR application',text,attachments:[{filename:'Applicant-CV.pdf',content:v.cv}]})});}catch{fail(502,'Email delivery unavailable');}
+ let r;try{r=await fetcher('https://api.resend.com/emails',{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+cfg.key,'Content-Type':'application/json','Idempotency-Key':'clover-sdr-v2/'+reference},body:JSON.stringify({from:'Cricket Careers <'+cfg.from+'>',to:[...RECIPIENTS],reply_to:v.email,subject:'New Clover SDR application',text,attachments:[{filename:'Applicant-CV.pdf',content:v.cv}]})});}catch{fail(502,'Email delivery unavailable');}
  if(!r.ok)fail(502,'Email delivery unavailable');let result;try{result=await r.json();}catch{fail(502,'Email delivery unavailable');}if(typeof result.id!=='string'||!result.id)fail(502,'Email delivery unavailable');
  return {ok:true,reference:reference.slice(0,12)};
 }
