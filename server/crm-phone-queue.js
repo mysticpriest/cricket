@@ -9,10 +9,11 @@ function setup(db){settings.setup(db);finishedSetup(db);db.exec("CREATE TABLE IF
 function finishedSetup(db){db.exec("CREATE TABLE IF NOT EXISTS crm_finished_phones(office_id INTEGER NOT NULL REFERENCES offices(id),phone_hash TEXT NOT NULL,finished_at TEXT NOT NULL,PRIMARY KEY(office_id,phone_hash)); CREATE INDEX IF NOT EXISTS idx_crm_finished_at ON crm_finished_phones(office_id,finished_at);");}
 function syncFinished(db,office,snap,now=Date.now()){
  const cutoff=stamp(now-14*DAY),insert=db.prepare('INSERT INTO crm_finished_phones(office_id,phone_hash,finished_at) VALUES(?,?,?) ON CONFLICT(office_id,phone_hash) DO NOTHING');
- const remove=db.prepare("UPDATE crm_sales_list_rows SET result='finished' WHERE office_id=? AND lead_id=? AND result IN ('added','linked')");
- for(const [k,times] of snap.history){if(times.length<3||snap.active.has(k))continue;const third=[...times].sort((a,b)=>a-b)[2];insert.run(office,k,stamp(third));}
- for(const l of db.prepare('SELECT id,phone FROM clover_crm_leads WHERE office_id=?').all(office)){const n=normalize(l.phone);if(n&&snap.history.get(hash(n))?.length>=3&&!snap.active.has(hash(n)))remove.run(office,l.id);}
- // Delete only expired archive entries from view, not call history or suppression records.
+ const remove=db.prepare('PRAGMA table_info(crm_sales_list_rows)').all().length?db.prepare("UPDATE crm_sales_list_rows SET result='finished' WHERE office_id=? AND lead_id=? AND result IN ('added','linked')"):null;
+ for(const [k,times] of snap.history){if(times.length<3||snap.active.has(k))continue;const third=[...times].sort((a,b)=>a-b)[2];if(third>now-14*DAY)insert.run(office,k,stamp(third));}
+ for(const l of db.prepare('SELECT id,phone FROM clover_crm_leads WHERE office_id=?').all(office)){const n=normalize(l.phone);if(n&&snap.history.get(hash(n))?.length>=3&&!snap.active.has(hash(n)))remove?.run(office,l.id);}
+ db.prepare('DELETE FROM crm_finished_phones WHERE office_id=? AND finished_at<=?').run(office,cutoff);
+ // Preserve call history and suppression records.
  return cutoff;
 }
 function finishedRows(db,office,now=Date.now()){const cutoff=stamp(now-14*DAY),entries=db.prepare('SELECT phone_hash,finished_at FROM crm_finished_phones WHERE office_id=? AND finished_at>? ORDER BY finished_at DESC').all(office,cutoff),leads=db.prepare('SELECT id,company,contact,phone,campaign,stage FROM clover_crm_leads WHERE office_id=? ORDER BY updated_at DESC,id').all(office),by=new Map();for(const l of leads){const n=normalize(l.phone);if(n&&!by.has(hash(n)))by.set(hash(n),l);}return entries.map(e=>({...by.get(e.phone_hash),finished_at:e.finished_at,expires_at:stamp(Date.parse(e.finished_at)+14*DAY),attempts:3})).filter(r=>r.id);}
@@ -47,7 +48,7 @@ function classify(s,phone){
  if(count>=policy.maxAttempts)return result('exhausted',5,0,count,today,last);
  if(s.windowOpen===false)return result('cooldown',4,0,count,today,last);
  const safe=s.safety?.get(k)||0;if(safe>s.now)return result('cooldown',4,safe,count,today,last);
- if(!count){if(last&&last+(policy.retryDays-1)*DAY>s.now)return result('cooldown',4,last+(policy.retryDays-1)*DAY,0,0,last);return result('high',0,0,0,0,last);}
+ if(!count){if(last&&last+DAY>s.now)return result('cooldown',4,last+DAY,0,0,last);return result('high',0,0,0,0,last);}
  const next=last+DAY;
  if(next>s.now)return result('cooldown',4,next,count,today,last);
  return result('retry',1,next,count,today,last);
