@@ -519,6 +519,8 @@ async function processAPI(req, res, url) {
   }
   if(p==='/api/subscription/gumroad'&&req.method==='GET'){requireRole(user,'admin');const r=db.prepare('SELECT seats,verified_at,state FROM gumroad_offices WHERE office_id=?').get(user.office.id);return send(res,200,{provider:r?'gumroad':null,subscription:r?{seats:r.seats,verifiedAt:new Date(Number(r.verified_at)).toISOString(),state:r.state}:null});}
   if(p==='/api/subscription/suites'||/^\/api\/platform\/offices\/\d+\/suites$/.test(p))return suites.route({p,req,res,user,db,send,readBody,onAccessChange:officeId=>connect.disconnectOffice(officeId)});
+  // Paid seat quantities are authoritative; manual platform edits cannot override them.
+  const paidSeatEdit=p.match(/^\/api\/platform\/offices\/(\d+)\/seats$/);if(paidSeatEdit&&req.method==='PATCH'){requireRole(user,'platform_admin');if(db.prepare('SELECT office_id FROM gumroad_offices WHERE office_id=?').get(Number(paidSeatEdit[1])))err(409,'Gumroad controls the seat limit for this subscription');}
   // Tenant entitlements are enforced before any module API is invoked.
   if(p==='/api/modules/me'||p==='/api/platform/modules'||
       /^\/api\/platform\/offices\/\d+\/(modules(?:\/[a-z_]+)?|seats)$/.test(p))
