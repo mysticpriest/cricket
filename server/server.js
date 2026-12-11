@@ -517,6 +517,7 @@ async function processAPI(req, res, url) {
       loginAttempts.delete(email);return send(res,201,{office:{id:officeId,name,slug},officeKey:key,seats:purchase.quantity});
     }catch(e){db.exec('ROLLBACK');throw e;}
   }
+  if(p==='/api/platform/gumroad-summary'&&req.method==='GET'){requireRole(user,'platform_admin');const rows=db.prepare('SELECT o.id,o.name,g.state,g.seats,g.verified_at,(SELECT COUNT(*) FROM users u WHERE u.office_id=o.id) AS used FROM gumroad_offices g JOIN offices o ON o.id=g.office_id ORDER BY o.name').all();const offices=rows.map(r=>({id:r.id,name:r.name,seats:Number(r.seats),used:Number(r.used),verifiedAt:Number(r.verified_at),state:r.state==='active'&&Number(r.verified_at)>Date.now()-48*3600000?'active':'restricted'}));const active=offices.filter(o=>o.state==='active');return send(res,200,{active:active.length,restricted:offices.length-active.length,seats:active.reduce((sum,o)=>sum+o.seats,0),offices});}
   if(p==='/api/subscription/gumroad'&&req.method==='GET'){requireRole(user,'admin');const r=db.prepare('SELECT seats,verified_at,state FROM gumroad_offices WHERE office_id=?').get(user.office.id);return send(res,200,{provider:r?'gumroad':null,subscription:r?{seats:r.seats,verifiedAt:new Date(Number(r.verified_at)).toISOString(),state:r.state}:null});}
   if(p==='/api/subscription/suites'||/^\/api\/platform\/offices\/\d+\/suites$/.test(p))return suites.route({p,req,res,user,db,send,readBody,onAccessChange:officeId=>connect.disconnectOffice(officeId)});
   // Paid seat quantities are authoritative; manual platform edits cannot override them.
@@ -1231,7 +1232,7 @@ const PAGE_ROLES = new Map([
   ['/privacy-admin.html',['platform_admin']],['/privacy-admin.js',['platform_admin']],
   ['/customer-admin.html',['platform_admin']],['/customer-admin.js',['platform_admin']],['/client-access.html',['admin']],['/client-access.js',['admin']],
   ['/integrations.html',['admin','platform_admin']],['/integrations.js',['admin','platform_admin']],['/integrations.css',['admin','platform_admin']],
-  ['/platform.html',['platform_admin']],['/platform.js',['platform_admin']],['/platform.css',['platform_admin']],
+  ['/platform.html',['platform_admin']],['/platform.js',['platform_admin']],['/platform-subscriptions.js',['platform_admin']],['/platform.css',['platform_admin']],
   ['/subscription.html',['admin']],['/subscription.js',['admin']],['/subscription.css',['admin']],
   ['/connect.html',['agent','qc','admin']],['/connect.js',['agent','qc','admin']],['/connect.css',['agent','qc','admin']],
   ['/connect-alerts.js',['agent','qc','admin']],['/connect-alerts.css',['agent','qc','admin']],
