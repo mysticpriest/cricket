@@ -232,6 +232,7 @@ CREATE TABLE IF NOT EXISTS platform_audit(
 customers.setup(db);
 const gumroad=require('./gumroad-billing');gumroad.setup(db);
 const onboarding=require('./onboarding');onboarding.setup(db);
+const emailOutbox=require('./email-outbox');emailOutbox.setup(db);
 identity.setup(db);
 require('./workspace-home').setup(db);
 require('./manual-billing').setup(db);
@@ -513,11 +514,11 @@ async function processAPI(req, res, url) {
       db.prepare("UPDATE office_modules SET enabled=1,updated_at=? WHERE office_id=? AND module_key='clover_crm'").run(timestamp,officeId);
       customers.assignPlan(db,officeId,'standard','manual_active');
       const account=db.prepare('INSERT INTO users(email,display_name,role,password_hash,created_at,theme_color,office_id) VALUES(?,?,?,?,?,?,?)').run(email,adminName,'admin',passwordHash,timestamp,randomThemeColor(),officeId);
-      gumroad.attach(db,officeId,purchase,b.license,email);audit(null,Number(account.lastInsertRowid),'gumroad_office_activated','Verified Gumroad Standard subscription; '+purchase.quantity+' seats');audit(null,Number(account.lastInsertRowid),'paid_office_legal_ack','Terms of Service 2026-12-11; Privacy Policy 2026-12-11');db.exec('COMMIT');
+      gumroad.attach(db,officeId,purchase,b.license,email);audit(null,Number(account.lastInsertRowid),'gumroad_office_activated','Verified Gumroad Standard subscription; '+purchase.quantity+' seats');audit(null,Number(account.lastInsertRowid),'paid_office_legal_ack','Terms of Service 2026-12-11; Privacy Policy 2026-12-11');emailOutbox.queueWelcome(db,officeId,email);db.exec('COMMIT');
       loginAttempts.delete(email);return send(res,201,{office:{id:officeId,name,slug},officeKey:key,seats:purchase.quantity});
     }catch(e){db.exec('ROLLBACK');throw e;}
   }
-  if(p==='/api/platform/gumroad-summary'&&req.method==='GET'){requireRole(user,'platform_admin');const rows=db.prepare('SELECT o.id,o.name,g.state,g.seats,g.verified_at,(SELECT COUNT(*) FROM users u WHERE u.office_id=o.id) AS used FROM gumroad_offices g JOIN offices o ON o.id=g.office_id ORDER BY o.name').all();const offices=rows.map(r=>({id:r.id,name:r.name,seats:Number(r.seats),used:Number(r.used),verifiedAt:Number(r.verified_at),state:r.state==='active'&&Number(r.verified_at)>Date.now()-48*3600000?'active':'restricted'}));const active=offices.filter(o=>o.state==='active');return send(res,200,{active:active.length,restricted:offices.length-active.length,seats:active.reduce((sum,o)=>sum+o.seats,0),offices});}
+  if(p==='/api/platform/gumroad-summary'&&req.method==='GET'){requireRole(user,'platform_admin');const rows=db.prepare('SELECT o.id,o.name,g.state,g.seats,g.verified_at,(SELECT COUNT(*) FROM users u WHERE u.office_id=o.id) AS used FROM gumroad_offices g JOIN offices o ON o.id=g.office_id ORDER BY o.name').all();const offices=rows.map(r=>({id:r.id,name:r.name,seats:Number(r.seats),used:Number(r.used),verifiedAt:Number(r.verified_at),state:r.state==='active'&&Number(r.verified_at)>Date.now()-48*3600000?'active':'restricted'}));const active=offices.filter(o=>o.state==='active');return send(res,200,{active:active.length,restricted:offices.length-active.length,seats:active.reduce((sum,o)=>sum+o.seats,0),offices,email:emailOutbox.summary(db)});}
   if(p==='/api/subscription/gumroad'&&req.method==='GET'){requireRole(user,'admin');const r=db.prepare('SELECT seats,verified_at,state FROM gumroad_offices WHERE office_id=?').get(user.office.id);return send(res,200,{provider:r?'gumroad':null,subscription:r?{seats:r.seats,verifiedAt:new Date(Number(r.verified_at)).toISOString(),state:r.state}:null});}
   if(p==='/api/subscription/suites'||/^\/api\/platform\/offices\/\d+\/suites$/.test(p))return suites.route({p,req,res,user,db,send,readBody,onAccessChange:officeId=>connect.disconnectOffice(officeId)});
   // Paid seat quantities are authoritative; manual platform edits cannot override them.
@@ -1470,9 +1471,10 @@ server.listen(PORT, HOST, () => process.stdout.write(
   `Cricket QC available at ${TLS_ENABLED ? 'https' : 'http'}://${HOST}:${PORT}\n`));
 quo.probe();
 quoHooks.bootstrap(db);
+const emailTimer=setInterval(()=>{if(!runtime.isDraining())void emailOutbox.drain(db).catch(()=>console.error('Transactional email delivery failed'));},60000);emailTimer.unref();
 const gumroadTimer=setInterval(()=>{if(!runtime.isDraining())void gumroad.refresh(db).catch(()=>console.error('Gumroad subscription refresh failed'));},30*60000);gumroadTimer.unref();void gumroad.refresh(db).catch(()=>console.error('Gumroad subscription refresh failed'));
 function finishShutdown(){if(!runtime.isDraining()||!serverClosed||activeHandlers||finishedShutdown)return;finishedShutdown=true;clearTimeout(shutdownTimer);try{db.close();process.exit(0);}catch{console.error('Database close failed during shutdown');process.exit(1);}}
-function shutdown(){if(runtime.isDraining())return;clearInterval(gumroadTimer);runtime.beginShutdown();console.info('Cricket draining connections');
+function shutdown(){if(runtime.isDraining())return;clearInterval(gumroadTimer);clearInterval(emailTimer);runtime.beginShutdown();console.info('Cricket draining connections');
   shutdownTimer=setTimeout(()=>{console.error('Shutdown deadline exceeded; terminating without retry');server.closeAllConnections?.();process.exit(1);},15000);
   connect.closeAll();server.close(()=>{serverClosed=true;finishShutdown();});server.closeIdleConnections?.();
 }
