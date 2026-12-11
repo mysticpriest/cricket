@@ -480,7 +480,7 @@ function sendXlsx(res, filename, sheets) {
   res.end(buffer);
 }
 
-function processAPI(req, res, url) {
+async function processAPI(req, res, url) {
   requireOrigin(req);
   const p = url.pathname;
   if (p === '/api/health' && req.method === 'GET') return send(res,200,{ok:true,mode:SECURE?'production':'development'});
