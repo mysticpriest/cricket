@@ -500,7 +500,7 @@ async function processAPI(req, res, url) {
   if(p==='/api/register/gumroad/checkout'&&req.method==='POST'){rateLoginNetwork(req);const b=await readBody(req);if(!process.env.GUMROAD_ACCESS_TOKEN)err(503,'Checkout is unavailable');return send(res,200,{url:gumroad.checkout(b?.seats)});}
   if(p==='/api/register/gumroad/activate'&&req.method==='POST'){
     rateLoginNetwork(req);const b=await readBody(req);const name=clean(b?.company,80),adminName=employeeName(b?.contact),email=clean(b?.email,254).toLowerCase(),password=b?.password;
-    if(!Number.isSafeInteger(b?.seats)||b.seats<1||b.seats>100||name.length<3||!adminName||!validateEmail(email)||!validatePassword(password)||b?.privacy_ack!=='2026-12-07'||b?.terms_ack!=='2026-12-08')err(400,'Complete the office details, password and agreements');
+    if(!Number.isSafeInteger(b?.seats)||b.seats<1||b.seats>100||name.length<3||!adminName||!validateEmail(email)||!validatePassword(password)||b?.privacy_ack!=='2026-12-11'||b?.terms_ack!=='2026-12-11')err(400,'Complete the office details, password and agreements');
     rateCheck(email);const purchase=await gumroad.verify({license:b?.license,email,seats:b?.seats});
     const key=generateKey(),timestamp=now(),brand=BRAND_DEFAULTS.generic,slug=(name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'cricket')+'-'+crypto.randomBytes(6).toString('hex');
     const passwordHash=hashPassword(password);db.exec('BEGIN IMMEDIATE');try{
@@ -512,7 +512,7 @@ async function processAPI(req, res, url) {
       db.prepare("UPDATE office_modules SET enabled=1,updated_at=? WHERE office_id=? AND module_key='clover_crm'").run(timestamp,officeId);
       customers.assignPlan(db,officeId,'standard','manual_active');
       const account=db.prepare('INSERT INTO users(email,display_name,role,password_hash,created_at,theme_color,office_id) VALUES(?,?,?,?,?,?,?)').run(email,adminName,'admin',passwordHash,timestamp,randomThemeColor(),officeId);
-      gumroad.attach(db,officeId,purchase,b.license,email);audit(null,Number(account.lastInsertRowid),'gumroad_office_activated','Verified Gumroad Standard subscription; '+purchase.quantity+' seats');db.exec('COMMIT');
+      gumroad.attach(db,officeId,purchase,b.license,email);audit(null,Number(account.lastInsertRowid),'gumroad_office_activated','Verified Gumroad Standard subscription; '+purchase.quantity+' seats');audit(null,Number(account.lastInsertRowid),'paid_office_legal_ack','Terms of Service 2026-12-11; Privacy Policy 2026-12-11');db.exec('COMMIT');
       loginAttempts.delete(email);return send(res,201,{office:{id:officeId,name,slug},officeKey:key,seats:purchase.quantity});
     }catch(e){db.exec('ROLLBACK');throw e;}
   }
