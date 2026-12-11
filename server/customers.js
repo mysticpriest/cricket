@@ -5,6 +5,7 @@ const {snapshot}=require('./crm-appointments');
 const modules=require('./modules');
 const space=require('./client-space');
 const accounts=require('./client-identity');
+const gumroad=require('./gumroad-billing');
 const PLANS={standard:10,business:15,enterprise:35};
 const DAY=86400000,COOKIE='cricket_client_session';
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -28,11 +29,12 @@ function setup(db){
  db.exec("CREATE TABLE IF NOT EXISTS privacy_requests(id TEXT PRIMARY KEY,email TEXT NOT NULL,category TEXT NOT NULL,message TEXT NOT NULL,privacy_version TEXT NOT NULL,created_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',resolved_at TEXT,resolved_by INTEGER REFERENCES platform_admins(id)); CREATE INDEX IF NOT EXISTS idx_privacy_requests_status ON privacy_requests(status,created_at)");
  space.setup(db);
  accounts.setup(db);
+ gumroad.setup(db);
 }
 function cookie(value,secure,clear=false){return COOKIE+'='+value+'; Path=/api/client/; HttpOnly; SameSite=Strict'+(secure?'; Secure':'')+(clear?'; Max-Age=0':'');}
 function token(req){const item=String(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(COOKIE+'='));const value=item?.slice(COOKIE.length+1);return /^[A-Za-z0-9_-]{43}$/.test(value||'')?value:null;}
 function grant(db,id){return db.prepare('SELECT g.id,g.office_id,g.campaign_id,g.label,g.expires_at,g.revoked_at,o.active AS office_active,o.name AS office_name,o.slug AS office_slug FROM client_access_grants g JOIN offices o ON o.id=g.office_id WHERE g.id=?').get(id);}
-function allowed(db,g){return g&&!g.revoked_at&&g.expires_at>Date.now()&&g.office_active===1&&modules.has(db,g.office_id,'clover_crm');}
+function allowed(db,g){return g&&!g.revoked_at&&g.expires_at>Date.now()&&g.office_active===1&&gumroad.entitlement(db,g.office_id)&&modules.has(db,g.office_id,'clover_crm');}
 function clientSession(db,req){const t=token(req);if(!t)fail(401,'Client access required');const s=db.prepare('SELECT grant_id FROM client_access_sessions WHERE token_hash=? AND expires_at>?').get(hash(t),Date.now());const g=s&&grant(db,s.grant_id);if(!allowed(db,g))fail(401,'Client access expired or revoked');return g;}
 function officeAdmin(user){if(!user)fail(401,'Sign in required');if(user.role!=='admin'||!user.office?.id)fail(403,'Office administrator required');return user.office.id;}
 function platform(user){if(!user)fail(401,'Sign in required');if(user.role!=='platform_admin')fail(403,'Platform administrator required');}
