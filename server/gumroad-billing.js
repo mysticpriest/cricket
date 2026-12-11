@@ -4,7 +4,7 @@ const {createHash,randomBytes,createCipheriv,createDecipheriv}=require('node:cry
 const fail=(status,message)=>{throw Object.assign(Error(message),{status});};
 const hash=s=>createHash('sha256').update(s).digest('hex');
 function config(env=process.env){
- const product=String(env.GUMROAD_STANDARD_PRODUCT_ID||'').trim(),raw=String(env.GUMROAD_STANDARD_CHECKOUT_URL||'').trim();
+ const product=String(env.GUMROAD_STANDARD_PRODUCT_ID||'').trim()||'_HKJARfkZ5wl8ujbofd52g==',raw=String(env.GUMROAD_STANDARD_CHECKOUT_URL||'').trim()||'https://sturevski.gumroad.com/l/dgplnh';
  let url;try{url=new URL(raw);}catch{return null;}
  if(product!=='_HKJARfkZ5wl8ujbofd52g=='||url.port||url.protocol!=='https:'||url.hostname!=='sturevski.gumroad.com'||url.pathname!=='/l/dgplnh'||url.username||url.password||url.search||url.hash)return null;
  return {product,url:url.href};
