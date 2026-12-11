@@ -20,6 +20,7 @@ function initialStage(d){if(/meeting\s*(?:scheduled|booked)/i.test(d))return 'Me
 function readRow(r,n){if(!r||typeof r!=='object'||!Number.isInteger(r.row_number)||r.row_number<1||r.row_number>n)fail(400,'Invalid source row number');const v={row_number:r.row_number};for(const [k,max] of Object.entries({company:160,contact:160,phone:50,email:254,website:300,industry:120,job_title:120,region:120,tags:250,notes:2000,disposition:250}))v[k]=str(r[k]??'',max);return v;}
 function route({p,req,res,user,office,db,send,readBody,audit,url}){
  const verb=req.method;
+ if(verb==='GET'&&(p==='/api/crm/lists'||p==='/api/crm/lists/finished'||p.endsWith('/rows'))){const queue=require('./crm-phone-queue');queue.syncFinished(db,office,queue.snapshot(db,office));if(p==='/api/crm/lists/finished'){admin(user);return send(res,200,{name:'Finished',rows:queue.finishedRows(db,office),retentionDays:14});}}
  if(p==='/api/crm/lists'&&verb==='GET')return send(res,200,{lists:summary(db,office),canManage:user.role==='admin'});
  if(p==='/api/crm/lists'&&verb==='POST'){admin(user);return readBody(req).then(b=>{
   const key=id(b?.id),name=str(b.name,150,true),source=str(b.source_name,250,true),c=campaign(db,office,id(b.campaign_id)),n=b.expected_rows,script=str(b.call_script??'',4000);
