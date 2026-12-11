@@ -15,8 +15,8 @@ const fail=(status,message)=>{throw Object.assign(Error(message),{status});};
 const validId=s=>typeof s==='string'&&/^[a-f0-9-]{36}$/i.test(s);
 const validEmail=s=>typeof s==='string'&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 function field(v,max,min=1){if(typeof v!=='string'||v.trim().length<min||v.trim().length>max)fail(400,'Invalid or missing field');return v.trim();}
-const POLICY_VERSION="2026-12-07";
-const TERMS_VERSION="2026-12-08";
+const POLICY_VERSION="2026-12-11";
+const TERMS_VERSION="2026-12-11";
 function setup(db){
  db.exec("CREATE TABLE IF NOT EXISTS client_access_grants(id TEXT PRIMARY KEY,office_id INTEGER NOT NULL REFERENCES offices(id),campaign_id TEXT NOT NULL,label TEXT NOT NULL,secret_hash TEXT NOT NULL UNIQUE,created_by INTEGER NOT NULL REFERENCES users(id),created_at TEXT NOT NULL,expires_at INTEGER NOT NULL,revoked_at TEXT,FOREIGN KEY(office_id,campaign_id) REFERENCES clover_crm_campaigns(office_id,id));"+
  "CREATE INDEX IF NOT EXISTS idx_client_grants_office ON client_access_grants(office_id,campaign_id);"+
