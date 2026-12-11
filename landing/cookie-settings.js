@@ -1,6 +1,6 @@
 'use strict';
 (()=>{
- const COOKIE_VERSION='2026-12-08',TERMS_VERSION='2026-12-08',TTL=180*86400000;
+ const COOKIE_VERSION='2026-12-11',TERMS_VERSION='2026-12-11',TTL=180*86400000;
  const COOKIE_KEY='cricket-cookie-choice-v2',TERMS_KEY='cricket-website-terms-v1',SKIP_COOKIE='cricket-cookie-skip-v2',SKIP_TERMS='cricket-terms-skip-v1';
  const read=(store,key)=>{try{return JSON.parse(window[store].getItem(key));}catch{return null;}};
  const write=(store,key,value)=>{try{window[store].setItem(key,JSON.stringify(value));return true;}catch{return false;}};
