@@ -78,6 +78,15 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   assert.equal((await request(hubSpotlight+'?q=Postgres%20private&type=task','GET',null,bc)).data.total,0);
   assert.equal((await request(hubSpotlight+'?q=%25%25&type=task','GET',null,ac)).data.total,0);
   const ownInbox=await request(hubNotice,'GET',null,ac);assert.equal(ownInbox.status,200,JSON.stringify(ownInbox.data));assert.ok(ownInbox.data.actions.some(x=>x.href==='todo.html'));
+  const onboardingPath='/api/workspace/onboarding';
+  assert.equal((await request(onboardingPath)).status,401);
+  assert.equal((await request(onboardingPath,'GET',null,platform)).status,403);
+  const ob=(await request(onboardingPath,'GET',null,ac)).data.onboarding;assert.equal(ob.revision,0);
+  assert.equal((await request(onboardingPath,'PUT',{revision:0,businessType:'sales',completed:['branding']},ac)).status,200);
+  assert.equal((await request(onboardingPath,'PUT',{revision:0,businessType:'other',completed:[]},ac)).status,409);
+  assert.deepEqual((await request(onboardingPath,'GET',null,bc)).data.onboarding.completed,[]);
+  assert.equal((await request('/api/platform/gumroad-summary','GET',null,ac)).status,403);
+  assert.equal((await request('/api/platform/gumroad-summary','GET',null,platform)).data.active,0);
   const brandPath='/api/workspace/branding',layoutPath='/api/workspace/studio-layout';
   const brandInitial=await request(brandPath,'GET',null,ac);assert.equal(brandInitial.status,200,JSON.stringify(brandInitial.data));assert.equal(brandInitial.data.branding.revision,0);
   const customBrand={revision:0,name:'Synthetic workspace',monogram:'SW',welcome:'Welcome to our test workspace',palette:'ocean',defaultProfile:'focus',recommended:['todo.html','crm.html']};
