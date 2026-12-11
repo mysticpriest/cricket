@@ -230,6 +230,7 @@ CREATE TABLE IF NOT EXISTS platform_audit(
 );
 `);
 customers.setup(db);
+const gumroad=require('./gumroad-billing');gumroad.setup(db);
 identity.setup(db);
 require('./workspace-home').setup(db);
 require('./manual-billing').setup(db);
@@ -348,7 +349,7 @@ function currentUser(req, touch = true) {
       AND (p.user_id IS NULL OR (p.enabled=1 AND u.role='agent')) AND (u.role='platform_admin' OR (o.id IS NOT NULL AND o.active=1))`)
     .get(hash, timestamp, timestamp - EMPLOYEE_SESSION_MS,timestamp - SESSION_IDLE_MS);
   if (row && touch) db.prepare('UPDATE sessions SET last_active_at=? WHERE token_hash=?').run(timestamp, hash);
-  if(!row)return null;const u=publicUser(row);if(Number(row.legacySessions)===1)Object.defineProperty(u,'sessionKey',{value:hash,enumerable:false});return u;
+  if(!row||!gumroad.entitlement(db,row.office_id))return null;const u=publicUser(row);if(Number(row.legacySessions)===1)Object.defineProperty(u,'sessionKey',{value:hash,enumerable:false});return u;
 }
 function currentPlatform(req,touch=true){
   const token=platformCookie(req);
@@ -495,6 +496,27 @@ function processAPI(req, res, url) {
     const revalidate=()=>platform?currentPlatform(req,false):currentUser(req,false);
     return identity.route({p,req,res,user,db,send,readBody,audit,current:tokenHash(raw),revalidate,policy:{idleMs:platform?SESSION_IDLE_MS:user.office.idleMs,rememberAllowed:!platform&&user.office.idleMs===EMPLOYEE_SESSION_MS},clearCookies:[clearCookie(),clearPlatformCookie(),clearOfficeCookie()]});
   }
+  if(p==='/api/register/gumroad/config'&&req.method==='GET')return send(res,200,{enabled:Boolean(gumroad.config()&&process.env.GUMROAD_ACCESS_TOKEN),plan:'standard',priceUsd:10,maxSeats:100});
+  if(p==='/api/register/gumroad/checkout'&&req.method==='POST'){rateLoginNetwork(req);const b=await readBody(req);if(!process.env.GUMROAD_ACCESS_TOKEN)err(503,'Checkout is unavailable');return send(res,200,{url:gumroad.checkout(b?.seats)});}
+  if(p==='/api/register/gumroad/activate'&&req.method==='POST'){
+    rateLoginNetwork(req);const b=await readBody(req);const name=clean(b?.company,80),adminName=employeeName(b?.contact),email=clean(b?.email,254).toLowerCase(),password=b?.password;
+    if(name.length<3||!adminName||!validateEmail(email)||!validatePassword(password)||b?.privacy_ack!=='2026-12-07'||b?.terms_ack!=='2026-12-08')err(400,'Complete the office details, password and agreements');
+    rateCheck(email);const purchase=await gumroad.verify({license:b?.license,email,seats:b?.seats});
+    const key=generateKey(),timestamp=now(),brand=BRAND_DEFAULTS.generic,slug=(name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'cricket')+'-'+crypto.randomBytes(6).toString('hex');
+    const passwordHash=hashPassword(password);db.exec('BEGIN IMMEDIATE');try{
+      if(db.prepare('SELECT office_id FROM gumroad_offices WHERE subscription_id=? OR sale_id=? OR license_hash=?').get(purchase.subscription_id,purchase.sale_id,purchase.license_hash))err(409,'This subscription already belongs to a Cricket office. Contact support for recovery.');
+      if(db.prepare('SELECT id FROM users WHERE email=?').get(email))err(409,'An account with this email already exists. Contact support before creating another office.');
+      const result=db.prepare("INSERT INTO offices(name,slug,office_key_hash,workflow_template,routes_json,active,created_at,brand_tagline,brand_color,brand_logo_url,brand_welcome) VALUES(?,?,?,'starter',?,1,?,?,?,?,?)").run(name,slug,officeHash(key),'[]',timestamp,brand.tagline,brand.color,brand.logoUrl||'',brand.welcome);
+      const officeId=Number(result.lastInsertRowid);modules.ensureOffice(db,officeId);
+      db.prepare('UPDATE office_subscription_settings SET seat_limit=?,updated_at=? WHERE office_id=?').run(purchase.quantity,timestamp,officeId);
+      db.prepare("UPDATE office_modules SET enabled=1,updated_at=? WHERE office_id=? AND module_key='clover_crm'").run(timestamp,officeId);
+      customers.assignPlan(db,officeId,'standard','manual_active');
+      const account=db.prepare('INSERT INTO users(email,display_name,role,password_hash,created_at,theme_color,office_id) VALUES(?,?,?,?,?,?,?)').run(email,adminName,'admin',passwordHash,timestamp,randomThemeColor(),officeId);
+      gumroad.attach(db,officeId,purchase,b.license,email);audit(null,Number(account.lastInsertRowid),'gumroad_office_activated','Verified Gumroad Standard subscription; '+purchase.quantity+' seats');db.exec('COMMIT');
+      loginAttempts.delete(email);return send(res,201,{office:{id:officeId,name,slug},officeKey:key,seats:purchase.quantity});
+    }catch(e){db.exec('ROLLBACK');throw e;}
+  }
+  if(p==='/api/subscription/gumroad'&&req.method==='GET'){requireRole(user,'admin');const r=db.prepare('SELECT seats,verified_at,state FROM gumroad_offices WHERE office_id=?').get(user.office.id);return send(res,200,{provider:r?'gumroad':null,subscription:r?{seats:r.seats,verifiedAt:new Date(Number(r.verified_at)).toISOString(),state:r.state}:null});}
   if(p==='/api/subscription/suites'||/^\/api\/platform\/offices\/\d+\/suites$/.test(p))return suites.route({p,req,res,user,db,send,readBody,onAccessChange:officeId=>connect.disconnectOffice(officeId)});
   // Tenant entitlements are enforced before any module API is invoked.
   if(p==='/api/modules/me'||p==='/api/platform/modules'||
@@ -774,7 +796,7 @@ function processAPI(req, res, url) {
         {'Set-Cookie':[setPlatformCookie(token),clearOfficeCookie(),clearCookie()]});
     }
     const office=db.prepare('SELECT * FROM offices WHERE id=? AND active=1').get(officeId);
-    if(!office)err(401,'Invalid or inactive office key');
+    if(!office||!gumroad.entitlement(db,office.id))err(401,'Invalid or inactive office key or subscription');
     const auth=staffProfiles.authenticate(db,office.id,email,password,data.profileId,verifyPassword);
     if(auth.profiles){loginAttempts.delete(email);return send(res,200,{profileRequired:true,profiles:auth.profiles});}
     const found=auth.found;if(!found)err(401,'Incorrect office or employee credentials');
@@ -1442,8 +1464,9 @@ server.listen(PORT, HOST, () => process.stdout.write(
   `Cricket QC available at ${TLS_ENABLED ? 'https' : 'http'}://${HOST}:${PORT}\n`));
 quo.probe();
 quoHooks.bootstrap(db);
+const gumroadTimer=setInterval(()=>{if(!runtime.isDraining())void gumroad.refresh(db).catch(()=>console.error('Gumroad subscription refresh failed'));},30*60000);gumroadTimer.unref();void gumroad.refresh(db).catch(()=>console.error('Gumroad subscription refresh failed'));
 function finishShutdown(){if(!runtime.isDraining()||!serverClosed||activeHandlers||finishedShutdown)return;finishedShutdown=true;clearTimeout(shutdownTimer);try{db.close();process.exit(0);}catch{console.error('Database close failed during shutdown');process.exit(1);}}
-function shutdown(){if(runtime.isDraining())return;runtime.beginShutdown();console.info('Cricket draining connections');
+function shutdown(){if(runtime.isDraining())return;clearInterval(gumroadTimer);runtime.beginShutdown();console.info('Cricket draining connections');
   shutdownTimer=setTimeout(()=>{console.error('Shutdown deadline exceeded; terminating without retry');server.closeAllConnections?.();process.exit(1);},15000);
   connect.closeAll();server.close(()=>{serverClosed=true;finishShutdown();});server.closeIdleConnections?.();
 }
