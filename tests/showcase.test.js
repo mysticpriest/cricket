@@ -16,8 +16,8 @@ test('Root of GitHub Pages opens the public landing page instead of trying priva
  assert.match(index,/location\.replace\(new URL\('\.\/landing\/', location\.href\)\)/);
  const html=read('landing/index.html');
  assert.doesNotMatch(html,/src="session-guard.js"/);
- for(const price of [10,15,35])assert.match(html,new RegExp('data-price="'+price+'"'));
- assert.match(html,/Online checkout is not enabled/);
+ for(const price of [15,35])assert.match(html,new RegExp('data-price="'+price+'"'));assert.match(html,/<strong>\$10<\/strong><span>USD \/ seat \/ month<\/span>/);
+ assert.match(html,/Standard checkout availability is confirmed on the purchase page/);assert.match(html,/register\.html\?plan=standard/);assert.match(html,/activate\.html/);
 });
 test('Staging deployment keeps database private, secret values out of git, and HTTPS in front',()=>{
  const docker=read('Dockerfile'),compose=read('docker-compose.yml'),caddy=read('deploy/Caddyfile');
