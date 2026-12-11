@@ -11,9 +11,10 @@ function config(env=process.env){
 }
 function checkout(seats,env=process.env){const c=config(env);if(!c)fail(503,'Checkout is not configured');if(!Number.isSafeInteger(seats)||seats<1||seats>100)fail(400,'Choose 1–100 seats');const u=new URL(c.url);u.searchParams.set('wanted','true');u.searchParams.set('monthly','true');u.searchParams.set('quantity',String(seats));return u.href;}
 function validatePurchase(p,{product,email,seats,now=Date.now()}){
- if(!p||p.product_id!==product||String(p.email||'').toLowerCase()!==email.toLowerCase()||p.recurrence!=='monthly'||!p.subscription_id||!p.sale_id||p.is_gift_receiver_purchase||p.refunded!==false||p.chargebacked!==false||p.disputed!==false)fail(422,'Purchase is not eligible for Cricket Standard');
+ if(!p||p.product_id!==product||String(p.email||'').toLowerCase()!==email.toLowerCase()||p.recurrence!=='monthly'||!p.subscription_id||!p.sale_id||p.is_gift_receiver_purchase||p.test===true||p.refunded!==false||p.chargebacked!==false||p.disputed!==false)fail(422,'Purchase is not eligible for Cricket Standard');
  const quantity=Number(p.quantity);if(!Number.isSafeInteger(quantity)||(seats!=null&&quantity!==seats)||quantity<1||quantity>100||(quantity>1&&p.is_multiseat_license!==true)||String(p.currency).toLowerCase()!=='usd'||!Number.isSafeInteger(p.price)||(seats!=null&&p.price<1000*quantity))fail(422,'Purchase does not match the selected seats and price');
- for(const k of ['subscription_ended_at','subscription_cancelled_at','subscription_failed_at'])if(p[k]!=null){const t=Date.parse(p[k]);if(!Number.isFinite(t)||t<=now)fail(422,'Subscription has ended');}
+ // Cancellation may stop renewal while the paid period remains active; ended/failed status controls access.
+ for(const k of ['subscription_ended_at','subscription_failed_at'])if(p[k]!=null){const t=Date.parse(p[k]);if(!Number.isFinite(t)||t<=now)fail(422,'Subscription has ended');}
  return {sale_id:p.sale_id,subscription_id:p.subscription_id,quantity,amount:p.price,currency:'USD'};
 }
 async function verify({license,email,seats,env=process.env,fetcher=fetch}){
