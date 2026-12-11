@@ -1245,7 +1245,7 @@ const PAGE_ROLES = new Map([
 
 // Compatibility gate for existing Electron clients; not device attestation. Existing auth, roles and office permissions still apply.
 function isCricketDesktop(req){return /\bElectron\/\d/i.test(String(req.headers['user-agent']||''));}
-function desktopCallingRoute(p,method){return (p==='/api/crm/flow'||p.startsWith('/api/crm/flow/leads/'))||(p.startsWith('/api/crm/quo/')&&!/^\/api\/crm\/quo\/(?:status|settings(?:\/test)?|webhooks(?:\/test)?)$/.test(p))||(method!=='GET'&&/^\/api\/crm\/leads\/[a-f0-9-]+\/activity$/i.test(p));}
+function desktopCallingRoute(p,method){return (p==='/api/crm/operations/presence'&&method==='POST')||(p==='/api/crm/flow'||p.startsWith('/api/crm/flow/leads/'))||(p.startsWith('/api/crm/quo/')&&!/^\/api\/crm\/quo\/(?:status|settings(?:\/test)?|webhooks(?:\/test)?)$/.test(p))||(method!=='GET'&&/^\/api\/crm\/leads\/[a-f0-9-]+\/activity$/i.test(p));}
 function denyWorkspaceAccess(req, res, decoded) {
   if (PUBLIC_FILES.has(decoded)) return false;
   const user = currentUser(req)||currentPlatform(req);
