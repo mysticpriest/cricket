@@ -43,5 +43,8 @@ function classify(s,phone){
  if(next>s.now)return result('cooldown',4,next,count,today,last);
  return result('retry',1,next,count,today,last);
 }
-function compare(a,b){return a.rank-b.rank||(a.rank===1?(Date.parse(a.queue_available_at)||0)-(Date.parse(b.queue_available_at)||0)||a.queue_attempts-b.queue_attempts||a.last-b.last:a.rank===2?a.last-b.last:a.rank===4?(Date.parse(a.queue_available_at)||0)-(Date.parse(b.queue_available_at)||0):0);}
+// Priority bands remain absolute: fresh > eligible retry > same-day retry.
+ // Within a band, fewer attempts win first, then longer waiting time.
+ function compare(a,b){const at=r=>Date.parse(r.queue_available_at)||0;return a.rank-b.rank||(a.rank===1||a.rank===2?a.queue_attempts-b.queue_attempts||at(a)-at(b)||a.last-b.last:a.rank===4?at(a)-at(b)||a.queue_attempts-b.queue_attempts:0);}
+
 module.exports={DAY,RESERVATION,ACTIVE,RESET_HOLD,SAME_DAY_GAP,MAX_ATTEMPTS,hash,normalize,setup,record,recordDial,suppress,preserveOptOuts,snapshot,classify,compare};
