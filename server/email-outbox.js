@@ -1,0 +1,18 @@
+'use strict';
+// Transactional mail only. Disabled unless the operator has explicitly configured a verified sender.
+const {randomUUID}=require('node:crypto');
+const config=(env=process.env)=>{const key=String(env.RESEND_API_KEY||'').trim(),from=String(env.CRICKET_EMAIL_FROM||'').trim();return env.CRICKET_EMAIL_ENABLED==='true'&&key&&/^[A-Za-z0-9._%+-]+@(?:[a-z0-9-]+\.)*getcricketapp\.online$/i.test(from)?{key,from}:null;};
+function setup(db){db.exec("CREATE TABLE IF NOT EXISTS cricket_email_outbox(id TEXT PRIMARY KEY,office_id INTEGER NOT NULL REFERENCES offices(id) ON DELETE CASCADE,event_key TEXT NOT NULL UNIQUE,recipient TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN ('queued','sent','failed')),attempts INTEGER NOT NULL DEFAULT 0,created_at BIGINT NOT NULL,next_at BIGINT NOT NULL,provider_id TEXT NOT NULL DEFAULT '')");}
+function queueWelcome(db,office,email,env=process.env,now=Date.now()){if(!config(env))return false;if(typeof email!=='string'||email.length>254||!/^\S+@\S+\.\S+$/.test(email))return false;return Boolean(db.prepare("INSERT OR IGNORE INTO cricket_email_outbox(id,office_id,event_key,recipient,status,attempts,created_at,next_at) VALUES(?,?,?,?,'queued',0,?,?)").run(randomUUID(),office,'welcome:'+office,email,now,now).changes);}
+function summary(db,env=process.env){const rows=db.prepare('SELECT status,COUNT(*) AS n FROM cricket_email_outbox GROUP BY status').all();const counts={queued:0,sent:0,failed:0};for(const r of rows)if(Object.hasOwn(counts,r.status))counts[r.status]=Number(r.n);return {enabled:!!config(env),...counts};}
+let running=false;
+async function drain(db,env=process.env,fetcher=fetch,now=Date.now()){
+ const c=config(env);if(!c||running)return;running=true;
+ try{const rows=db.prepare("SELECT id,recipient,attempts,created_at FROM cricket_email_outbox WHERE status='queued' AND next_at<=? ORDER BY next_at LIMIT 10").all(now);
+ for(const r of rows){if(now-Number(r.created_at)>20*3600000||Number(r.attempts)>=5){db.prepare("UPDATE cricket_email_outbox SET status='failed' WHERE id=? AND status='queued'").run(r.id);continue;}
+ const attempt=Number(r.attempts)+1;const lock=db.prepare("UPDATE cricket_email_outbox SET attempts=?,next_at=? WHERE id=? AND status='queued' AND attempts=? AND next_at<=?").run(attempt,now+Math.min(60*60000,attempt*5*60000),r.id,r.attempts,now);if(!lock.changes)continue;
+ try{const response=await fetcher('https://api.resend.com/emails',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:'Bearer '+c.key,'Content-Type':'application/json','Idempotency-Key':'cricket-welcome/'+r.id},body:JSON.stringify({from:'Cricket <'+c.from+'>',to:[r.recipient],subject:'Your Cricket office is activated',text:'Welcome to Cricket! Your office has been activated. Sign in at https://app.getcricketapp.online/office.html?next=onboarding.html using the Office Key you saved during registration. Never share your password, Office Key or license. Need help? https://app.getcricketapp.online/privacy-request.html'})});if(response.ok){const data=await response.json();if(typeof data.id!=='string'||!data.id)throw Error('Invalid response');db.prepare("UPDATE cricket_email_outbox SET status='sent',provider_id=? WHERE id=? AND status='queued'").run(data.id.slice(0,128),r.id);}else if(response.status>=400&&response.status<500&&![408,409,429].includes(response.status))db.prepare("UPDATE cricket_email_outbox SET status='failed' WHERE id=? AND status='queued'").run(r.id);}catch{/* Retry only within the bounded provider idempotency window. No secret or recipient is logged. */}
+ }
+ }finally{running=false;}
+}
+module.exports={config,setup,queueWelcome,summary,drain};
