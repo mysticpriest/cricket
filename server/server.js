@@ -483,6 +483,7 @@ function sendXlsx(res, filename, sheets) {
 }
 
 async function processAPI(req, res, url) {
+  if(url.pathname==='/api/public/careers/clover-sdr')return require('./career-applications').route({req,res,send,readBody});
   requireOrigin(req);
   const p = url.pathname;
   if (p === '/api/health' && req.method === 'GET') return send(res,200,{ok:true,mode:SECURE?'production':'development'});
