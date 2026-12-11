@@ -7,6 +7,7 @@ const META=Object.freeze({
  'spotlight.html':['Workspace','dashboard','Find authorized records and applications.'],
  'notifications.html':['Workspace','chat','Unread notices and outstanding actions.'],
  'automate.html':['Administration','workflow','Build and run reusable task automations.'],
+ 'onboarding.html':['Administration','settings','Complete your office setup checklist.'],
  'organization-studio.html':['Administration','settings','Customize workspace appearance and recommended applications.'],
  'identity.html':['Administration','shield','Manage your password and sign-in sessions.'],
  'lists.html':['Office','table','Create workbooks, calculate and import data.'],
