@@ -66,6 +66,14 @@
     },
     "dmg": {
       "sign": false
-    }
+    },
+    "protocols": [
+      {
+        "name": "Cricket CRM",
+        "schemes": [
+          "cricket"
+        ]
+      }
+    ]
   }
 }
