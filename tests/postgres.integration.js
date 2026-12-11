@@ -11,7 +11,7 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
  let child,log='';
  async function start(){child=spawn(process.execPath,['server/server.js'],{env,stdio:['ignore','ignore','pipe']});child.stderr.on('data',d=>log+=d);for(let i=0;i<200;i++){if(child.exitCode!==null)throw Error('Startup failed: '+log);try{if((await fetch(base+'/api/health')).ok)return;}catch{}await new Promise(r=>setTimeout(r,100));}throw Error('Startup timeout: '+log);}
  async function stop(){if(child&&child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;}}
- async function request(path,method='GET',body,cookie){const r=await fetch(base+path,{method,headers:{...(cookie?{Cookie:cookie}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]};}
+ async function request(path,method='GET',body,cookie,desktop=false){const r=await fetch(base+path,{method,headers:{...(desktop?{'User-Agent':'Cricket test Electron/45.6.0'}:{}),...(cookie?{Cookie:cookie}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]};}
  async function login(key,email,password){const r=await request('/api/auth/login','POST',{officeKey:key,email,password});assert.equal(r.status,200,JSON.stringify(r.data));return r.cookie;}
  async function office(admin,name,email){const r=await request('/api/platform/offices','POST',{name,adminName:'CRM Admin',adminEmail:email,adminPassword:'office-test-password',routes:[{name:'Sales',instructions:'Example outreach'}]},admin);assert.equal(r.status,201,JSON.stringify(r.data));return r.data;}
  try{
@@ -172,7 +172,13 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   const client=await request('/api/crm/clients','POST',{name:'Client A'},ac);assert.equal(client.status,201,JSON.stringify(client.data));
   const campaign=await request('/api/crm/campaigns','POST',{client_id:client.data.client.id,name:'Campaign',monthly_target:20},ac);assert.equal(campaign.status,201,JSON.stringify(campaign.data));
   const lead=await request('/api/crm/leads','POST',{company:'Example prospect',stage:'New',campaign_id:campaign.data.campaign.id},ac);assert.equal(lead.status,201,JSON.stringify(lead.data));
-  const act=await request('/api/crm/leads/'+lead.data.lead.id+'/activity','POST',{channel:'call',outcome:'Conversation',duration_seconds:60},ac);assert.equal(act.status,201,JSON.stringify(act.data));
+  const activityPath='/api/crm/leads/'+lead.data.lead.id+'/activity',activityBody={channel:'call',outcome:'Conversation',duration_seconds:60};
+  assert.equal((await request(activityPath,'POST',activityBody,ac)).status,403,'Browser must not log calls');
+  assert.equal((await request('/api/crm/flow','GET',null,ac)).status,403,'Browser must not use Flow');
+  assert.equal((await request('/api/crm/quo/pending','GET',null,ac)).status,403,'Browser must not access pending calls');
+  assert.equal((await request('/api/crm/operations/presence','POST',{},ac)).status,403,'Browser must not publish calling presence');
+  const webFlow=await fetch(base+'/flow.html',{headers:{Cookie:ac},redirect:'manual'});assert.equal(webFlow.status,302);assert.equal(webFlow.headers.get('location'),'/crm.html?launch=1');
+  const act=await request(activityPath,'POST',activityBody,ac,true);assert.equal(act.status,201,JSON.stringify(act.data));
   const report=await request('/api/crm/report','GET',null,ac);assert.equal(report.status,200,JSON.stringify(report.data));assert.equal(report.data.totals.outbound_calls,1);
   assert.equal((await request('/api/crm/leads/'+lead.data.lead.id,'GET',null,bc)).status,404);
   assert.equal((await request('/api/crm/leads','GET',null,bc)).data.leads.length,0);
