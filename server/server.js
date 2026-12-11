@@ -503,6 +503,7 @@ function processAPI(req, res, url) {
   if(p.startsWith('/api/lists/'))return lists.route({p,req,res,user,db,send,readBody,sendXlsx});
   if(p==='/api/platform/quo')return quo.platformRoute({req,res,user,db,send,readBody});
   if(p.startsWith('/api/crm/client-access'))return customers.route({p,req,res,url,user,db,send,readBody,secure:COOKIE_SECURE,audit});
+  if(p.startsWith('/api/crm/')&&!isCricketDesktop(req)&&desktopCallingRoute(p,req.method))return send(res,403,{error:'Calling is available in Cricket Desktop only. Open the desktop application.'});
   if(p.startsWith('/api/crm/'))return crm.route({p,req,res,url,user,db,send,readBody,audit});
   if(p.startsWith('/api/connect/'))
     return connect.route({p,req,res,user,db,send,readBody,
@@ -1242,6 +1243,9 @@ const PAGE_ROLES = new Map([
   ['/universal-tools.css', ['agent','qc','admin']]
 ]);
 
+// Compatibility gate for existing Electron clients; not device attestation. Existing auth, roles and office permissions still apply.
+function isCricketDesktop(req){return /\bElectron\/\d/i.test(String(req.headers['user-agent']||''));}
+function desktopCallingRoute(p,method){return (p==='/api/crm/flow'||p.startsWith('/api/crm/flow/leads/'))||(p.startsWith('/api/crm/quo/')&&!/^\/api\/crm\/quo\/(?:status|settings(?:\/test)?|webhooks(?:\/test)?)$/.test(p))||(method!=='GET'&&/^\/api\/crm\/leads\/[a-f0-9-]+\/activity$/i.test(p));}
 function denyWorkspaceAccess(req, res, decoded) {
   if (PUBLIC_FILES.has(decoded)) return false;
   const user = currentUser(req)||currentPlatform(req);
@@ -1254,6 +1258,7 @@ function denyWorkspaceAccess(req, res, decoded) {
     } else send(res, 401, { error: 'Sign in required' });
     return true;
   }
+  if(!isCricketDesktop(req)&&['/flow.html','/flow.js'].includes(decoded)){if(isPage){res.writeHead(302,{Location:'/crm.html?launch=1','Cache-Control':'no-store'});res.end();}else send(res,403,{error:'Cricket Desktop required'});return true;}
   const roles = PAGE_ROLES.get(decoded);
   if (['/inbound.html','/inbound.js','/inbound.css','/qc-bridge.js','/outbound.html'].includes(decoded) &&
       user.office?.workflowTemplate!=='neutrauma') {
