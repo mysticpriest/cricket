@@ -496,7 +496,7 @@ async function processAPI(req, res, url) {
     const revalidate=()=>platform?currentPlatform(req,false):currentUser(req,false);
     return identity.route({p,req,res,user,db,send,readBody,audit,current:tokenHash(raw),revalidate,policy:{idleMs:platform?SESSION_IDLE_MS:user.office.idleMs,rememberAllowed:!platform&&user.office.idleMs===EMPLOYEE_SESSION_MS},clearCookies:[clearCookie(),clearPlatformCookie(),clearOfficeCookie()]});
   }
-  if(p==='/api/register/gumroad/config'&&req.method==='GET'){const missing=[];for(const key of ['GUMROAD_ACCESS_TOKEN','GUMROAD_STANDARD_PRODUCT_ID','GUMROAD_STANDARD_CHECKOUT_URL'])if(!String(process.env[key]||'').trim())missing.push(key);const enabled=!missing.length&&Boolean(gumroad.config());return send(res,200,{enabled,plan:'standard',priceUsd:10,maxSeats:100,reason:enabled?null:missing.length?'missing_configuration':'invalid_product_configuration'});}
+  if(p==='/api/register/gumroad/config'&&req.method==='GET'){const hasToken=Boolean(String(process.env.GUMROAD_ACCESS_TOKEN||'').trim());const enabled=hasToken&&Boolean(gumroad.config());return send(res,200,{enabled,plan:'standard',priceUsd:10,maxSeats:100,reason:enabled?null:!hasToken?'missing_configuration':'invalid_product_configuration'});}
   if(p==='/api/register/gumroad/checkout'&&req.method==='POST'){rateLoginNetwork(req);const b=await readBody(req);if(!process.env.GUMROAD_ACCESS_TOKEN)err(503,'Checkout is unavailable');return send(res,200,{url:gumroad.checkout(b?.seats)});}
   if(p==='/api/register/gumroad/activate'&&req.method==='POST'){
     rateLoginNetwork(req);const b=await readBody(req);const name=clean(b?.company,80),adminName=employeeName(b?.contact),email=clean(b?.email,254).toLowerCase(),password=b?.password;
