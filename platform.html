@@ -6,7 +6,7 @@
 
 <link rel="stylesheet" href="fluent.css"><link rel="stylesheet" href="suite-console.css">
 <script defer src="fluent-shell.js"></script>
-</head><body>
+<script defer src="platform-subscriptions.js"></script></head><body>
 <header class="platform-bar"><a class="logo" href="platform.html"><span class="logo-mark">C</span>cricket<span class="logo-period">.</span></a><span class="pill">PLATFORM ADMIN</span><a class="button button-outline small-button" href="diagnostics.html">System health</a><a class="button button-outline small-button" href="identity.html">Account security</a><button id="platformLogout" class="button button-outline small-button" type="button">Sign out</button></header>
 <main class="platform-content">
   <div class="platform-header">
@@ -23,7 +23,7 @@
     <article class="platform-overview-stat"><span>Staff accounts</span><strong id="platformStaffTotal">—</strong><small>Across all clients</small></article>
     <article class="platform-overview-stat"><span>Documented cases</span><strong id="platformCasesTotal">—</strong><small>Aggregate count only</small></article>
   </section>
-  <section class="platform-grid">
+  <section class="platform-card" aria-labelledby="paid-title"><div class="platform-card-heading"><h2 id="paid-title">Gumroad subscriptions</h2><p>Verified subscriptions and licensed capacity. Estimated recurring value is not actual collected revenue.</p></div><div class="platform-overview" id="paid-summary"></div><div id="paid-offices" class="platform-list"></div><p id="paid-status" role="status"></p><button class="button button-outline small-button" id="paid-refresh" type="button">Refresh subscriptions</button></section><section class="platform-grid">
     <div class="platform-card">
       <div class="platform-card-heading"><h2>Create a client workspace</h2><p>Provision an organization, invite its first administrator, and configure the starting workflows.</p>
       <button id="platformLoadDemo" class="platform-demo-template" type="button">Use starter office template <span aria-hidden="true">→</span></button>
