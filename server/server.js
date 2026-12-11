@@ -67,6 +67,7 @@ const REVIEWS = new Set(['approved', 'coaching', 'flagged']);
 const FILE_TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
 const loginAttempts = new Map();
 const officeAttempts = new Map();
+const loginNetworkAttempts = new Map();
 const PLATFORM_OFFICE_KEY=process.env.CRICKET_PLATFORM_OFFICE_KEY||'';
 if(PLATFORM_OFFICE_KEY&&!validKey(PLATFORM_OFFICE_KEY))
   throw Error('CRICKET_PLATFORM_OFFICE_KEY must be a high-entropy key of at least 16 characters');
@@ -294,13 +295,16 @@ function send(res, status, data, extra = {}) {
 }
 function readBody(req,limit=32768) {
   return new Promise((resolve, reject) => {
-    let size = 0; const chunks = [];
+    let size = 0, rejected=false; const chunks = [];
     req.on('data', chunk => {
+      if(rejected)return;
       size += chunk.length;
-      if (size > limit) { reject(Object.assign(new Error('Request too large'), { status: 413 })); req.destroy(); return; }
+      if (size > limit) { rejected=true;chunks.length=0; reject(Object.assign(new Error('Request too large'), { status: 413 })); return; }
       chunks.push(chunk);
     });
+    req.on('aborted',()=>reject(Object.assign(new Error('Request aborted'),{status:400})));
     req.on('end', () => {
+      if(rejected)return;
       try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); }
       catch (_) { reject(Object.assign(new Error('Invalid JSON'), { status: 400 })); }
     });
@@ -403,6 +407,17 @@ function rateOffice(req){
   if(nowMs-entry.start>15*60*1000){entry.count=0;entry.start=nowMs;}
   if(entry.count>=30)err(429,'Too many office key attempts. Try again later.');
   entry.count++;officeAttempts.set(ip,entry);
+}
+function rateLoginNetwork(req){
+  const ip=req.socket.remoteAddress||'unknown',time=Date.now();
+  // Do not trust arbitrary forwarded IP headers. Limit the direct peer conservatively.
+  if(!loginNetworkAttempts.has(ip))pruneAttempts(loginNetworkAttempts,time);
+  let entry=loginNetworkAttempts.get(ip)||{n:0,start:time};
+  if(time-entry.start>15*60000)entry={n:0,start:time};
+  // Shared reverse proxies can represent many legitimate users.
+  const max=process.env.RENDER==='true'?600:120;
+  if(entry.n>=max)err(429,'Too many login attempts. Try again later.');
+  entry.n++;loginNetworkAttempts.set(ip,entry);
 }
 function rateCheck(email) {
   const key = email.toLowerCase(); const time = Date.now();
@@ -726,6 +741,7 @@ function processAPI(req, res, url) {
   }
   if (p === '/api/auth/login' && req.method === 'POST') return readBody(req).then(data => {
     const email=clean(data.email,254).toLowerCase(),password=data.password;
+    rateLoginNetwork(req);
     rateCheck(email);
     const selection=selectedOffice(req);
     const explicit=findOfficeByKey(db,data.officeKey);
@@ -1418,6 +1434,10 @@ const tlsOptions = TLS_ENABLED ? {
 const server = TLS_ENABLED
   ? https.createServer(tlsOptions, requestHandler)
   : http.createServer(requestHandler);
+// Bound incomplete requests and idle sockets; long-lived SSE responses are unaffected.
+server.headersTimeout=15000;
+server.requestTimeout=120000;
+server.keepAliveTimeout=5000;
 server.listen(PORT, HOST, () => process.stdout.write(
   `Cricket QC available at ${TLS_ENABLED ? 'https' : 'http'}://${HOST}:${PORT}\n`));
 quo.probe();
