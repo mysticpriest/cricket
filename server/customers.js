@@ -117,7 +117,7 @@ async function route({p,req,res,url,user,db,send,readBody,secure,audit}){
   rate('privacy',40,3600000);const b=await readBody(req);if(b?.website)return send(res,202,{ok:true,reference:randomUUID()});
   if(b?.privacy_ack!==POLICY_VERSION)fail(400,'Read and acknowledge the current privacy notice');
   const email=field(b?.email,254).toLowerCase(),category=b?.category,message=field(b?.message,2000);
-  if(!validEmail(email)||!['access','correction','deletion','restriction','portability','withdrawal','accessibility','billing','copyright','other'].includes(category))fail(400,'Enter a valid email and request type');
+  if(!validEmail(email)||!['access','correction','deletion','restriction','portability','withdrawal','accessibility','billing','copyright','technical','feature','integration','onboarding','other'].includes(category))fail(400,'Enter a valid email and request type');
   const id=randomUUID();db.prepare("INSERT INTO privacy_requests(id,email,category,message,privacy_version,created_at,status) VALUES(?,?,?,?,?,?,'pending')").run(id,email,category,message,POLICY_VERSION,stamp());return send(res,202,{ok:true,reference:id});
  }
  if(p==='/api/platform/privacy-requests'&&verb==='GET'){platform(user);return send(res,200,{requests:db.prepare("SELECT id,email,category,message,privacy_version,created_at,status,resolved_at FROM privacy_requests ORDER BY CASE WHEN status='pending' THEN 0 ELSE 1 END,created_at DESC LIMIT 200").all()});}
