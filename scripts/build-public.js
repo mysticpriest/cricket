@@ -12,7 +12,7 @@ fs.mkdirSync(path.join(dest,'portal'),{recursive:true});fs.writeFileSync(path.jo
 for(const d of ['demo','crm-demo']){const target=path.join(dest,d);fs.mkdirSync(target,{recursive:true});fs.copyFileSync(path.join(root,d,'index.html'),path.join(target,'index.html'));}
 
 // Public-only discoverability and navigation validation; never crawl private application routes.
-const origin='https://getcricketapp.online',marketing=fs.readdirSync(path.join(dest,'landing')).filter(n=>/^(?:index|product-[a-z-]+)\.html$/.test(n)).sort();
+const origin='https://getcricketapp.online',marketing=fs.readdirSync(path.join(dest,'landing')).filter(n=>/^(?:index|careers|product-[a-z-]+)\.html$/.test(n)).sort();
 const policyPages=['legal.html','terms.html','privacy.html','refund.html','cookies.html','accessibility.html','business.html'];
 const canonical=(name)=>origin+(name==='index.html'?'/landing/':'/landing/'+name);
 const attr=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
