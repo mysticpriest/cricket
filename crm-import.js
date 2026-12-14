@@ -40,5 +40,18 @@
   }}));
   check(sheets.length,'No readable worksheets');return {sheets};
  }
- window.CricketImport={workbook,csv};
+ function quality(rows){
+  const phones=new Set(),emails=new Set(),totals={rows:rows.length,missingCompany:0,missingPhone:0,repeated:0,restricted:0};
+  for(const r of rows){
+   let p=String(r.phone||'').replace(/\D/g,'');if(p.length===11&&p[0]==='1')p=p.slice(1);if(p.length<7)p='';
+   let e=String(r.email||'').trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))e='';
+   if(!String(r.company||'').trim())totals.missingCompany++;
+   if(!String(r.phone||'').trim())totals.missingPhone++;
+   if((p&&phones.has(p))||(e&&emails.has(e)))totals.repeated++;
+   if(p)phones.add(p);if(e)emails.add(e);
+   if(/\b(?:do\s*not\s*(?:call|contact)|dnc|opt[\s-]*out|unsubscribe)\b/i.test(String(r.disposition||'')))totals.restricted++;
+  }
+  return totals;
+ }
+ window.CricketImport={workbook,csv,quality};
 })();
