@@ -147,7 +147,7 @@ ipcMain.handle('desktop:action',async(e,action,value)=>{if(!trusted(e))throw Err
  case 'release-page':await shell.openExternal(updates.RELEASE_PAGE);break;
  case 'float-panel':if(!profile||editing||transferBusy||!workspace.PANELS.includes(value))break;if(floatingWindows.has(value)){dock(value);break;}if(value==='research'&&!researchURL){setStatus('Open a prospect BBB page before floating the research panel.');break;}if(value!=='cricket')config.visible[value]=true;floatPanel(value,config.floating[value]);persist();layout();break;
  case 'dock-all':dockAll();config.floating={};persist();layout();break;
- case 'home':case 'crm':case 'flow':case 'shifts':await navigate(action);break;
+ case 'home':case 'crm':case 'flow':case 'shifts':case 'callops':await navigate(action);break;
  case 'navigate':await navigate(value);break;
  case 'toggle':config.visible.quo=!config.visible.quo;if(config.visible.quo&&config.floating.quo)floatPanel('quo',config.floating.quo);persist();layout();break;
  case 'toggle-research':config.visible.research=!config.visible.research;if(config.visible.research&&researchURL&&config.floating.research)floatPanel('research',config.floating.research);persist();layout();break;
