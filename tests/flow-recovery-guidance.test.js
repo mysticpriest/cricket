@@ -1,0 +1,6 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const source=fs.readFileSync(path.join(__dirname,'../flow.js'),'utf8').split('const $=id=>document.getElementById(id)')[0];
+const model=vm.runInNewContext(source+'\nflowCallView;');
+test('recovery guidance never infers completion from elapsed time',()=>{const s={launched:true,launchedAt:80000,lastSignalAt:99000,providerState:'prepared',providerSince:80000};assert.match(model.guidance(s,100000)[0],/No call confirmed/);assert.equal(model.documentation(s,'Conversation',false,'',false).enabled,false);assert.match(model.guidance({...s,lastSignalAt:60000},100000)[0],/attention/);assert.equal(model.guidance({...s,verified:{duration_seconds:12}},100000),null);});
+test('documentation requires verification, outcome and callback date',()=>{const s={verified:{id:'test'}};assert.equal(model.documentation(s,'',false,'',false).enabled,false);assert.equal(model.documentation(s,'Conversation',true,'',false).enabled,false);assert.equal(model.documentation(s,'Do not contact',true,'2026-12-20',false).enabled,false);assert.equal(model.documentation(s,'Conversation',true,'2026-12-20',false).enabled,true);assert.equal(model.documentation(s,'Conversation',false,'',true).enabled,false);});
