@@ -39,3 +39,32 @@ test('pool assigns one line per shift, excludes other workers, and reassigns aft
  assert.equal(pool.set(db,1,admin,key,numbers,{enabled:false}).enabled,false);
  db.close();
 });
+
+test('five distinct authorized Quo users share one number with isolated calls and destination locks',async()=>{
+ const {db,admin}=fixture(),hooks=require('../server/crm-quo-webhooks'),queue=require('../server/crm-phone-queue'),{randomUUID}=require('node:crypto');
+ db.exec("INSERT INTO users VALUES(6,1,'Agent D','agent'),(7,1,'Agent E','agent'),(8,1,'Agent F','agent');");
+ const numbers=[{id:'PNshared',name:'Shared sales',number:'+13125550100',users:Array.from({length:5},(_,i)=>({id:'USslot'+i,email:'slot'+i+'@example.test'}))}];
+ const pairs=numbers[0].users.map(u=>({id:'PNshared',userId:u.id})),body={enabled:true,mode:'shared',provider_authorized:true,pairs};
+ assert.throws(()=>pool.set(db,1,admin,key,numbers,{...body,mode:'exclusive'}),e=>e.status===400);
+ assert.throws(()=>pool.set(db,1,admin,key,numbers,{...body,pairs:[pairs[0],pairs[0]]}),e=>e.status===400);
+ pool.set(db,1,admin,key,numbers,body);
+ const workers=['Leon','Stefan','Lazar','Gemo','Sead'],ids=[2,3,4,6,7],agents=ids.map(id=>({id,role:'agent'})),slots=[],attempts=[];
+ const req=async(path,method='GET',body={})=>{const url=new URL('http://localhost/api/crm/'+path);return crm.route({p:url.pathname,url,req:{method},res:{},user:{...admin,office:{id:1}},db,send:(_,status,data)=>data,readBody:async()=>body,audit:()=>{}});};
+ for(let i=0;i<5;i++){
+  shifts.start(db,1,ids[i],workers[i]);const line=pool.claim(db,1,agents[i],key,numbers);slots.push(line);
+  const lead=(await req('leads','POST',{company:'Test '+i,stage:'New',phone:'+1312555020'+i})).lead;
+  const phone='+1312555020'+i;
+  const a=hooks.prepare(db,1,lead.id,ids[i],line,phone,key,true,false,'',()=>pool.assertCurrent(db,1,agents[i],key,line,numbers));attempts.push({lead:lead.id,phone,...a});
+ }
+ assert.equal(new Set(slots.map(x=>x.id)).size,1);assert.equal(new Set(slots.map(x=>x.userId)).size,5);
+ assert.equal(pool.status(db,1).leases.length,5);
+ assert.throws(()=>hooks.prepare(db,1,attempts[0].lead,ids[1],slots[1],attempts[0].phone,key,true),e=>e.status===409);
+ const webhook={office_id:1,org_id:'ORreal',key_hash:queue.hash(key)},stamp=new Date().toISOString();
+ for(let i=0;i<5;i++){const a=attempts[i];hooks.applyEvent(db,webhook,{apiVersion:'2026-03-30',type:'call.answered',createdAt:stamp,data:{resource:{id:'ACslot'+i,direction:'outgoing',createdAt:stamp,updatedAt:stamp},context:{orgId:'ORreal',phoneNumberId:'PNshared',userId:slots[i].userId,participants:{resolution:'available',external:[a.phone]}}}});}
+ for(let i=0;i<5;i++)assert.equal(hooks.signal(db,1,attempts[i].lead,ids[i],attempts[i].attempt_id,key).state,'connected');
+ for(let i=0;i<5;i++){const a=attempts[i];hooks.applyEvent(db,webhook,{apiVersion:'2026-03-30',type:'call.completed',createdAt:stamp,data:{resource:{id:'ACslot'+i,direction:'outgoing',createdAt:stamp,updatedAt:stamp,duration:20+i,status:'answered'},context:{orgId:'ORreal',phoneNumberId:'PNshared',userId:slots[i].userId,participants:{resolution:'available',external:[a.phone]}}}});assert.equal(hooks.completed(db,1,a.lead,ids[i],slots[i],a.phone,key)[0].id,'ACslot'+i);}
+ // Ending one shift must not remove the other four leases on that same line.
+ shifts.end(db,1,ids[0]);const replacement={id:8,role:'agent'};shifts.start(db,1,8,'Leon');assert.equal(pool.claim(db,1,replacement,key,numbers).userId,slots[0].userId);assert.equal(pool.status(db,1).leases.length,5);
+ assert.equal(pool.current(db,1,agents[1],key,numbers).userId,slots[1].userId);
+ db.close();
+});
