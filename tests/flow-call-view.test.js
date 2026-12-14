@@ -1,0 +1,8 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const source=fs.readFileSync(path.resolve(__dirname,'../flow.js'),'utf8');
+const boundary=source.indexOf('const $=id=>');assert.ok(boundary>0);
+const model=vm.runInNewContext(source.slice(0,boundary)+'\nflowCallView');
+test('handoff timer never claims a connection without a confirmed signal',()=>{const s={launched:true,launchedAt:1000};assert.equal(model.view(s,8000).stage,'awaiting');assert.equal(model.view(s,17000).stage,'stale');model.signal(s,'ringing',18000);assert.equal(model.view(s,20000).stage,'ringing');model.signal(s,'connected',21000);model.signal(s,'connected',25000);assert.equal(model.view(s,26000).elapsed,5);assert.equal(model.view(s,41000).stage,'stale');});
+test('verified duration takes precedence over estimated timers',()=>{assert.equal(model.view({launched:true,verified:{duration_seconds:37}},900000).elapsed,37);assert.equal(model.view({logged:true,verified:{duration_seconds:37}},900000).stage,'saved');assert.equal(model.view({paused:true},900000).stage,'paused');});
+test('disposition keyboard shortcuts are restricted to trusted non-editing keystrokes',()=>{const e={isTrusted:true,altKey:true,key:'1',target:{closest:()=>null}};assert.equal(model.shortcut(e),'No answer');assert.equal(model.shortcut({...e,key:'9'}),'Wrong number');assert.equal(model.shortcut({...e,isTrusted:false}),null);assert.equal(model.shortcut({...e,repeat:true}),null);assert.equal(model.shortcut({...e,target:{closest:()=>({})}}),null);assert.equal(model.shortcut({...e,ctrlKey:true}),null);});

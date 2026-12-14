@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),{DatabaseSy
 test('spreadsheet lists preserve dispositions, deduplicate, protect DNC and stay tenant scoped',async()=>{
  const db=new DatabaseSync(':memory:');db.exec("PRAGMA foreign_keys=ON; CREATE TABLE offices(id INTEGER PRIMARY KEY); CREATE TABLE users(id INTEGER PRIMARY KEY,office_id INTEGER,display_name TEXT); INSERT INTO offices VALUES(1),(2); INSERT INTO users VALUES(1,1,'Admin'),(2,2,'Other'),(3,1,'Agent');");crm.setup(db);crm.setup(db);
  const a={id:1,role:'admin',office:{id:1}},b={id:2,role:'admin',office:{id:2}},agent={id:3,role:'agent',office:{id:1}};
- const req=async(user,path,method='GET',body={})=>crm.route({p:'/api/crm/'+path,req:{method},res:{},user,db,send:(_,status,data)=>({status,...data}),readBody:async()=>body,audit:()=>{}});
+ const req=async(user,path,method='GET',body={})=>{const url=new URL('http://localhost/api/crm/'+path);return crm.route({p:url.pathname,url,req:{method},res:{},user,db,send:(_,status,data)=>({status,...data}),readBody:async()=>body,audit:()=>{}});};
  const c=(await req(a,'clients','POST',{name:'Client'})).client,k=(await req(a,'campaigns','POST',{client_id:c.id,name:'Campaign',monthly_target:20})).campaign;
  const id=require('node:crypto').randomUUID(),payload={id,name:'Import',source_name:'test.xlsx',campaign_id:k.id,expected_rows:4};
  await assert.rejects(()=>req(agent,'lists','POST',payload),e=>e.status===403);
@@ -14,6 +14,12 @@ test('spreadsheet lists preserve dispositions, deduplicate, protect DNC and stay
  const replay=await req(a,'lists/'+id+'/rows','POST',{rows});assert.equal(replay.list.records,2);
  const detail=await req(agent,'lists/'+id+'/rows');assert.equal(detail.rows[0].source_disposition,'Voicemail');assert.equal(detail.rows[0].do_not_contact,1);assert.equal(detail.rows[1].stage,'Meeting booked');
  assert.equal((await req(a,'lists/'+id+'/metrics')).metrics.dials,0);
+ assert.equal((await req(a,'lists/'+id+'/rows?contact=blocked')).rows.length,1);
+ assert.equal((await req(a,'lists/'+id+'/rows?stage=Meeting%20booked&contact=allowed')).rows[0].company,'Other');
+ assert.equal((await req(a,'lists/'+id+'/rows?phone=missing')).total,0);
+ assert.equal((await req(a,'lists/'+id+'/rows?phone=present')).total,2);
+ await assert.rejects(()=>req(a,'lists/'+id+'/rows?stage=invalid'),e=>e.status===400);
+ await assert.rejects(()=>req(b,'lists/'+id+'/rows?contact=blocked'),e=>e.status===404);
  await assert.rejects(()=>req(a,'leads/'+detail.rows[0].id+'/activity','POST',{outcome:'Conversation'}),e=>e.status===409);
  await assert.rejects(()=>req(b,'lists/'+id+'/rows'),e=>e.status===404);
  assert.equal((await req(b,'lists')).lists.length,0);

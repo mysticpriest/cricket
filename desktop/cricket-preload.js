@@ -2,9 +2,10 @@
 // Only hand off the trusted user's click on the server-prepared CRM call link.
 // The site's own click handler runs first (including its cancellation checks).
 const {ipcRenderer}=require('electron');
+const cricketOrigin=process.argv.includes('--cricket-staging')?'https://cricket-shared-pool-staging.onrender.com':'https://app.getcricketapp.online';
 if(process.isMainFrame)document.addEventListener('click',event=>{
  if(!event.isTrusted||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey)return;
- if(location.origin!=='https://app.getcricketapp.online'||!['/crm.html','/flow.html'].includes(location.pathname))return;
+ if(location.origin!==cricketOrigin||!['/crm.html','/flow.html'].includes(location.pathname))return;
  const a=event.target?.closest?.('a#quo-open');
  if(!a||a.hidden||a.closest('[hidden]'))return;
  const href=a.getAttribute('href')||'';
@@ -13,7 +14,7 @@ if(process.isMainFrame)document.addEventListener('click',event=>{
 });
 
 // Read the authenticated Cricket identity, never the shared email, for local preferences.
-if(process.isMainFrame&&location.origin==='https://app.getcricketapp.online'){
+if(process.isMainFrame&&location.origin===cricketOrigin){
  let running=false;
  async function identify(){if(running)return;running=true;try{if(['/login.html','/office.html','/platform.html'].includes(location.pathname)){ipcRenderer.send('desktop:profile',null);return;}const r=await fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'});if(r.status===401||r.status===403){ipcRenderer.send('desktop:profile',null);return;}if(!r.ok){ipcRenderer.send('desktop:profile',null);return;}const {user}=await r.json();if(!user){ipcRenderer.send('desktop:profile',null);return;}let destinations=[],pinned=[];if(user.office?.id){try{const nav=await fetch('/api/workspace/navigation',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(4000)});if(nav.ok){const d=await nav.json();if(d.identity?.id===user.id&&d.identity?.role===user.role&&d.identity?.officeId===user.office.id&&Array.isArray(d.apps)){destinations=d.apps.map(x=>x.href).filter(x=>typeof x==='string'&&/^[a-z][a-z0-9-]*\.html$/.test(x));pinned=Array.isArray(d.pinned)?d.pinned.filter(x=>destinations.includes(x)).slice(0,12):[];}}}catch{}}ipcRenderer.send('desktop:profile',{id:user.id,office:{id:user.office?.id},role:user.role,displayName:user.displayName,destinations,pinned});}catch{}finally{running=false;}}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',identify,{once:true});else void identify();

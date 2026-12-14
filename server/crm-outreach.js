@@ -60,12 +60,14 @@ function report(db,office,url){
  const f=filters(url,db,office),where=f.where,args=f.args,base=' FROM clover_crm_activity a '+f.joins+' WHERE '+where;
  const totals=numeric(db.prepare('SELECT '+METRIC_SQL+base).get(...args));
  const group=(field)=>db.prepare('SELECT '+field+' AS key,'+METRIC_SQL+base+' GROUP BY '+field+' ORDER BY '+field).all(...args).map(numeric);
+ const hourlyRows=db.prepare("SELECT substr(a.created_at,12,2) AS hour,COUNT(*) AS calls,SUM(CASE WHEN a.source='quo' THEN 1 ELSE 0 END) AS quo_calls,SUM(CASE WHEN a.outcome='Meeting booked' THEN 1 ELSE 0 END) AS meetings"+base+" AND a.channel='call' AND a.direction='outbound' GROUP BY substr(a.created_at,12,2) ORDER BY hour").all(...args);
+ const hours=new Map(hourlyRows.map(x=>[x.hour,x])),hourly=Array.from({length:24},(_,i)=>{const hour=String(i).padStart(2,'0'),x=hours.get(hour);return {hour,calls:Number(x?.calls)||0,quo_calls:Number(x?.quo_calls)||0,meetings:Number(x?.meetings)||0};});
  const outcomes=db.prepare('SELECT a.channel,a.direction,a.outcome,count(*) AS count'+base+' GROUP BY a.channel,a.direction,a.outcome ORDER BY a.channel,a.direction,a.outcome').all(...args);
  const sources=db.prepare('SELECT a.source,count(*) AS count'+base+' GROUP BY a.source').all(...args);
  const workers=f.named?group(WORKER):null;
  const namedRows=workers?(f.worker?[f.worker]:f.roster).map(name=>workers.find(x=>x.key===name)||{key:name,...Object.fromEntries(Object.keys(totals).map(k=>[k,0]))}):null;
  if(workers&&!f.worker){const unknown=workers.find(x=>x.key==='Unassigned');if(unknown&&Number(unknown.events)>0)namedRows.push(unknown);}
- return {from:f.from,to:f.to,totals,daily:group("substr(a.created_at,1,10)"),agents:group('a.actor_id'),campaigns:group("COALESCE(a.campaign_id,'unassigned')"),outcomes,sources,timezone:'UTC',...(f.named?{worker_roster:f.roster,workers:namedRows}: {})};
+ return {from:f.from,to:f.to,totals,hourly,daily:group("substr(a.created_at,1,10)"),agents:group('a.actor_id'),campaigns:group("COALESCE(a.campaign_id,'unassigned')"),outcomes,sources,timezone:'UTC',...(f.named?{worker_roster:f.roster,workers:namedRows}: {})};
 }
 function route({p,req,res,url,user,office,db,send,readBody,audit}){
  const verb=req.method;
