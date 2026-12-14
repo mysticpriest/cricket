@@ -75,6 +75,28 @@ function reconcile(db,office,actor,id,key,c,sessionKey=''){
  db.prepare('INSERT INTO crm_quo_reconciled(attempt_id,verified_at) VALUES(?,?) ON CONFLICT(attempt_id) DO NOTHING').run(a.id,now());queue.recordDial(db,office,'quo:'+a.provider_id,a.phone_hash,new Date(created).toISOString());queue.record(db,office,a.phone_hash,at);db.exec('COMMIT');return true;
  }catch(e){db.exec('ROLLBACK');throw e;}
 }
+
+function recoverUnbound(db,office,actor,id,key,calls,sessionKey=''){
+ db.exec('BEGIN IMMEDIATE');try{
+ const a=db.prepare('SELECT * FROM crm_quo_attempts WHERE office_id=? AND actor_id=? AND id=? AND key_hash=? AND session_key=?').get(office,actor,id,digest(key),sessionKey);
+ if(!a||a.state!=='prepared'||a.provider_id||!Array.isArray(calls)){db.exec('COMMIT');return false;}
+ const start=Date.parse(a.created_at),nowMs=Date.now();
+ const candidates=calls.filter(c=>{
+  const created=Date.parse(c?.createdAt),end=Date.parse(c?.completedAt);
+  return valid(c?.id,'AC')&&c.direction==='outgoing'&&c.phoneNumberId===a.line_id&&c.initiatedBy===a.provider_user_id&&Array.isArray(c.participants)&&c.participants.length===1&&queue.hash(queue.normalize(c.participants[0]))===a.phone_hash&&Number.isFinite(created)&&Number.isFinite(end)&&created>=start-5000&&created<=start+queue.RESERVATION&&end>=created&&end<=nowMs+60000;
+ });
+ const unique=[...new Map(candidates.map(c=>[c.id,c])).values()];
+ if(unique.length!==1){db.exec('COMMIT');return false;}
+ const c=unique[0],created=Date.parse(c.createdAt);
+ // Refuse overlapping historical reservations or a call already claimed by any employee/office.
+ const matches=db.prepare("SELECT id FROM crm_quo_attempts WHERE office_id=? AND key_hash=? AND line_id=? AND provider_user_id=? AND phone_hash=? AND created_at>=? AND created_at<=?").all(office,a.key_hash,a.line_id,a.provider_user_id,a.phone_hash,new Date(created-queue.RESERVATION).toISOString(),new Date(created+5000).toISOString());
+ if(matches.length!==1||matches[0].id!==a.id||db.prepare('SELECT id FROM crm_quo_attempts WHERE provider_id=? LIMIT 1').get(c.id)||db.prepare('SELECT provider_id FROM crm_quo_calls WHERE provider_id=?').get(c.id)){db.exec('COMMIT');return false;}
+ const at=new Date(Date.parse(c.completedAt)).toISOString(),duration=Math.max(0,Math.min(86400,Math.floor(Number(c.duration)||0))),status=c.answeredAt?'answered':String(c.status||'completed').slice(0,40);
+ db.prepare("UPDATE crm_quo_attempts SET provider_id=?,state='completed',event_at=?,duration_seconds=?,provider_status=? WHERE id=?").run(c.id,at,duration,status,a.id);
+ db.prepare('INSERT INTO crm_quo_reconciled(attempt_id,verified_at) VALUES(?,?) ON CONFLICT(attempt_id) DO NOTHING').run(a.id,now());
+ queue.recordDial(db,office,'quo:'+c.id,a.phone_hash,new Date(created).toISOString());queue.record(db,office,a.phone_hash,at);db.exec('COMMIT');return true;
+ }catch(e){db.exec('ROLLBACK');throw e;}
+}
 function ownReservations(db,office,actor,key,sessionKey=''){return db.prepare("SELECT * FROM crm_quo_attempts WHERE office_id=? AND actor_id=? AND key_hash=? AND session_key=? AND ((state='prepared' AND created_at>=?) OR (state IN ('ringing','connected') AND event_at>=?)) ORDER BY created_at DESC").all(office,actor,digest(key),sessionKey,new Date(Date.now()-queue.RESERVATION).toISOString(),new Date(Date.now()-queue.ACTIVE).toISOString());}
 function quarantine(db,office,actor,id,key,sessionKey=''){db.exec('BEGIN IMMEDIATE');try{const a=db.prepare('SELECT * FROM crm_quo_attempts WHERE office_id=? AND actor_id=? AND id=? AND key_hash=? AND session_key=?').get(office,actor,id,digest(key),sessionKey);if(!a||!['prepared','ringing','connected'].includes(a.state)||Date.now()-Date.parse(a.event_at)<120000){db.exec('COMMIT');return false;}const at=now();db.prepare("UPDATE crm_quo_attempts SET state='uncertain',event_at=? WHERE id=?").run(at,a.id);queue.record(db,office,a.phone_hash,at);db.exec('COMMIT');return true;}catch(e){db.exec('ROLLBACK');throw e;}}
 // Explicit employee confirmation only; never represents a remote hang-up.
@@ -89,4 +111,4 @@ function forceStop(db,office,lead,actor,id,key,sessionKey=''){db.exec('BEGIN IMM
  if(bound)queue.record(db,office,a.phone_hash,stamp);
  db.exec('COMMIT');return {state:'uncertain',reset:true,provider_confirmed:bound,hold_until:bound?null:new Date(Date.parse(stamp)+queue.RESET_HOLD).toISOString()};
  }catch(e){db.exec('ROLLBACK');throw e;}}
-module.exports={setup,verify,register,test,summary,prepare,signal,receive,admin,bootstrap,applyEvent,completed,pending,release,reconcile,ownReservations,quarantine,forceStop};
+module.exports={setup,verify,register,test,summary,prepare,signal,receive,admin,bootstrap,applyEvent,completed,pending,release,reconcile,recoverUnbound,ownReservations,quarantine,forceStop};

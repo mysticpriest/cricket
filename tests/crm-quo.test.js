@@ -65,3 +65,21 @@ test('Phone opt-outs survive edits, remain tenant scoped and are enforced at fin
  crm.setup(db);assert.equal(queue.classify(queue.snapshot(db,1),'+13125550100').queue_priority,'suppressed');
  }finally{db.close();}
 });
+
+test('five employees on the same authorized Quo login recover missing webhooks independently',async()=>{
+ const db=new DatabaseSync(':memory:');db.exec("PRAGMA foreign_keys=ON;CREATE TABLE offices(id INTEGER PRIMARY KEY,slug TEXT,active INTEGER);CREATE TABLE users(id INTEGER PRIMARY KEY,office_id INTEGER,display_name TEXT);INSERT INTO offices VALUES(1,'clover',1);INSERT INTO users VALUES(1,1,'A'),(2,1,'B'),(3,1,'C'),(4,1,'D'),(5,1,'E');");crm.setup(db);
+ const users=Array.from({length:5},(_,i)=>({id:i+1,email:'rep'+i+'@example.test',role:'admin',office:{id:1}})),key='test-shared-key',email='shared@example.test',calls=[];
+ const mapping=Object.fromEntries(users.map(u=>[u.email,email]));
+ const mock=async(url)=>{if(url.pathname.endsWith('/phone-numbers'))return {ok:true,json:async()=>({data:[{id:'PNshared',number:'+13125550199',users:[{id:'USshared',email}]}]})};if(url.pathname.endsWith('/calls'))return {ok:true,json:async()=>({data:calls.filter(c=>c.participants[0]===url.searchParams.get('participants'))})};return {ok:false,status:404};};
+ const q=quo.integration({env:{CRICKET_QUO_API_KEY:key,CRICKET_QUO_OFFICE_SLUG:'clover',CRICKET_QUO_EMAIL_MAP:JSON.stringify(mapping),CRICKET_QUO_SHARED_CONCURRENT:'1',CRICKET_QUO_SIGNED_ONLY:'1'},fetchImpl:mock});
+ const req=async(user,path,method='GET',body={})=>{const url=new URL('https://test.local/api/crm/'+path);const args={p:url.pathname,url,req:{method},res:{},user,office:1,db,send:(_,status,data)=>({status,...data}),readBody:async()=>body,audit:()=>{}};return path.startsWith('quo/')?q.route(args):crm.route(args);};
+ const leads=await Promise.all(users.map((u,i)=>req(u,'leads','POST',{company:'Prospect '+i,phone:'+1312555030'+i,stage:'New'}).then(r=>r.lead)));
+ const reservations=await Promise.all(users.map((u,i)=>req(u,'quo/leads/'+leads[i].id+'/dial','POST',{line_id:'PNshared'})));
+ assert.equal(new Set(reservations.map(r=>r.attempt_id)).size,5);
+ await assert.rejects(()=>req(users[1],'quo/leads/'+leads[0].id+'/dial','POST',{line_id:'PNshared'}),e=>e.status===409);
+ const old=new Date(Date.now()-60000).toISOString(),created=new Date(Date.now()-50000).toISOString(),completed=new Date(Date.now()-10000).toISOString();
+ for(let i=0;i<5;i++){db.prepare('UPDATE crm_quo_attempts SET created_at=?,event_at=? WHERE id=?').run(old,old,reservations[i].attempt_id);calls.push({id:'ACshared'+i,phoneNumberId:'PNshared',initiatedBy:'USshared',direction:'outgoing',participants:['+1312555030'+i],createdAt:created,completedAt:completed,answeredAt:created,duration:40,status:'completed'});}
+ // Verify exact caller isolation and independent completion even without any webhook.
+ for(let i=0;i<5;i++){const u=users[i],l=leads[i],r=reservations[i];const sig=await req(u,'quo/leads/'+l.id+'/signal?attempt='+r.attempt_id);assert.equal(sig.state,'completed');assert.equal(sig.provider_id,'ACshared'+i);const list=await req(u,'quo/leads/'+l.id+'/calls?line=PNshared');assert.equal(list.calls[0].verification,'provider_reconciled');assert.equal(list.calls[0].id,'ACshared'+i);await assert.rejects(()=>req(users[(i+1)%5],'quo/leads/'+l.id+'/log','POST',{line_id:'PNshared',call_id:'ACshared'+i,outcome:'Conversation',notes:''}));await req(u,'quo/leads/'+l.id+'/log','POST',{line_id:'PNshared',call_id:'ACshared'+i,outcome:'Conversation',notes:''});}
+ assert.equal(db.prepare('SELECT COUNT(*) AS n FROM crm_quo_calls').get().n,5);db.close();
+});
