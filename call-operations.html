@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en" data-flow-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cricket | Live call operations</title><link rel="stylesheet" href="flow.css?v=6"><link rel="stylesheet" href="cricket-navigator.css">
+<title>Cricket | Live call operations</title><link rel="stylesheet" href="flow.css?v=14"><link rel="stylesheet" href="cricket-navigator.css">
 <script src="session-guard.js"></script><script defer src="call-operations.js"></script><script defer src="fluent-shell.js"></script>
 <style>
 main.call-ops{max-width:1500px;margin:auto;padding:clamp(12px,2.4vw,30px);display:grid;gap:16px}
@@ -23,7 +23,7 @@ main.call-ops{max-width:1500px;margin:auto;padding:clamp(12px,2.4vw,30px);displa
 </style></head>
 <body><header class="top"><a class="brand" href="index.html">cricket<span>.</span></a><a href="crm.html">CRM Analytics</a><a href="flow.html">Flow dialler</a><a href="shift-tracker.html">Shift tracker</a><a class="active" href="call-operations.html" aria-current="page">Live operations</a></header>
 <main class="call-ops">
-<div class="hero"><div><p class="eyebrow">CRICKET / SUPERVISOR WORKSPACE</p><h1>Live operations centre</h1><p id="fresh" class="freshness" data-state="waiting" role="status">Connecting to your office…</p></div><button id="refresh" type="button">Refresh now</button></div>
+<div class="hero"><div><p class="eyebrow">CRICKET / SUPERVISOR WORKSPACE</p><h1>Live operations centre</h1><p id="fresh" class="freshness" data-state="waiting" role="status">Connecting to your office…</p></div><div class="cricket-ops-hero-tools"><img src="/assets/cricket-performance-art.svg" width="160" height="72" alt=""><button id="refresh" type="button">Refresh now</button></div></div>
 <section aria-label="Today's performance" class="kpi" id="kpis"></section>
 <section class="panel" aria-labelledby="teamTitle"><div class="section-head"><div><h2 id="teamTitle">Team command centre</h2><p class="muted">Calling shifts and recent workspace heartbeats. Ringing and connected require provider events.</p></div><span id="teamCount" class="muted"></span></div>
 <div class="status-grid" id="statusCounts" aria-label="Team status counts"></div>

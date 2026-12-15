@@ -115,3 +115,16 @@ html[data-crm-sidebar=closed] .crm-main.crm-structured{grid-template-columns:min
 
 /* Employee performance, comparisons and UTC hourly breakdown */
 #employee-performance,#hourly-performance{margin-bottom:14px}.performance-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 10px}.performance-hourly{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px;margin-top:12px}.performance-hour{display:grid;grid-template-columns:44px minmax(0,1fr) 50px;gap:8px;align-items:center;font-size:11px;font-variant-numeric:tabular-nums}.performance-hour strong{text-align:right}.performance-track{height:9px;border-radius:8px;background:var(--sales-track,#e7ebee);overflow:hidden}.performance-track i{display:block;height:100%;background:var(--crm-forest);border-radius:8px}#employee-performance .crm-panel-head label,#hourly-performance .crm-panel-head label{min-width:150px}@media(max-width:720px){.performance-hourly,.performance-compare{grid-template-columns:1fr}}
+
+/* Sales overview refinement — preserve report data, navigation and themes. */
+.crm-welcome{border-radius:14px;overflow:hidden;gap:14px}
+html:not([data-sales-theme=dark]) .crm-welcome{background:linear-gradient(110deg,#fff 35%,#edf5ff);border-color:var(--crm-line)}
+.crm-welcome img{width:clamp(120px,20vw,240px);height:auto;max-width:32%;object-fit:contain}
+.crm-main .crm-content>h1{font-size:clamp(25px,3vw,34px)}
+.crm-main .crm-panel,.crm-main .sales-kpi{border-radius:12px}
+.crm-main .sales-kpi strong{font-size:clamp(22px,2.2vw,32px)}
+.crm-main .crm-tabs :is(a,button){transition:background-color .16s,border-color .16s,color .16s}
+.crm-main .crm-tabs [aria-current=page]{box-shadow:inset 3px 0 0 currentColor}
+.crm-main .crm-panel-head h2{letter-spacing:-.035em}
+.crm-main .crm-table tbody tr:hover td{background:color-mix(in srgb,var(--crm-forest) 5%,transparent)}
+@media(prefers-reduced-motion:reduce){.crm-main .crm-tabs :is(a,button){transition:none}}
