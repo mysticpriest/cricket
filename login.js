@@ -89,12 +89,12 @@ function applyClientBrand(result){
   }
   document.title='Cricket | '+name+' Sign In';
 }
-function workerStart(user,safe,nav){return user.role==='agent'&&safe==='index.html'&&nav?.identity?.id===user.id&&nav.identity.role==='agent'&&nav.identity.officeId===user.office?.id&&Array.isArray(nav.apps)&&nav.apps.some(a=>a.href==='flow.html')?'flow.html':safe;}
+function workerStart(user,safe,nav,desktop){return desktop===true&&user.role==='agent'&&safe==='index.html'&&nav?.identity?.id===user.id&&nav.identity.role==='agent'&&nav.identity.officeId===user.office?.id&&Array.isArray(nav.apps)&&nav.apps.some(a=>a.href==='flow.html')?'flow.html':safe;}
 async function goToAuthorizedDestination(user){
   if(!user||!user.role)throw Error('Employee account could not be verified.');
   if(user.role==='platform_admin'){location.replace(nextAllowed[destination].includes(user.role)?destination:'platform.html');return;}
   let safe=nextAllowed[destination].includes(user.role)?destination:'index.html';
-  if(user.role==='agent'&&safe==='index.html'){try{const nav=await api('/api/workspace/navigation',{cache:'no-store',signal:AbortSignal.timeout(4000)});safe=workerStart(user,safe,nav);}catch{/* keep the normal authorized home on failure */}}
+  if(user.role==='agent'&&safe==='index.html'&&/\bElectron\/\d/i.test(navigator.userAgent)){try{const nav=await api('/api/workspace/navigation',{cache:'no-store',signal:AbortSignal.timeout(4000)});safe=workerStart(user,safe,nav,true);}catch{/* keep the normal authorized home on failure */}}
   location.replace(user.office?.workflowTemplate==='starter'&&safe==='inbound.html'
     ?'office-workflow.html':safe);
 }

@@ -133,7 +133,7 @@ test('Navigator search respects entitlements and fails closed when module data i
 });
 test('Navigator is shared with the standalone sales screens without importing global Fluent overrides',()=>{
  const nav=fs.readFileSync(path.join(ROOT,'cricket-navigator.css'),'utf8');assert.match(nav,/data-sales-theme=dark/);assert.match(nav,/@media\(forced-colors:active\)/);assert.match(nav,/focus-visible/);
- for(const page of ['crm.html','flow.html','shift-tracker.html','call-operations.html','client-access.html']){const source=fs.readFileSync(path.join(ROOT,page),'utf8');assert.match(source,/href="cricket-navigator\.css"/);assert.match(source,/src="fluent-shell\.js"/);}
+ for(const page of ['crm.html','flow.html','shift-tracker.html','call-operations.html','client-access.html']){const source=fs.readFileSync(path.join(ROOT,page),'utf8');assert.match(source,/href="cricket-navigator\.css"/);assert.match(source,/src="fluent-shell\.js(?:\?v=\d+)?"/);}
 });
 
 test('Navigator quick links only include confirmed apps, recent visits are tab scoped, and identity mismatches fail closed',async()=>{
