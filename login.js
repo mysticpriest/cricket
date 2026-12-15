@@ -89,10 +89,12 @@ function applyClientBrand(result){
   }
   document.title='Cricket | '+name+' Sign In';
 }
-function goToAuthorizedDestination(user){
+function workerStart(user,safe,nav){return user.role==='agent'&&safe==='index.html'&&nav?.identity?.id===user.id&&nav.identity.role==='agent'&&nav.identity.officeId===user.office?.id&&Array.isArray(nav.apps)&&nav.apps.some(a=>a.href==='flow.html')?'flow.html':safe;}
+async function goToAuthorizedDestination(user){
   if(!user||!user.role)throw Error('Employee account could not be verified.');
   if(user.role==='platform_admin'){location.replace(nextAllowed[destination].includes(user.role)?destination:'platform.html');return;}
-  const safe=nextAllowed[destination].includes(user.role)?destination:'index.html';
+  let safe=nextAllowed[destination].includes(user.role)?destination:'index.html';
+  if(user.role==='agent'&&safe==='index.html'){try{const nav=await api('/api/workspace/navigation',{cache:'no-store',signal:AbortSignal.timeout(4000)});safe=workerStart(user,safe,nav);}catch{/* keep the normal authorized home on failure */}}
   location.replace(user.office?.workflowTemplate==='starter'&&safe==='inbound.html'
     ?'office-workflow.html':safe);
 }
@@ -118,7 +120,7 @@ const sessionInitialization=(async()=>{
     const tabActive=sessionStorage.getItem(TAB_KEY)==='1';
     const previous=Number(sessionStorage.getItem(ACTIVITY_KEY))||0;
     if(user.remembered===true||(tabActive&&previous>0&&Date.now()-previous<(user.office?.idleMs||20*60*1000))){
-      initializeTab(user);goToAuthorizedDestination(user);return;
+      initializeTab(user);await goToAuthorizedDestination(user);return;
     }
     sessionStorage.removeItem(TAB_KEY);
     sessionStorage.removeItem(ACTIVITY_KEY);
@@ -149,7 +151,7 @@ form.addEventListener('submit',async event=>{
     if(result.profileRequired){profileInput.replaceChildren(new Option('Select your name',''),...result.profiles.map(p=>new Option(p.name+' · #'+p.id,String(p.id))));profileField.hidden=false;profileInput.focus();message.textContent='Choose your staff profile, then sign in.';release();submit.textContent='Continue';return;}const user=result.user;
     initializeTab(user);
     passwordInput.value='';
-    goToAuthorizedDestination(user);
+    await goToAuthorizedDestination(user);
   }catch(error){
     message.textContent=error.message==='Failed to fetch'?'Cannot reach the Cricket server.':error.message;
     release();submit.innerHTML='Sign in <span aria-hidden="true">→</span>';

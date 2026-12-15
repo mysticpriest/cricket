@@ -274,6 +274,18 @@
      await loadScript('connect-alerts.js');
    }catch(_){/* Other workspaces remain fully usable without notifications. */}
  }
+ function createWorkerNavigation(user,navigation,page){
+   if(user.role!=='agent'||page!=='flow.html'||!navigation.confirmed||!navigation.options.some(a=>a.href==='flow.html'))return false;
+   const nav=document.querySelector('#flow-sidebar nav');if(!nav)return false;
+   const allowed=new Set(navigation.options.map(a=>a.href));const links=[...nav.querySelectorAll('a[href]')];
+   for(const a of links){const raw=a.getAttribute('href'),base=raw.split('?')[0];if(raw==='/legal.html')continue;if(raw==='index.html')continue;if(!allowed.has(base))a.hidden=true;}
+   const management=[...nav.querySelectorAll('.flow-nav-label')].find(n=>n.textContent==='MANAGEMENT');if(management)management.textContent='OTHER WORK';
+   const more=document.createElement('details');more.className='worker-apps';const summary=document.createElement('summary');summary.textContent='More applications';more.append(summary);
+   const existing=new Set(links.map(a=>a.getAttribute('href').split('?')[0]));
+   for(const a of navigation.options){if(existing.has(a.href))continue;const link=document.createElement('a');link.href=a.href;link.textContent=a.title;more.append(link);}
+   if(more.children.length>1)nav.append(more);
+   return true;
+ }
  async function initialize(){
    const page=location.pathname.split('/').pop();
    if(['office.html','login.html'].includes(page))return;
@@ -285,7 +297,7 @@
      const style=document.createElement('link');style.rel='stylesheet';style.href='cricket-navigator.css';document.head.append(style);
    }
    const navigation=await getNavigation(user);
-   createSwitcher(user,navigation);createOfficeRail(navigation,page);connectNotificationDrawer(navigation,page);
+   if(!createWorkerNavigation(user,navigation,page)){createSwitcher(user,navigation);createOfficeRail(navigation,page);connectNotificationDrawer(navigation,page);}
    const salesPages=['crm.html','flow.html','shift-tracker.html','call-operations.html','client-access.html'];
    if(navigation.confirmed&&navigation.options.some(x=>x.href==='connect.html')&&page!=='connect.html'&&!salesPages.includes(page))
      void startConnectAlerts();
