@@ -38,3 +38,8 @@
 .crk-switcher-menu:not([hidden]){animation:cricket-soft-fade var(--cricket-motion-standard) ease both}
 .crk-switcher svg{stroke-width:1.7}
 @media(prefers-reduced-motion:reduce){.crk-switcher-menu{animation:none!important}.crk-switcher *{transition:none!important}}
+
+.crk-switcher .crk-switcher-menu:not([hidden]){animation:crk-nav-reveal 160ms cubic-bezier(.2,.7,.2,1) both}
+@keyframes crk-nav-reveal{from{opacity:.65;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.crk-switcher .crk-switcher-item,.crk-switcher .crk-quick-link{transition:background-color 140ms,border-color 140ms,color 140ms}
+@media(prefers-reduced-motion:reduce){.crk-switcher .crk-switcher-menu:not([hidden]){animation:none!important}.crk-switcher *{transition:none!important}}

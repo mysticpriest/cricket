@@ -193,3 +193,11 @@ body[data-crk-office=home] .quick-app-label svg{width:17px;height:17px;flex:none
 body[data-crk-office=connect] .connect-icon-button{display:inline-flex;align-items:center;justify-content:center;gap:5px}
 body[data-crk-office=connect] .co-mobile-back{display:none}
 @media(max-width:680px){body[data-crk-office=connect][data-co-conversation=true] .co-mobile-back{display:inline-flex}}
+
+/* Consistent finishing details across the existing employee app shell. */
+body[data-crk-office] .crk-office-rail a[aria-current=page]{box-shadow:inset 3px 0 0 var(--crk-blue);border-radius:7px}
+body[data-crk-office] .crk-office-rail a:hover{background-color:var(--crk-soft)}
+body[data-crk-office=home] .intro{border-radius:14px;box-shadow:0 3px 16px #18243508}
+body[data-crk-office=home] .appicon{border-radius:12px}
+body[data-crk-office] .crk-switcher .crk-switcher-menu{border-radius:13px}
+body[data-crk-office=connect] .connect-person.active{box-shadow:inset 3px 0 0 var(--crk-blue)}
