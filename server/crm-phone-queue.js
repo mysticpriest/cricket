@@ -10,8 +10,11 @@ function finishedSetup(db){db.exec("CREATE TABLE IF NOT EXISTS crm_finished_phon
 function syncFinished(db,office,snap,now=Date.now()){
  const cutoff=stamp(now-14*DAY),insert=db.prepare('INSERT INTO crm_finished_phones(office_id,phone_hash,finished_at) VALUES(?,?,?) ON CONFLICT(office_id,phone_hash) DO NOTHING');
  const remove=db.prepare('PRAGMA table_info(crm_sales_list_rows)').all().length?db.prepare("UPDATE crm_sales_list_rows SET result='finished' WHERE office_id=? AND lead_id=? AND result IN ('added','linked')"):null;
- for(const [k,times] of snap.history){if(times.length<3||snap.active.has(k))continue;const third=[...times].sort((a,b)=>a-b)[2];if(third>now-14*DAY)insert.run(office,k,stamp(third));}
- for(const l of db.prepare('SELECT id,phone FROM clover_crm_leads WHERE office_id=?').all(office)){const n=normalize(l.phone);if(n&&snap.history.get(hash(n))?.length>=3&&!snap.active.has(hash(n)))remove?.run(office,l.id);}
+ const exhausted=new Set();
+ for(const [k,times] of snap.history){if(times.length<3||snap.active.has(k))continue;exhausted.add(k);const third=[...times].sort((a,b)=>a-b)[2];if(third>now-14*DAY)insert.run(office,k,stamp(third));}
+ // Do not transfer every office lead on each read when no exhausted destinations exist.
+ // Only linked/added rows can change, so already-finished and unlisted leads need not be sent.
+ if(remove&&exhausted.size)for(const l of db.prepare("SELECT l.id,l.phone FROM clover_crm_leads l WHERE l.office_id=? AND EXISTS (SELECT 1 FROM crm_sales_list_rows r WHERE r.office_id=l.office_id AND r.lead_id=l.id AND r.result IN ('added','linked'))").all(office)){const n=normalize(l.phone);if(n&&exhausted.has(hash(n)))remove.run(office,l.id);}
  db.prepare('DELETE FROM crm_finished_phones WHERE office_id=? AND finished_at<=?').run(office,cutoff);
  // Preserve call history and suppression records.
  return cutoff;
