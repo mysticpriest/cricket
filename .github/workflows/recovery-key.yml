@@ -1,0 +1,36 @@
+name: Cricket temporary encrypted recovery key
+on:
+  push:
+    branches: [recovery/2026-12-17-morning]
+    paths:
+      - '.github/workflows/recovery-key.yml'
+permissions:
+  contents: read
+concurrency:
+  group: cricket-emergency-key
+  cancel-in-progress: false
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Generate temporary RSA recovery key
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          KEY_DIR: ${{ runner.temp }}/cricket-recovery-key
+        run: |
+          set -euo pipefail
+          umask 077
+          test "${#BACKUP_PASSPHRASE}" -ge 32
+          mkdir -p "$KEY_DIR"
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -aes-256-cbc -pass env:BACKUP_PASSPHRASE -out "$KEY_DIR/private.encrypted.pem" 2>/dev/null
+          openssl pkey -in "$KEY_DIR/private.encrypted.pem" -passin env:BACKUP_PASSPHRASE -pubout -out "$KEY_DIR/public.pem"
+          echo 'PUBLIC RECOVERY KEY (not secret):'
+          cat "$KEY_DIR/public.pem"
+      - name: Retain only encrypted private key and public key for one day
+        uses: actions/upload-artifact@v4
+        with:
+          name: cricket-temporary-recovery-key-${{ github.run_id }}
+          path: ${{ runner.temp }}/cricket-recovery-key/*.pem
+          retention-days: 1
+          if-no-files-found: error
