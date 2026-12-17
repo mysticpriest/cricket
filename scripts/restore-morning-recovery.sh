@@ -56,3 +56,5 @@ SQL
 fi
 if ! grep -qx 'CLOVER_OK' "$scratch/check"; then echo 'Clover Official office and employee verification failed. Do not connect production.' >&2; exit 1; fi
 echo 'Clover Official office and employee accounts verified. Recovery database ready.'
+
+# Authorized one-time morning recovery.
