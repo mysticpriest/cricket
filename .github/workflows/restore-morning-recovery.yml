@@ -1,0 +1,31 @@
+name: Restore verified morning Cricket backup to isolated recovery database
+on:
+  push:
+    branches: [recovery/2026-12-17-morning]
+    paths:
+      - 'scripts/restore-morning-recovery.sh'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: cricket-emergency-recovery
+  cancel-in-progress: false
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download exact verified encrypted backup
+        uses: actions/download-artifact@v4
+        with:
+          name: cricket-encrypted-backup-50012096528
+          run-id: 50012096528
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/cricket-morning-encrypted-backup
+      - name: Restore only to verified empty recovery database
+        env:
+          CRICKET_RECOVERY_DATABASE_URL: ${{ secrets.CRICKET_RECOVERY_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          RECOVERY_ARTIFACT_DIR: ${{ runner.temp }}/cricket-morning-encrypted-backup
+        run: bash scripts/restore-morning-recovery.sh
