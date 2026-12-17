@@ -23,9 +23,25 @@ jobs:
           run-id: 50012096528
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/cricket-morning-encrypted-backup
+      - name: Download encrypted one-time recovery key
+        uses: actions/download-artifact@v4
+        with:
+          name: cricket-temporary-recovery-key-50148392968
+          run-id: 50148392968
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/cricket-recovery-key
       - name: Restore only to verified empty recovery database
         env:
-          CRICKET_RECOVERY_DATABASE_URL: ${{ secrets.CRICKET_RECOVERY_DATABASE_URL }}
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
           RECOVERY_ARTIFACT_DIR: ${{ runner.temp }}/cricket-morning-encrypted-backup
-        run: bash scripts/restore-morning-recovery.sh
+          KEY_DIR: ${{ runner.temp }}/cricket-recovery-key
+        run: |
+          set -euo pipefail
+          umask 077
+          test -s "$KEY_DIR/private.encrypted.pem"
+          test -s scripts/recovery-uri.enc.b64
+          CRICKET_RECOVERY_DATABASE_URL="$(base64 --decode scripts/recovery-uri.enc.b64 | openssl pkeyutl -decrypt -inkey "$KEY_DIR/private.encrypted.pem" -passin env:BACKUP_PASSPHRASE -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256)"
+          test -n "$CRICKET_RECOVERY_DATABASE_URL"
+          echo "::add-mask::$CRICKET_RECOVERY_DATABASE_URL"
+          export CRICKET_RECOVERY_DATABASE_URL
+          bash scripts/restore-morning-recovery.sh
