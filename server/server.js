@@ -1451,8 +1451,9 @@ const requestHandler = async (req, res) => {
     else if (url.pathname.startsWith('/api/')) await processAPI(req, res, url);
     else serveStatic(req, res, url.pathname);
   } catch (error) {
-    const status=Number.isInteger(error.status)&&error.status>=400&&error.status<=599?error.status:500;
-    if (!res.headersSent && !res.destroyed) send(res,status,{error:status<500?error.message:'Internal server error',requestId});
+    const capacityUnavailable=error.code==='53000';
+    const status=capacityUnavailable?503:Number.isInteger(error.status)&&error.status>=400&&error.status<=599?error.status:500;
+    if (!res.headersSent && !res.destroyed) send(res,status,{error:capacityUnavailable?'Cricket database capacity is temporarily unavailable. Please try again later.':status<500?error.message:'Internal server error',requestId});
     else if(!res.writableEnded&&!res.destroyed)res.destroy();
     if(status>=500)console.error(JSON.stringify({event:'request_failed',requestId,status,code:/^[A-Z0-9_]{1,40}$/.test(error.code||'')?error.code:'INTERNAL'}));
   }finally{activeHandlers--;finishShutdown();}
