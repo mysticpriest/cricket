@@ -1,5 +1,8 @@
 'use strict';
 
+// Maintenance mode must branch before any database or provider initialization.
+if (process.env.CRICKET_MAINTENANCE_MODE === '1') { require('./maintenance').start(); return; }
+
 /* Cricket QC development server. Not approved for handling PHI. */
 const http = require('node:http');
 const https = require('node:https');
