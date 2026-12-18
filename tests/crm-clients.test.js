@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),{DatabaseSy
 test('CRM client identities, tenant scope, immutable assignments and historic activity',async()=>{
  const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON; CREATE TABLE offices(id INTEGER PRIMARY KEY); CREATE TABLE users(id INTEGER PRIMARY KEY); INSERT INTO offices VALUES(1),(2); INSERT INTO users VALUES(1),(2),(3);');crm.setup(db);crm.setup(db);
  const a={id:1,role:'admin',office:{id:1}},b={id:2,role:'admin',office:{id:2}},agent={id:3,role:'agent',office:{id:1}};
- const req=async(user,path,method='GET',body={})=>crm.route({p:'/api/crm/'+path,req:{method},res:{},user,db,send:(_,status,data)=>({status,...data}),readBody:async()=>body,audit:()=>{}});
+ const req=async(user,path,method='GET',body={},params)=>crm.route({p:'/api/crm/'+path,...(params?{url:new URL('http://localhost/?'+params)}:{}),req:{method},res:{},user,db,send:(_,status,data)=>({status,...data}),readBody:async()=>body,audit:()=>{}});
  const reject=(fn,status)=>assert.rejects(fn,e=>e.status===status);
  const c=(await req(a,'clients','POST',{name:'Sample client'})).client;
  const other=(await req(b,'clients','POST',{name:'Sample client'})).client;
@@ -25,6 +25,10 @@ test('CRM client identities, tenant scope, immutable assignments and historic ac
  await reject(()=>req(b,'leads/'+legacy.id+'/activity'),404);
  await req(a,'campaigns/'+k.id,'PATCH',{client_id:c.id,name:'Renamed',monthly_target:25,active:false});
  assert.equal((await req(a,'leads')).leads[0].campaign,'Renamed');
+ const page=await req(a,'leads','GET',{},'limit=1&offset=0');assert.equal(page.total,1);assert.equal(page.limit,1);assert.equal(page.leads[0].id,legacy.id);
+ assert.equal((await req(a,'leads','GET',{},'limit=1&offset=1')).leads.length,0);
+ assert.equal((await req(b,'leads','GET',{},'limit=1')).total,0);
+ await reject(()=>req(a,'leads','GET',{},'limit=1001'),400);
  await reject(()=>req(a,'leads','POST',{...lead,campaign_id:k.id}),409);
  assert.equal((await req(a,'campaigns')).campaigns.find(x=>x.id===k.id).prospect_count,1);
  await req(a,'leads/'+legacy.id+'/activity','POST',{outcome:'Do not contact'});
