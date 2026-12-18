@@ -79,7 +79,7 @@ function route({p,req,res,url,user,db,send,readBody,audit}){
  if(p==='/api/crm/flow'&&verb==='GET')return require('./crm-flow').route({db,office,url,send,res});
  const flowFollow=p.match(/^\/api\/crm\/flow\/leads\/([a-f0-9-]{36})\/followup$/i);if(flowFollow&&verb==='PATCH')return readBody(req).then(b=>{const l=lead(db,office,flowFollow[1]);if(l.do_not_contact||['Won','Lost'].includes(l.stage))fail(409,'Prospect is not eligible for follow-up');return require('./crm-flow').followup({db,office,lead:l,body:b,user,send,res,audit});});
  if(p==='/api/crm/leads'&&verb==='GET'){
-  const hasPage=url.searchParams.has('limit')||url.searchParams.has('offset'),limit=Number(url.searchParams.get('limit')||1000),offset=Number(url.searchParams.get('offset')||0);
+  const params=url?.searchParams||new URLSearchParams(),hasPage=params.has('limit')||params.has('offset'),limit=Number(params.get('limit')||1000),offset=Number(params.get('offset')||0);
   if(!Number.isSafeInteger(limit)||limit<1||limit>1000||!Number.isSafeInteger(offset)||offset<0||offset>1000000)fail(400,'Invalid lead page');
   const result=require('./resource-cache').read(db,JSON.stringify(['crm-leads',office,limit,offset,hasPage]),['clover_crm_leads'],15000,()=>{
    const rows=db.prepare('SELECT * FROM clover_crm_leads WHERE office_id=? ORDER BY updated_at DESC,id LIMIT ? OFFSET ?').all(office,limit,offset);
