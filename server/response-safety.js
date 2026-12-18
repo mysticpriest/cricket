@@ -15,6 +15,7 @@ function applyResponseSafety(res,production){
 }
 function decorateInterface(html){
  if(typeof html!=='string'||!/<\/head\s*>/i.test(html)||!/<body(?:\s[^>]*)?>/i.test(html)||/<meta[^>]+http-equiv=["']?refresh/i.test(html)||html.includes('/cricket-interface.js'))return html;
- return html.replace(/<\/head\s*>/i,'<link rel="stylesheet" href="/cricket-interface.css?v=1"><script defer src="/cricket-interface.js?v=1"></script></head>');
+ return html.replace(/<head(?:\s[^>]*)?>/i,head=>head+'<script defer src="/cricket-motion.js?v=1"></script>').replace(/<\/head\s*>/i,'<link rel="stylesheet" href="/cricket-interface.css?v=1"><link rel="stylesheet" href="/cricket-motion.css?v=1"><script defer src="/cricket-interface.js?v=1"></script></head>');
 }
 module.exports={isBrowserAsset,applyResponseSafety,decorateInterface};
+
