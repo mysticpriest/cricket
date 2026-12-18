@@ -345,7 +345,7 @@ function currentUser(req, touch = true) {
   const hash = tokenHash(token);
   const row = db.prepare(`SELECT u.id, u.email, u.role, u.office_id,
       u.display_name AS displayName,u.theme_color,u.theme_mode,u.ui_density,u.text_size,u.reduce_motion,p.login_email,
-      o.name AS officeName,o.slug AS officeSlug,o.workflow_template AS workflowTemplate,s.remembered,COALESCE(w.legacy_sessions,0) AS legacySessions
+      o.name AS officeName,o.slug AS officeSlug,o.workflow_template AS workflowTemplate,s.remembered,s.last_active_at,COALESCE(w.legacy_sessions,0) AS legacySessions
     FROM sessions s JOIN users u ON u.id=s.user_id
     LEFT JOIN staff_login_profiles p ON p.user_id=u.id AND p.office_id=u.office_id
     LEFT JOIN offices o ON o.id=u.office_id
@@ -353,7 +353,7 @@ function currentUser(req, touch = true) {
     WHERE s.token_hash=? AND s.expires_at>? AND ((COALESCE(w.legacy_sessions,0)=1 AND s.remembered=1) OR s.last_active_at>CASE WHEN COALESCE(w.legacy_sessions,0)=1 THEN CAST(? AS BIGINT) ELSE CAST(? AS BIGINT) END)
       AND (p.user_id IS NULL OR (p.enabled=1 AND u.role='agent')) AND (u.role='platform_admin' OR (o.id IS NOT NULL AND o.active=1))`)
     .get(hash, timestamp, timestamp - EMPLOYEE_SESSION_MS,timestamp - SESSION_IDLE_MS);
-  if (row && touch) db.prepare('UPDATE sessions SET last_active_at=? WHERE token_hash=?').run(timestamp, hash);
+  if (row && touch && timestamp-Number(row.last_active_at)>=30000) db.prepare('UPDATE sessions SET last_active_at=? WHERE token_hash=? AND last_active_at<?').run(timestamp, hash,timestamp-29999);
   if(!row||!gumroad.entitlement(db,row.office_id))return null;const u=publicUser(row);if(Number(row.legacySessions)===1)Object.defineProperty(u,'sessionKey',{value:hash,enumerable:false});return u;
 }
 function currentPlatform(req,touch=true){
@@ -494,7 +494,7 @@ async function processAPI(req, res, url) {
   // Polling/monitoring endpoints are read-only and must not extend idle sessions.
   const touch=req.method !== 'GET'&&p!=='/api/presence';
   const user = currentUser(req,touch)||currentPlatform(req,touch);
-  if (p === '/api/platform/diagnostics' && req.method === 'GET'){requireRole(user,'platform_admin');return send(res,200,runtime.diagnostics());}
+  if (p === '/api/platform/diagnostics' && req.method === 'GET'){requireRole(user,'platform_admin');const diagnostics=runtime.diagnostics();try{diagnostics.storage=require('./resource-usage').read(db);}catch{diagnostics.storage=null;}return send(res,200,diagnostics);}
   if (p === '/api/auth/me' && req.method === 'GET') return send(res, 200, { user });
   if(p.startsWith('/api/identity/')){
     requireRole(user,'agent','qc','admin','platform_admin');
@@ -1440,7 +1440,7 @@ if(process.env.CRICKET_SEED_DEMO_OFFICE==='1'){
     }catch(error){db.exec('ROLLBACK');throw error;}
   }
 }
-const runtime=createRuntime({probe:()=>db.prepare('SELECT 1 AS ok').get()?.ok===1,databaseStats:()=>db.diagnostics?.()||{engine:'sqlite',adapter:'local_sync'}});
+const runtime=createRuntime({probeTtlMs:15000,probe:()=>db.prepare('SELECT 1 AS ok').get()?.ok===1,databaseStats:()=>db.diagnostics?.()||{engine:'sqlite',adapter:'local_sync'}});
 let activeHandlers=0,serverClosed=false,shutdownTimer=null,finishedShutdown=false;
 const requestHandler = async (req, res) => {
   applyResponseSafety(res,SECURE);
@@ -1484,3 +1484,4 @@ function shutdown(){if(runtime.isDraining())return;clearInterval(gumroadTimer);c
   connect.closeAll();server.close(()=>{serverClosed=true;finishShutdown();});server.closeIdleConnections?.();
 }
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
+
