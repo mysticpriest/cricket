@@ -1218,7 +1218,7 @@ async function processAPI(req, res, url) {
 /* Authenticated workspace files are protected on the server.
    Frontend role cards are only visual hints; this is the access boundary. */
 const {decorate:decorateLoading}=require('../landing/loading');
-const PUBLIC_FILES = new Set(['/cricket-design.css','/cricket-interface.css','/cricket-interface.js','/landing/loading.css','/landing/loading.js','/login.html','/login.js','/login.css','/workspace.css','/fluent.css',
+const PUBLIC_FILES = new Set(['/cricket-design.css','/cricket-interface.css','/cricket-interface.js','/cricket-motion.css','/cricket-motion.js','/landing/loading.css','/landing/loading.js','/login.html','/login.js','/login.css','/workspace.css','/fluent.css',
   '/office.html','/office.js','/office.css','/assets/neutrauma-logo.webp',
   '/assets/cricket-support.webp','/client.html','/client.js','/customer.css','/register.html','/activate.html','/register.js','/legal.html','/terms.html','/privacy.html','/refund.html','/cookies.html','/accessibility.html','/business.html','/trust.css','/privacy-ui.css','/privacy-request.html','/privacy-request.js','/support.html']);
 const PAGE_ROLES = new Map([
@@ -1489,4 +1489,5 @@ function shutdown(){if(runtime.isDraining())return;clearInterval(gumroadTimer);c
   connect.closeAll();server.close(()=>{serverClosed=true;finishShutdown();});server.closeIdleConnections?.();
 }
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
+
 
