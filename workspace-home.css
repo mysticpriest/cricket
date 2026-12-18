@@ -9,3 +9,26 @@ body[data-brand=ocean]{--teal:#245b92;--soft:#e7eff9}body[data-brand=violet]{--t
 .app .appicon{border-radius:13px;transition:box-shadow .16s,transform .16s}
 @media(hover:hover) and (pointer:fine){.app:hover .appicon{transform:translateY(-1px)}}
 @media(prefers-reduced-motion:reduce){.app:hover .appicon{transform:none}.app .appicon{transition:none}}
+
+
+/* Workspace polish v2 — the office palette remains the source of color. */
+body[data-crk-office=home] .workspace-welcome{background:linear-gradient(115deg,#fff 42%,color-mix(in srgb,var(--soft) 68%,#fff));padding:clamp(17px,2.6vw,34px);border-radius:19px;box-shadow:0 10px 36px #152c3709}
+body[data-crk-office=home] .workspace-welcome-art{width:clamp(100px,24vw,275px);max-width:34%;margin-inline:auto}
+body[data-crk-office=home] .workspace-welcome .sub{max-width:58ch;line-height:1.6}
+body[data-crk-office=home] .studio-actions{align-items:end}
+body[data-crk-office=home] .rail nav button{min-height:44px;transition:background .15s ease,border-color .15s ease}
+body[data-crk-office=home] .metric,body[data-crk-office=home] .panel,body[data-crk-office=home] .app{border-radius:15px}
+body[data-crk-office=home] .metric{min-height:110px}
+body[data-crk-office=home] .directory-count{font-size:12px;color:var(--muted);margin:4px 0;min-height:1.3em}
+body[data-crk-office=home] .filters{align-items:end}
+body[data-crk-office=home] .directory-search-label{font-size:11px;font-weight:650;display:grid;gap:5px;color:var(--muted)}
+body[data-crk-office=home] .directory-search-label input{width:clamp(180px,21vw,290px);transition:width .22s cubic-bezier(.45,0,.25,1),box-shadow .15s}
+body[data-crk-office=home] .directory-search-label input:focus{width:clamp(190px,26vw,330px);box-shadow:0 0 0 3px var(--soft)}
+body[data-crk-office=home] .app .pin{width:42px;height:42px;display:grid;place-items:center;border-radius:11px;margin:3px}
+body[data-crk-office=home] .app .pin[aria-pressed=true]{background:var(--soft);color:var(--teal)}
+body[data-crk-office=home] .app .pin[aria-pressed=true] svg{fill:currentColor}
+body[data-crk-office=home] .app small{font-size:12px;line-height:1.5}
+body[data-crk-office=home] #workspaceLoading .metric .crk-motion-skeleton{min-height:65px;padding:0}
+body[data-crk-office=home] #workspaceLoading .metric .crk-motion-skeleton span:nth-child(2){height:28px;width:48%}
+@media(max-width:680px){body[data-crk-office=home] .directory-search-label{flex:1;min-width:0}body[data-crk-office=home] .directory-search-label input,body[data-crk-office=home] .directory-search-label input:focus{width:100%}body[data-crk-office=home] .app .pin{width:44px;height:44px}}
+@media(prefers-reduced-motion:reduce){body[data-crk-office=home] .directory-search-label input{transition:none!important}}
