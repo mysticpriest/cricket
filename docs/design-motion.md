@@ -63,3 +63,20 @@ stagger, skeleton and busy cleanup, scroll replacement, confirmation guards and
 asset injection. Actual browser and Electron acceptance, particularly first-time
 login, real uploads and live calling, should be performed on test accounts/data
 before expanding expressive motion to new critical controls.
+
+
+## Workspace expansion (v2)
+- Workspace Home: bounded dashboard skeletons, local directory filtering without
+  rebuilding the dashboard/navigation, accessible counts, visible search labels,
+  larger favorite controls, and confirmation feedback only after preferences save.
+- Teams: compare actual visible message and channel data before replacing nodes.
+  Preserve scroll and focus within the same discussion, skip needless announcements
+  during unchanged background polling, show loading and post-submit progress.
+- Calendar: a stable month/week view control, today and selection cues, keyboard
+  focus across day changes, pending/unavailable agenda states, and distinct event
+  cancellation actions. Event recurrence, permission checks and APIs are unchanged.
+- Communities: a confirmed-only liquid heart reaction, bounded list entrances, a
+  loading handoff and improved empty states. Moderation and membership APIs remain
+  unchanged.
+- No new image downloads, database calls, background intervals, or dependencies.
+  Reuse the existing workspace illustration and local iconography.
