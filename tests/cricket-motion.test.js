@@ -16,7 +16,7 @@ function setup(reduced=false){
 }
 test('decorator installs local enhancement before deferred scripts, CSS after app styles and no duplicate injection',()=>{
  const h='<html><head><script defer src="/crm.js"></script></head><body></body></html>';const d=decorateInterface(h);
- assert.ok(d.indexOf('/cricket-motion.js')<d.indexOf('/crm.js'));assert.match(d,/cricket-motion\.css\?v=1/);assert.equal(decorateInterface(d),d);
+ assert.ok(d.indexOf('/cricket-motion.js')<d.indexOf('/crm.js'));assert.match(d,/cricket-motion\.css\?v=2/);assert.equal(decorateInterface(d),d);
  assert.equal(decorateInterface('<head><meta http-equiv="refresh" content="0"></head><body></body>'),'<head><meta http-equiv="refresh" content="0"></head><body></body>');
 });
 test('menu entrances use 250ms/.95, exits 120ms and immediately become inert',async()=>{
@@ -50,4 +50,44 @@ test('cloud hold confirmation keeps the existing server mutation behind a confir
 test('critical workflow code is not attached to presentation hooks',()=>{
  assert.doesNotMatch(read('cricket-motion.js'),/\/api\/|location\.reload|document\.cookie/);
  const css=read('cricket-motion.css');assert.match(css,/prefers-reduced-motion/);assert.match(css,/forced-colors/);assert.match(css,/--crk-menu:250ms/);assert.match(css,/--crk-exit:120ms/);
+});
+
+test('focus restoration follows a logical control without stealing active focus',()=>{
+ const {M,element,document}=setup(),host=element(),old=element(),replacement=element(),other=element();
+ old.dataset.crkFocus=replacement.dataset.crkFocus='day:2026-12-18';
+ host.append(old);host.contains=n=>host.children.includes(n);document.activeElement=old;
+ let focused=0;replacement.focus=()=>focused++;
+ const restore=M.focusSnapshot(host);old.isConnected=false;host.replaceChildren(replacement);document.activeElement=document.body;restore();assert.equal(focused,1);
+ document.activeElement=other;restore();assert.equal(focused,1);
+ document.activeElement=document.body;replacement.disabled=true;restore();assert.equal(focused,1);
+});
+
+// Execute the application rendering paths against a minimal DOM without making
+// authenticated requests, timers, or live employee changes.
+function pageHarness(file,inject,stop){
+ const nodes=new Map(),dom={body:null,activeElement:null,querySelectorAll:()=>[],getElementById(id){if(!nodes.has(id))nodes.set(id,make('div'));return nodes.get(id);},createElement:make,createElementNS:(_,tag)=>make(tag)};
+ function make(tag){const n={tagName:tag,dataset:{},attrs:{},children:[],textContent:'',value:'',hidden:false,disabled:false,classList:{add(){},remove(){},toggle(){}},setAttribute(k,v){this.attrs[k]=v;},getAttribute(k){return this.attrs[k];},append(...nodes){this.children.push(...nodes);},replaceChildren(...nodes){this.children=nodes;},get childElementCount(){return this.children.length;},querySelectorAll(selector){return this.children.flatMap(c=>[...(selector==='button'&&c.tagName==='button'?[c]:[]),...c.querySelectorAll(selector)]);},focus(){dom.activeElement=this;}};return n;}
+ dom.body=make('body');dom.activeElement=dom.body;
+ const source=read(file),i=source.indexOf(stop);assert.ok(i>0);
+ const context={document:dom,window:{},console,Date,URLSearchParams};
+ vm.runInNewContext(source.slice(0,i)+inject+'\n})();',context);
+ return {dom,api:context.window.testPage};
+}
+test('Teams preserves node identity across identical responses, but updates changed content and a cleared channel',()=>{
+ const {dom,api}=pageHarness('teams.js',`window.testPage={set:(d,t,c)=>{data=d;teamId=t;channelId=c;},renderTree,renderPosts};`,"$('Back').onclick=");
+ api.set({canManage:true,teams:[{id:1,name:'Team',visibility:'office',channels:[{id:2,name:'General'},{id:3,name:'Other'}]}]},1,2);
+ api.renderTree();const originalTree=dom.getElementById('tsTeams').children[0];api.renderTree();assert.equal(dom.getElementById('tsTeams').children[0],originalTree);
+ const result={limited:false,posts:[{id:1,author:'Agent',body:'Hello',created_at:'2026-12-18T09:00:00Z',replies:0}]};
+ api.renderPosts(result);const host=dom.getElementById('tsPosts'),first=host.children[0];assert.equal(api.renderPosts(result),false);assert.equal(host.children[0],first);
+ api.renderPosts({...result,posts:[{...result.posts[0],body:'Updated'}]});assert.notEqual(host.children[0],first);assert.equal(host.children[0].children[1].textContent,'Updated');
+ host.replaceChildren();api.renderPosts(result);assert.equal(host.children[0].children[1].textContent,'Hello');
+ api.set({teams:[{id:1,name:'Team',visibility:'office',channels:[{id:3,name:'Other'}]}]},1,3);api.renderPosts(result);assert.equal(host.children[0].children[1].textContent,'Hello');
+});
+test('dashboard directory search updates counts, preserves navigation nodes and leaves widgets alone',()=>{
+ const {dom,api}=pageHarness('workspace-home.js',`window.testPage={set:d=>{data=d;},renderDirectory,renderNavigation,select};`,'let loading=true;');
+ api.set({apps:[{href:'todo.html',title:'Focus',description:'Tasks',group:'Office',icon:'check'},{href:'calendar.html',title:'Calendar',description:'Schedule',group:'Office',icon:'calendar'}],preferences:{pinned:['todo.html']}});
+ api.renderNavigation();api.renderDirectory();const nav=dom.getElementById('navigation').children[0],metrics=dom.getElementById('metrics'),actual=dom.createElement('article');metrics.append(actual);
+ dom.getElementById('search').value='schedule';api.renderDirectory();assert.equal(dom.getElementById('directoryCount').textContent,'1 application found');assert.equal(metrics.children[0],actual);assert.equal(dom.getElementById('navigation').children[0],nav);
+ api.select('Favorites');assert.equal(dom.getElementById('directoryCount').textContent,'1 application available');assert.equal(dom.getElementById('navigation').children[0],nav);assert.equal(dom.getElementById('personal').hidden,true);
+ dom.getElementById('search').value='unknown';api.renderDirectory();assert.equal(dom.getElementById('directoryCount').textContent,'0 applications found');
 });
