@@ -78,7 +78,15 @@ function route({p,req,res,url,user,db,send,readBody,audit}){
  if(/^\/api\/crm\/(clients|campaigns)(?:\/|$)/.test(p))return clientRoutes({p,req,res,user,db,send,readBody,audit,office});
  if(p==='/api/crm/flow'&&verb==='GET')return require('./crm-flow').route({db,office,url,send,res});
  const flowFollow=p.match(/^\/api\/crm\/flow\/leads\/([a-f0-9-]{36})\/followup$/i);if(flowFollow&&verb==='PATCH')return readBody(req).then(b=>{const l=lead(db,office,flowFollow[1]);if(l.do_not_contact||['Won','Lost'].includes(l.stage))fail(409,'Prospect is not eligible for follow-up');return require('./crm-flow').followup({db,office,lead:l,body:b,user,send,res,audit});});
- if(p==='/api/crm/leads'&&verb==='GET'){const rows=db.prepare('SELECT * FROM clover_crm_leads WHERE office_id=? ORDER BY updated_at DESC LIMIT 1000').all(office);const counts=db.prepare('SELECT stage,COUNT(*) AS count FROM clover_crm_leads WHERE office_id=? GROUP BY stage').all(office);return send(res,200,{leads:rows,counts,stages:STAGES});}
+ if(p==='/api/crm/leads'&&verb==='GET'){
+  const params=url?.searchParams||new URLSearchParams(),hasPage=params.has('limit')||params.has('offset'),limit=Number(params.get('limit')||1000),offset=Number(params.get('offset')||0);
+  if(!Number.isSafeInteger(limit)||limit<1||limit>1000||!Number.isSafeInteger(offset)||offset<0||offset>1000000)fail(400,'Invalid lead page');
+  const result=require('./resource-cache').read(db,JSON.stringify(['crm-leads',office,limit,offset,hasPage]),['clover_crm_leads'],15000,()=>{
+   const rows=db.prepare('SELECT * FROM clover_crm_leads WHERE office_id=? ORDER BY updated_at DESC,id LIMIT ? OFFSET ?').all(office,limit,offset);
+   const counts=db.prepare('SELECT stage,COUNT(*) AS count FROM clover_crm_leads WHERE office_id=? GROUP BY stage').all(office);
+   return {leads:rows,counts,stages:STAGES,...(hasPage?{offset,limit,total:counts.reduce((n,x)=>n+Number(x.count),0)}:{})};
+  });return send(res,200,result);
+ }
  if(p==='/api/crm/leads'&&verb==='POST')return readBody(req).then(b=>{const v=payload(b),d=outreach.leadDetails(db,office,b),c=assignment(db,office,b),id=randomUUID(),now=new Date().toISOString();db.prepare('INSERT INTO clover_crm_leads(id,office_id,company,contact,email,phone,campaign,stage,notes,created_by,created_at,updated_at,campaign_id,job_title,industry,website,region,tags,follow_up,owner_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,office,v.company,v.contact,v.email,v.phone,c?.name||v.campaign,v.stage,v.notes,user.id,now,now,c?.id||null,d.job_title,d.industry,d.website,d.region,d.tags,d.follow_up,d.owner_id);audit(null,user.id,'crm_lead_created','CRM record '+id);return send(res,201,{lead:lead(db,office,id)});});
  const stageRoute=p.match(/^\/api\/crm\/leads\/([a-f0-9-]{36})\/stage$/i);
  if(stageRoute&&verb==='PATCH')return readBody(req).then(b=>{
@@ -122,3 +130,4 @@ function route({p,req,res,url,user,db,send,readBody,audit}){
  fail(404,'CRM route not found');
 }
 module.exports={setup,route,STAGES,OUTCOMES};
+

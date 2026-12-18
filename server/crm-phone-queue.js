@@ -19,28 +19,42 @@ function syncFinished(db,office,snap,now=Date.now()){
  // Preserve call history and suppression records.
  return cutoff;
 }
-function finishedRows(db,office,now=Date.now()){const cutoff=stamp(now-14*DAY),entries=db.prepare('SELECT phone_hash,finished_at FROM crm_finished_phones WHERE office_id=? AND finished_at>? ORDER BY finished_at DESC').all(office,cutoff),leads=db.prepare('SELECT id,company,contact,phone,campaign,stage FROM clover_crm_leads WHERE office_id=? ORDER BY updated_at DESC,id').all(office),by=new Map();for(const l of leads){const n=normalize(l.phone);if(n&&!by.has(hash(n)))by.set(hash(n),l);}return entries.map(e=>({...by.get(e.phone_hash),finished_at:e.finished_at,expires_at:stamp(Date.parse(e.finished_at)+14*DAY),attempts:3})).filter(r=>r.id);}
+// Finished-list housekeeping is derived from a fresh snapshot. Skip redundant
+// writes and whole-lead scans between reads; any call-affecting write invalidates it.
+const finishedSync=new WeakMap(), finishedDeps=['clover_crm_leads','clover_crm_activity','crm_sales_list_rows','crm_quo_attempts','crm_quo_calls','crm_phone_dials','crm_phone_suppressions'];
+function syncFinishedIfDue(db,office,snap,now=Date.now()){
+ const revision=db.readRevision?.(finishedDeps);
+ if(revision==null)return syncFinished(db,office,snap||snapshot(db,office,now),now);
+ let state=finishedSync.get(db);if(!state){state=new Map();finishedSync.set(db,state);}
+ const prev=state.get(office);if(prev&&prev.revision===revision&&now-prev.at<60000)return;
+ syncFinished(db,office,snap||snapshot(db,office,now),now);
+ if(state.size>=256&&!state.has(office))state.delete(state.keys().next().value);
+ state.set(office,{revision:db.readRevision(finishedDeps),at:now});
+}
+function finishedRows(db,office,now=Date.now()){const cutoff=stamp(now-14*DAY),entries=db.prepare('SELECT phone_hash,finished_at FROM crm_finished_phones WHERE office_id=? AND finished_at>? ORDER BY finished_at DESC').all(office,cutoff);if(!entries.length)return [];const leads=db.prepare('SELECT id,company,contact,phone,campaign,stage FROM clover_crm_leads WHERE office_id=? ORDER BY updated_at DESC,id').all(office),by=new Map();for(const l of leads){const n=normalize(l.phone);if(n&&!by.has(hash(n)))by.set(hash(n),l);}return entries.map(e=>({...by.get(e.phone_hash),finished_at:e.finished_at,expires_at:stamp(Date.parse(e.finished_at)+14*DAY),attempts:3})).filter(r=>r.id);}
 function stamp(n){return new Date(n).toISOString();}
 function record(db,office,phoneHash,at){if(!Number.isFinite(Date.parse(at)))return;db.prepare("INSERT INTO crm_quo_queue_cooldowns(office_id,phone_hash,completed_at) VALUES(?,?,?) ON CONFLICT(office_id,phone_hash) DO UPDATE SET completed_at=CASE WHEN excluded.completed_at>crm_quo_queue_cooldowns.completed_at THEN excluded.completed_at ELSE crm_quo_queue_cooldowns.completed_at END").run(office,phoneHash,at);}
 function recordDial(db,office,key,phoneHash,at){const time=Date.parse(at);if(typeof key!=='string'||!key||!phoneHash||!Number.isFinite(time)||time>Date.now()+60000)return;db.prepare("INSERT INTO crm_phone_dials(office_id,call_key,phone_hash,dial_at) VALUES(?,?,?,?) ON CONFLICT(office_id,call_key) DO NOTHING").run(office,key,phoneHash,stamp(time));}
 function suppress(db,office,phone,at=new Date().toISOString()){const n=normalize(phone);if(!n)return false;db.prepare('INSERT INTO crm_phone_suppressions(office_id,phone_hash,created_at) VALUES(?,?,?) ON CONFLICT(office_id,phone_hash) DO NOTHING').run(office,hash(n),at);return true;}
 function preserveOptOuts(db){for(const r of db.prepare('SELECT office_id,phone FROM clover_crm_leads WHERE do_not_contact=1').all())suppress(db,r.office_id,r.phone);}
-function snapshot(db,office,now=Date.now()){
+function snapshot(db,office,now=Date.now(),targetPhone=null){
+ const target=targetPhone?normalize(targetPhone):null, targetHash=target?hash(target):null;
+ const targetClause=targetHash?' AND phone_hash=?':'', targetArgs=targetHash?[targetHash]:[];
  const active=new Set(),last=new Map(),history=new Map(),seen=new Set(),safety=new Map(),suppressed=new Set();
- const attempts=db.prepare("SELECT phone_hash,state,created_at,event_at FROM crm_quo_attempts WHERE office_id=? AND ((state='prepared' AND created_at>=?) OR (state IN ('ringing','connected') AND event_at>=?) OR (state='completed' AND event_at>=?) OR (state='uncertain' AND provider_id='' AND event_at>=?))").all(office,stamp(now-RESERVATION),stamp(now-ACTIVE),stamp(now-30*DAY),stamp(now-RESET_HOLD));
+ const attempts=db.prepare("SELECT phone_hash,state,created_at,event_at FROM crm_quo_attempts WHERE office_id=? AND ((state='prepared' AND created_at>=?) OR (state IN ('ringing','connected') AND event_at>=?) OR (state='completed' AND event_at>=?) OR (state='uncertain' AND provider_id='' AND event_at>=?))"+targetClause).all(office,stamp(now-RESERVATION),stamp(now-ACTIVE),stamp(now-30*DAY),stamp(now-RESET_HOLD),...targetArgs);
  for(const a of attempts){if(a.state==='completed'){const at=Date.parse(a.event_at);if(Number.isFinite(at))last.set(a.phone_hash,Math.max(last.get(a.phone_hash)||0,at));}else active.add(a.phone_hash);}
- for(const a of db.prepare('SELECT phone_hash,completed_at FROM crm_quo_queue_cooldowns WHERE office_id=? AND completed_at>=?').all(office,stamp(now-30*DAY))){const at=Date.parse(a.completed_at);if(Number.isFinite(at))last.set(a.phone_hash,Math.max(last.get(a.phone_hash)||0,at));}
- const add=(id,k,at)=>{if(!id||seen.has(id)||!k||!Number.isFinite(Date.parse(at)))return;seen.add(id);if(!history.has(k))history.set(k,[]);history.get(k).push(Date.parse(at));};
- for(const a of db.prepare('SELECT call_key,phone_hash,dial_at FROM crm_phone_dials WHERE office_id=?').all(office))add(a.call_key,a.phone_hash,a.dial_at);
+ for(const a of db.prepare('SELECT phone_hash,completed_at FROM crm_quo_queue_cooldowns WHERE office_id=? AND completed_at>=?'+targetClause).all(office,stamp(now-30*DAY),...targetArgs)){const at=Date.parse(a.completed_at);if(Number.isFinite(at))last.set(a.phone_hash,Math.max(last.get(a.phone_hash)||0,at));}
+ const add=(id,k,at)=>{if(!id||seen.has(id)||!k||(targetHash&&k!==targetHash)||!Number.isFinite(Date.parse(at)))return;seen.add(id);if(!history.has(k))history.set(k,[]);history.get(k).push(Date.parse(at));};
+ for(const a of db.prepare('SELECT call_key,phone_hash,dial_at FROM crm_phone_dials WHERE office_id=?'+targetClause).all(office,...targetArgs))add(a.call_key,a.phone_hash,a.dial_at);
  // Historical preparations linked to a provider call are retained as a start-time proxy.
- for(const a of db.prepare("SELECT provider_id,phone_hash,created_at,event_at,state FROM crm_quo_attempts WHERE office_id=? AND provider_id IS NOT NULL AND provider_id<>'' ORDER BY created_at").all(office)){add('quo:'+a.provider_id,a.phone_hash,a.created_at);if(a.state==='uncertain')safety.set(a.phone_hash,Math.max(safety.get(a.phone_hash)||0,Date.parse(a.event_at)+DAY));}
+ for(const a of db.prepare("SELECT provider_id,phone_hash,created_at,event_at,state FROM crm_quo_attempts WHERE office_id=? AND provider_id IS NOT NULL AND provider_id<>''"+targetClause+' ORDER BY created_at').all(office,...targetArgs)){add('quo:'+a.provider_id,a.phone_hash,a.created_at);if(a.state==='uncertain')safety.set(a.phone_hash,Math.max(safety.get(a.phone_hash)||0,Date.parse(a.event_at)+DAY));}
  const columns=table=>new Set(db.prepare('PRAGMA table_info('+table+')').all().map(x=>x.name));
  const qc=columns('crm_quo_calls'),lc=columns('clover_crm_leads'),ac=columns('clover_crm_activity');
  if(qc.has('activity_id')&&lc.has('phone')&&ac.has('created_at'))for(const a of db.prepare('SELECT c.provider_id,l.phone,a.created_at FROM crm_quo_calls c JOIN clover_crm_leads l ON l.id=c.lead_id AND l.office_id=c.office_id JOIN clover_crm_activity a ON a.id=c.activity_id AND a.office_id=c.office_id WHERE c.office_id=?').all(office)){const n=normalize(a.phone);if(n)add('quo:'+a.provider_id,hash(n),a.created_at);}
  if(lc.has('phone')&&ac.has('source')&&ac.has('channel')&&ac.has('direction'))for(const a of db.prepare("SELECT a.id,l.phone,a.created_at FROM clover_crm_activity a JOIN clover_crm_leads l ON l.id=a.lead_id AND l.office_id=a.office_id WHERE a.office_id=? AND a.channel='call' AND a.direction='outbound' AND a.source<>'quo'").all(office)){const n=normalize(a.phone);if(n)add('manual:'+a.id,hash(n),a.created_at);}
  // An opt-out on any imported duplicate applies to the destination, not only its list row.
- if(lc.has('phone')&&lc.has('do_not_contact'))for(const row of db.prepare('SELECT phone FROM clover_crm_leads WHERE office_id=? AND do_not_contact=1').all(office)){const n=normalize(row.phone);if(n)suppressed.add(hash(n));}
- for(const row of db.prepare('SELECT phone_hash FROM crm_phone_suppressions WHERE office_id=?').all(office))suppressed.add(row.phone_hash);
+ if(lc.has('phone')&&lc.has('do_not_contact'))for(const row of db.prepare('SELECT phone FROM clover_crm_leads WHERE office_id=? AND do_not_contact=1').all(office)){const n=normalize(row.phone);if(n&&(!targetHash||hash(n)===targetHash))suppressed.add(hash(n));}
+ for(const row of db.prepare('SELECT phone_hash FROM crm_phone_suppressions WHERE office_id=?'+targetClause).all(office,...targetArgs))suppressed.add(row.phone_hash);
  const policy={...settings.read(db,office),maxAttempts:3,perDay:1,retryDays:1,gapHours:24};return {active,last,history,safety,suppressed,now,policy,windowOpen:settings.windowOpen(policy,now)};
 }
 function classify(s,phone){
@@ -60,4 +74,5 @@ function classify(s,phone){
  // Within a band, fewer attempts win first, then longer waiting time.
  function compare(a,b){const at=r=>Date.parse(r.queue_available_at)||0;return a.rank-b.rank||(a.rank===1||a.rank===2?a.queue_attempts-b.queue_attempts||at(a)-at(b)||a.last-b.last:a.rank===4?at(a)-at(b)||a.queue_attempts-b.queue_attempts:0);}
 
-module.exports={DAY,RESERVATION,ACTIVE,RESET_HOLD,SAME_DAY_GAP,MAX_ATTEMPTS,hash,normalize,setup,record,recordDial,suppress,preserveOptOuts,snapshot,classify,compare,syncFinished,finishedRows};
+module.exports={DAY,RESERVATION,ACTIVE,RESET_HOLD,SAME_DAY_GAP,MAX_ATTEMPTS,hash,normalize,setup,record,recordDial,suppress,preserveOptOuts,snapshot,classify,compare,syncFinished,syncFinishedIfDue,finishedRows};
+

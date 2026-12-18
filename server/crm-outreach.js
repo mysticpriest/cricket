@@ -71,7 +71,7 @@ function report(db,office,url){
 }
 function route({p,req,res,url,user,office,db,send,readBody,audit}){
  const verb=req.method;
- if(p==='/api/crm/team'&&verb==='GET')return send(res,200,{members:roster(db,office),me:user.id});
+ if(p==='/api/crm/team'&&verb==='GET')return send(res,200,{members:require('./resource-cache').read(db,'crm-roster:'+office,['users','clover_crm_profiles'],30000,()=>roster(db,office)),me:user.id});
  if(p==='/api/crm/profile'&&verb==='PATCH')return readBody(req).then(b=>{
   const v=fields(b,null,{nickname:80,job_title:120,bio:500,accent:7,extension:30}),target=b.daily_target;
   if(!/^#[0-9a-f]{6}$/i.test(v.accent)||!Number.isInteger(target)||target<0||target>10000)fail(400,'Invalid profile preferences');
@@ -90,3 +90,4 @@ function route({p,req,res,url,user,office,db,send,readBody,audit}){
  fail(404,'CRM outreach route not found');
 }
 module.exports={setup,route,activity,leadDetails,clientDetails,report,CHANNELS};
+
