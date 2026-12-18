@@ -149,7 +149,8 @@ setInterval(()=>{
   for(const element of document.querySelectorAll('[data-route-started]'))
     element.textContent=timeSince(element.dataset.routeStarted);
 },1000);
-setInterval(()=>{refreshPeople();refreshAudit();},4000);
+setInterval(()=>{if(!document.hidden)refreshPeople();},10000);
+setInterval(()=>{if(!document.hidden)refreshAudit();},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshPeople();refreshAudit();}});
 (async()=>{
   try{
@@ -164,3 +165,4 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshPe
     state.loaded=true;
   }catch(error){op.info.textContent=error.message;op.updated.textContent='Unable to connect';}
 })();
+
