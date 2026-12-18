@@ -82,5 +82,16 @@ test('worker queue omits large notes and tags while keeping ordering and legacy 
  INSERT INTO clover_crm_leads VALUES('a',1,'Company','Person','','+15551234567','Campaign',NULL,'New',0,'Industry','Owner','example.com','Region','','Long notes','tag','2026-12-18'),('b',2,'Other','Other','','+15551234568','Other',NULL,'New',0,'','','','','','Other notes','','2026-12-18');`);
  queue.setup(db);const flow=require('../server/crm-flow'), run=(q)=>flow.route({db,office:1,url:new URL('http://localhost/?'+q),send:(_,status,data)=>data,res:{}});
  const legacy=run(''),worker=run('view=worker');assert.equal(legacy.rows[0].notes,'Long notes');assert.ok(!Object.hasOwn(worker.rows[0],'notes'));assert.ok(!Object.hasOwn(worker.rows[0],'tags'));assert.equal(worker.rows[0].queue_priority,legacy.rows[0].queue_priority);assert.deepEqual(worker.rows.map(r=>r.id),['a']);
+ // 15 simulated workers sharing one office view, without contacting any dialer.
+ let revision=0,queries=0;
+ const adapter={readRevision:()=>String(revision),prepare(sql){queries++;return db.prepare(sql);}};
+ const view=(office)=>flow.route({db:adapter,office,url:new URL('http://localhost/?view=worker'),send:(_,status,data)=>data,res:{}});
+ const first=view(1),coldQueries=queries;assert.ok(coldQueries>0);
+ for(let worker=1;worker<15;worker++)assert.deepEqual(view(1),first);
+ assert.equal(queries,coldQueries);assert.equal(cache.stats(adapter).cachedReadHits,14);
+ assert.deepEqual(view(2).rows.map(r=>r.id),['b']);
+ const stamp=new Date().toISOString();db.prepare('INSERT INTO crm_quo_attempts VALUES(?,?,?,?,?,?)').run(1,queue.hash('+15551234567'),'prepared',stamp,stamp,'');revision++;
+ assert.equal(view(1).rows.length,0);assert.equal(view(2).rows.length,1);
+ console.log('15-worker advisory workload:',coldQueries,'DB read preparations for one cold view; 14 cache hits; reservation invalidation and office isolation verified.');
  }finally{db.close();}
 });

@@ -14,6 +14,18 @@
  for(const [name,value] of [['Expired employee sessions',number(s.preview.expiredEmployeeSessions)],['Expired platform sessions',number(s.preview.expiredPlatformSessions)],['Expired Finished entries',number(s.preview.expiredFinishedEntries)],['Trashed files',number(s.preview.trashedCloudFiles)],['Trashed file size',mb(s.preview.trashedCloudBytes)]])row(cleanup,name,value);
  }
  async function refresh(){if(busy)return;busy=true;$('refresh').disabled=true;try{const r=await fetch('/api/platform/diagnostics',{credentials:'same-origin',cache:'no-store'}),d=await r.json();if(!r.ok)throw Error(d.error||'Diagnostics unavailable');render(d);$('status').textContent='Last confirmed '+new Date().toLocaleTimeString();$('status').dataset.error=String(!d.database.ready);}catch(e){for(const id of ['cards','latency','database','storage','cleanup'])$(id).replaceChildren();$('status').textContent=e.message;$('status').dataset.error='true';}finally{busy=false;$('refresh').disabled=false;}}
- $('refresh').onclick=refresh;void refresh();
+ let retentionRevision=null,retentionBusy=false;
+ async function refreshRetention(){
+  if(retentionBusy)return;retentionBusy=true;$('retention-save').disabled=true;
+  try{const r=await fetch('/api/platform/resource-retention',{credentials:'same-origin',cache:'no-store'}),d=await r.json();if(!r.ok)throw Error(d.error||'Retention settings unavailable');
+   const c=d.config,p=d.preview;retentionRevision=c.revision;$('retention-enabled').checked=c.enabled;$('session-grace').value=c.sessionGraceDays;$('trash-review').value=c.cloudTrashReviewDays;$('call-review').value=c.callHistoryReviewDays;
+   const host=$('retention-preview');host.replaceChildren();row(host,'Last cleanup',c.lastRunAt?new Date(c.lastRunAt).toLocaleString():'Not run yet');row(host,'Last cleanup total',number(Object.values(c.lastRemoved).reduce((a,b)=>a+b,0)));row(host,'Expired employee sessions eligible',number(p.eligibleEmployeeSessions));row(host,'Expired platform sessions eligible',number(p.eligiblePlatformSessions));row(host,'Expired office selections eligible',number(p.eligibleOfficeSelections));row(host,'Cloud trash for review only',number(p.cloudTrashFilesForReview)+' files · '+mb(p.cloudTrashBytesForReview));row(host,'Historical outbound calls for review only',number(p.historicalOutboundCallsForReview));row(host,'Daily maximum per authentication category',number(d.batchLimitPerCategory));$('retention-status').textContent='Policy loaded.';
+  }catch(e){retentionRevision=null;$('retention-preview').replaceChildren();$('retention-status').textContent=e.message;}finally{retentionBusy=false;$('retention-save').disabled=retentionRevision===null;}
+ }
+ $('retention-form').onsubmit=async e=>{e.preventDefault();if(retentionBusy||retentionRevision===null)return;retentionBusy=true;$('retention-save').disabled=true;
+  try{const r=await fetch('/api/platform/resource-retention',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:retentionRevision,enabled:$('retention-enabled').checked,sessionGraceDays:Number($('session-grace').value),cloudTrashReviewDays:Number($('trash-review').value),callHistoryReviewDays:Number($('call-review').value)})}),d=await r.json();if(!r.ok)throw Error(d.error||'Save failed');retentionBusy=false;await refreshRetention();if(retentionRevision!==null)$('retention-status').textContent='Settings saved.';
+  }catch(e){$('retention-status').textContent=e.message;}finally{retentionBusy=false;$('retention-save').disabled=retentionRevision===null;}
+ };
+ $('refresh').onclick=()=>{void refresh();void refreshRetention();};void refresh();void refreshRetention();
 })();
 

@@ -21,6 +21,7 @@ const teams=require('./teams');
 const access=require('./access');
 const identity=require('./identity');
 const shiftPolicy=require('./crm-staff-shifts');
+const retention=require('./resource-retention');
 const todo=require('./todo');
 const calendar=require('./calendar');
 const communities=require('./communities');
@@ -237,6 +238,7 @@ const gumroad=require('./gumroad-billing');gumroad.setup(db);
 const onboarding=require('./onboarding');onboarding.setup(db);
 const emailOutbox=require('./email-outbox');emailOutbox.setup(db);
 identity.setup(db);
+retention.setup(db);
 require('./workspace-home').setup(db);
 require('./manual-billing').setup(db);
 const PLATFORM_COOKIE='cricket_platform_session';
@@ -359,12 +361,12 @@ function currentUser(req, touch = true) {
 function currentPlatform(req,touch=true){
   const token=platformCookie(req);
   if(!token||!/^[A-Za-z0-9_-]{43}$/.test(token))return null;
-  const row=db.prepare(`SELECT a.id,a.email,a.display_name AS displayName FROM platform_sessions s
+  const row=db.prepare(`SELECT a.id,a.email,a.display_name AS displayName,s.last_active_at FROM platform_sessions s
     JOIN platform_admins a ON a.id=s.admin_id
     WHERE s.token_hash=? AND s.expires_at>? AND s.last_active_at>?`)
     .get(tokenHash(token),Date.now(),Date.now()-SESSION_IDLE_MS);
   if(!row)return null;
-  if(touch)db.prepare('UPDATE platform_sessions SET last_active_at=? WHERE token_hash=?').run(Date.now(),tokenHash(token));
+  if(touch&&Date.now()-Number(row.last_active_at)>=30000)db.prepare('UPDATE platform_sessions SET last_active_at=? WHERE token_hash=? AND last_active_at<?').run(Date.now(),tokenHash(token),Date.now()-29999);
   return {id:row.id,email:row.email,displayName:row.displayName,role:'platform_admin',office:null};
 }
 function requireRole(user, ...allowed) {
@@ -494,6 +496,9 @@ async function processAPI(req, res, url) {
   // Polling/monitoring endpoints are read-only and must not extend idle sessions.
   const touch=req.method !== 'GET'&&p!=='/api/presence';
   const user = currentUser(req,touch)||currentPlatform(req,touch);
+  // Only real authenticated activity drives housekeeping; no periodic DB wakeup.
+  if(user&&p==='/api/auth/activity'&&req.method==='POST'){try{retention.maybeRun(db);}catch{process.stderr.write('Resource retention deferred after database error.\n');}}
+  if(p==='/api/platform/resource-retention'){requireRole(user,'platform_admin');if(req.method==='GET')return send(res,200,retention.preview(db));if(req.method==='PUT'){const body=await readBody(req);const config=retention.save(db,body);db.prepare('INSERT INTO platform_audit(admin_id,action,office_id,created_at) VALUES(?,?,?,?)').run(user.id,'resource_retention_settings_updated',null,now());return send(res,200,{config});}err(405,'Method unavailable');}
   if (p === '/api/platform/diagnostics' && req.method === 'GET'){requireRole(user,'platform_admin');const diagnostics=runtime.diagnostics();try{diagnostics.storage=require('./resource-usage').read(db);}catch{diagnostics.storage=null;}return send(res,200,diagnostics);}
   if (p === '/api/auth/me' && req.method === 'GET') return send(res, 200, { user });
   if(p.startsWith('/api/identity/')){
