@@ -72,3 +72,15 @@ test('storage report provides read-only cleanup counts and distinguishes estimat
  assert.equal(db.prepare('SELECT count(*) AS n FROM sessions').get().n,2);
  }finally{db.close();}
 });
+test('worker queue omits large notes and tags while keeping ordering and legacy API fields',()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+ db.exec(`CREATE TABLE offices(id INTEGER PRIMARY KEY); INSERT INTO offices VALUES(1),(2);
+ CREATE TABLE crm_quo_attempts(office_id INTEGER,phone_hash TEXT,state TEXT,created_at TEXT,event_at TEXT,provider_id TEXT);
+ CREATE TABLE clover_crm_leads(id TEXT,office_id INTEGER,company TEXT,contact TEXT,email TEXT,phone TEXT,campaign TEXT,campaign_id TEXT,stage TEXT,do_not_contact INTEGER,industry TEXT,job_title TEXT,website TEXT,region TEXT,follow_up TEXT,notes TEXT,tags TEXT,updated_at TEXT);
+ CREATE TABLE clover_crm_activity(id TEXT,office_id INTEGER,lead_id TEXT,outcome TEXT,created_at TEXT);
+ INSERT INTO clover_crm_leads VALUES('a',1,'Company','Person','','+15551234567','Campaign',NULL,'New',0,'Industry','Owner','example.com','Region','','Long notes','tag','2026-12-18'),('b',2,'Other','Other','','+15551234568','Other',NULL,'New',0,'','','','','','Other notes','','2026-12-18');`);
+ queue.setup(db);const flow=require('../server/crm-flow'), run=(q)=>flow.route({db,office:1,url:new URL('http://localhost/?'+q),send:(_,status,data)=>data,res:{}});
+ const legacy=run(''),worker=run('view=worker');assert.equal(legacy.rows[0].notes,'Long notes');assert.ok(!Object.hasOwn(worker.rows[0],'notes'));assert.ok(!Object.hasOwn(worker.rows[0],'tags'));assert.equal(worker.rows[0].queue_priority,legacy.rows[0].queue_priority);assert.deepEqual(worker.rows.map(r=>r.id),['a']);
+ }finally{db.close();}
+});
