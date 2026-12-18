@@ -10,11 +10,11 @@ const queue=require('../server/crm-phone-queue');
 test('idle Flow refresh rate is reduced and backs off without changing active call polling',()=>{
  const source=fs.readFileSync(path.join(__dirname,'../flow.js'),'utf8');
  const model=vm.runInNewContext(source.slice(0,source.indexOf('const $=id'))+'\nflowCallView;');
- assert.equal(model.queuePollDelay(0,0),20000);
- assert.equal(model.queuePollDelay(1,0),40000);
- assert.equal(model.queuePollDelay(2,0),80000);
- assert.equal(model.queuePollDelay(99,0),120000);
- assert.equal(model.queuePollDelay(0,.5),22500);
+ assert.equal(model.queuePollDelay(0,0),45000);
+ assert.equal(model.queuePollDelay(1,0),90000);
+ assert.equal(model.queuePollDelay(2,0),180000);
+ assert.equal(model.queuePollDelay(99,0),180000);
+ assert.equal(model.queuePollDelay(0,.5),47500);
  assert.equal(model.pollDelay({launchedAt:1000},2000,0),2500);
 });
 test('finished sync scans only linked leads when exhausted destinations exist',()=>{
@@ -38,3 +38,4 @@ test('finished sync scans only linked leads when exhausted destinations exist',(
   assert.equal(db.prepare('SELECT COUNT(*) n FROM crm_finished_phones').get().n,1);
  }finally{db.close();}
 });
+
