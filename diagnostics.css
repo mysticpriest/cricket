@@ -14,3 +14,6 @@ button.primary{background:var(--accent);color:white;border-color:var(--accent)}
 header{background-image:var(--cricket-surface-gradient)}
 :is(button,a):not([disabled]){transition:background-color var(--cricket-motion-fast) ease,color var(--cricket-motion-fast) ease,border-color var(--cricket-motion-fast) ease}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+
+.retention-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:15px 0}.retention-fields label{display:grid;gap:6px;font-size:12px;font-weight:650}.retention-fields input{min-width:0;width:100%;padding:9px;border:1px solid var(--line);font:inherit}.retention-toggle{display:flex;gap:8px;align-items:center;font-size:13px}.retention-toggle input{accent-color:var(--accent)}@media(max-width:640px){.retention-fields{grid-template-columns:1fr}}
