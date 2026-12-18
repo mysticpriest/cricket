@@ -101,7 +101,7 @@ async function goToAuthorizedDestination(user){
 document.querySelector('#togglePassword').addEventListener('click',event=>{
   const show=passwordInput.type==='password';
   passwordInput.type=show?'text':'password';
-  event.currentTarget.textContent=show?'Hide':'Show';
+  const b=event.currentTarget,apply=()=>{b.textContent=show?'Hide':'Show';};if(window.CricketMotion)window.CricketMotion.iconSwap(b,apply);else apply();
   event.currentTarget.setAttribute('aria-label',show?'Hide password':'Show password');
 });
 const TAB_KEY='cricket_tab_open';
@@ -139,9 +139,9 @@ form.addEventListener('submit',async event=>{
   await sessionInitialization;
   message.textContent='';
   if(!emailInput.validity.valid||!passwordInput.value){
-    message.textContent='Enter a valid work email and password.';release();return;
+    message.textContent='Enter your work email (name@organization.com) and password, then select Sign in.';release();(!emailInput.validity.valid?emailInput:passwordInput).focus();return;
   }
-  if(!profileField.hidden&&!profileInput.value){message.textContent='Select your own name.';release();return;}
+  if(!profileField.hidden&&!profileInput.value){message.textContent='Select your own name from the staff profile list, then continue.';release();profileInput.focus();return;}
   submit.disabled=true;submit.textContent='Signing in…';
   try{
     const result=await api('/api/auth/login',{
@@ -153,7 +153,7 @@ form.addEventListener('submit',async event=>{
     passwordInput.value='';
     await goToAuthorizedDestination(user);
   }catch(error){
-    message.textContent=error.message==='Failed to fetch'?'Cannot reach the Cricket server.':error.message;
+    message.textContent=error.message==='Failed to fetch'?'Cannot reach Cricket. Check your internet connection and try again.':error.message;
     release();submit.innerHTML='Sign in <span aria-hidden="true">→</span>';
   }
 });
