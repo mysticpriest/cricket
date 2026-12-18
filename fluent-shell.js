@@ -222,26 +222,29 @@
    // their order. Other pages can append at the end of their own header.
    if(host?.classList.contains('topbar-actions'))mount.prepend(shell);
    else mount.append(shell);
+   const isOpen=()=>trigger.getAttribute('aria-expanded')==='true';
    const setOpen=(visible,restore=true)=>{
-     menu.hidden=!visible;
+     if(visible===isOpen())return;
      trigger.setAttribute('aria-expanded',String(visible));
+     if(window.CricketMotion){window.CricketMotion.menu(menu,trigger,visible);window.CricketMotion.edge(menu);}
+     else menu.hidden=!visible;
      if(visible){search.value='';filter();search.focus();}
      else if(restore)trigger.focus();
    };
    trigger.addEventListener('click',()=>{
-     const visible=menu.hidden;
+     const visible=!isOpen();
      setOpen(visible);
      if(!visible)trigger.focus();
    });
    document.addEventListener('pointerdown',e=>{
-     if(!menu.hidden&&!shell.contains(e.target))setOpen(false,false);
+     if(isOpen()&&!shell.contains(e.target))setOpen(false,false);
    });
    document.addEventListener('keydown',e=>{
      const editable=e.target?.closest?.('input,textarea,select,[contenteditable=true]');
      if(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key.toLowerCase()==='g'&&!editable){
-       e.preventDefault();setOpen(menu.hidden);
+       e.preventDefault();setOpen(!isOpen());
      }
-     if(menu.hidden)return;
+     if(!isOpen())return;
      if(e.key==='Escape'){e.preventDefault();setOpen(false);return;}
      if(e.target!==search&&!entries.some(entry=>entry.link===e.target))return;
      const visible=entries.filter(entry=>!entry.link.hidden).map(entry=>entry.link);
@@ -250,7 +253,7 @@
      else if(e.key==='ArrowUp'&&visible.length){e.preventDefault();if(current===0)search.focus();else visible[current<0?visible.length-1:current-1].focus();}
      else if(e.key==='Enter'&&e.target===search&&visible.length){e.preventDefault();visible[0].click();}
    });
-   shell.addEventListener('focusout',e=>{if(!menu.hidden&&e.relatedTarget&&!shell.contains(e.relatedTarget))setOpen(false,false);});
+   shell.addEventListener('focusout',e=>{if(isOpen()&&e.relatedTarget&&!shell.contains(e.relatedTarget))setOpen(false,false);});
  }
  // Load real-time Connect notifications on every entitled Cricket screen.
  // The dedicated Connect screen already includes this asset and owns its SSE
@@ -315,3 +318,4 @@
    document.addEventListener('DOMContentLoaded',()=>void initialize(),{once:true});
  else void initialize();
 })();
+
