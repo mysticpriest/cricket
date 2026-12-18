@@ -12,7 +12,7 @@ if(new URLSearchParams(location.search).get('change')!=='1')fetch('/api/auth/me'
 const brandColor=color=>/^#[0-9a-f]{6}$/i.test(color||'')?color:'#215d90';
 document.querySelector('#officeToggle').addEventListener('click',()=>{
   const show=keyInput.type==='password';keyInput.type=show?'text':'password';
-  document.querySelector('#officeToggle').textContent=show?'Hide':'Show';
+  const b=document.querySelector('#officeToggle'),apply=()=>{b.textContent=show?'Hide':'Show';};if(window.CricketMotion)window.CricketMotion.iconSwap(b,apply);else apply();
   document.querySelector('#officeToggle').setAttribute('aria-label',show?'Hide office key':'Show office key');
 });
 function showOfficeHandoff(result){
@@ -36,7 +36,7 @@ function showOfficeHandoff(result){
 keyForm.addEventListener('submit',async event=>{
   event.preventDefault();if(selecting)return;
   const key=keyInput.value.trim();
-  if(key.length<16){message.textContent='Enter the office key issued by your organization.';return;}
+  if(key.length<16){message.textContent='Enter the complete office key provided by your administrator, then continue.';keyInput.focus();return;}
   selecting=true;keyForm.setAttribute('aria-busy','true');submit.disabled=true;submit.textContent='Checking key…';message.textContent='';
   try{
     // A new office selection always ends the previous employee/platform session.
@@ -51,10 +51,10 @@ keyForm.addEventListener('submit',async event=>{
     try{sessionStorage.removeItem('cricket_tab_open');sessionStorage.removeItem('cricket_last_activity');}catch(_){}
     keyInput.value='';
     showOfficeHandoff(result);
-    const delay=window.matchMedia('(prefers-reduced-motion: reduce)').matches?120:1250;
+    const delay=window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:300;
     window.setTimeout(()=>location.replace('login.html?next='+encodeURIComponent(dest)),delay);
   }catch(error){
-    message.textContent=error.message==='Failed to fetch'?'Cannot reach the Cricket server.':error.message;
+    message.textContent=error.message==='Failed to fetch'?'Cannot reach Cricket. Check your internet connection and try again.':error.message;
     selecting=false;keyForm.removeAttribute('aria-busy');submit.disabled=false;submit.innerHTML='Continue <span aria-hidden="true">→</span>';
   }
 });
