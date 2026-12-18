@@ -7,6 +7,9 @@ umask 077
 if [[ ${#BACKUP_PASSPHRASE} -lt 32 ]]; then echo 'Backup passphrase must be at least 32 characters' >&2; exit 1; fi
 # Require direct TLS to Neon for live dumps. Local plaintext is accepted only for CI fixtures.
 if [[ "${BACKUP_TEST_MODE:-0}" != 1 ]]; then
+ # An old recovery project's secret must never silently create a valid but stale backup.
+ : "${BACKUP_EXPECTED_HOST:?Set the BACKUP_EXPECTED_HOST repository variable to the current direct Neon hostname}"
+ node -e 'const u=new URL(process.env.BACKUP_DATABASE_URL);if(u.hostname!==process.env.BACKUP_EXPECTED_HOST)process.exit(1)' || { echo 'Backup target mismatch: verify the current Cricket production endpoint.' >&2; exit 1; }
  node -e 'const u=new URL(process.env.BACKUP_DATABASE_URL);if(!["postgres:","postgresql:"].includes(u.protocol)||!u.hostname.endsWith(".neon.tech")||u.hostname.includes("-pooler.")||!["require","verify-ca","verify-full"].includes(u.searchParams.get("sslmode")))process.exit(1)' || { echo 'Use a direct Neon TLS connection' >&2; exit 1; }
 fi
 tmp="$(mktemp -d)"
@@ -18,7 +21,9 @@ out="${BACKUP_OUTPUT_DIR:-backup-output}/cricket-$(date -u +%Y%m%dT%H%M%SZ).dump
 diagnose() {
   local log="$1"
   if [[ "${BACKUP_TEST_MODE:-0}" == 1 ]]; then cat "$log" >&2; fi
-  if grep -Eqi 'password authentication failed|no password supplied|authentication failed|SASL authentication' "$log"; then
+  if grep -Eqi '53000|quota.{0,40}(exceed|exhaust|limit)|exceeded.{0,40}(quota|allowance|limit)|compute.{0,40}suspend' "$log"; then
+    echo 'Backup blocked by provider quota or suspended compute: check Neon Free plan usage; do not change billing automatically.' >&2
+  elif grep -Eqi 'password authentication failed|no password supplied|authentication failed|SASL authentication' "$log"; then
     echo 'Backup authentication failed: verify the password in BACKUP_DATABASE_URL.' >&2
   elif grep -Eqi 'certificate|sslrootcert|SSL error|TLS error|SSL connection|channel binding' "$log"; then
     echo 'Backup TLS verification failed: check the certificate trust store and Neon connection settings.' >&2
@@ -48,7 +53,7 @@ if [[ "${BACKUP_TEST_MODE:-0}" != 1 ]]; then
 fi
 # Isolate connection failure from dump failure and avoid Docker entrypoint
 # argument rewriting. The readonly role must be able to read public schema.
-if ! docker run "${docker_opts[@]}" --entrypoint sh postgres:18 -c 'exec psql --no-psqlrc --dbname="$BACKUP_DATABASE_URL" --set=ON_ERROR_STOP=1 --tuples-only --no-align --command="SELECT 1"' > "$tmp/probe" 2>"$tmp/probe.log"; then
+if ! docker run "${docker_opts[@]}" --entrypoint sh postgres:18 -c 'exec psql --no-psqlrc --dbname="$BACKUP_DATABASE_URL" --set=ON_ERROR_STOP=1 --set=VERBOSITY=verbose --tuples-only --no-align --command="SELECT 1"' > "$tmp/probe" 2>"$tmp/probe.log"; then
   echo 'Database connection preflight failed.' >&2; diagnose "$tmp/probe.log"; exit 1
 fi
 grep -qx 1 "$tmp/probe" || { echo 'Unexpected database preflight response' >&2; exit 1; }
