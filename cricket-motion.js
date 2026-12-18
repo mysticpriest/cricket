@@ -30,6 +30,16 @@
    }
    const x=window.scrollX,y=window.scrollY;return ()=>{for(const [n,l,t] of positions)if(n.isConnected){n.scrollLeft=l;n.scrollTop=t;}for(const [i,n] of [...host.querySelectorAll('.crm-table-scroll,.grid-wrap')].slice(0,4).entries()){if(nested[i]){n.scrollLeft=nested[i][0];n.scrollTop=nested[i][1];}}if(window.scrollX!==x||window.scrollY!==y)window.scrollTo({left:x,top:y,behavior:'instant'});};
  }
+ // Restore focus to the same logical control after a DOM replacement, never
+ // steal focus from search, a dialog, or another action the user has chosen.
+ function focusSnapshot(host){
+   const before=document.activeElement,key=before?.dataset?.crkFocus;
+   if(!key||!host?.contains(before))return ()=>{};
+   return ()=>{if(before.isConnected||!(document.activeElement===document.body||document.activeElement===null))return;
+     const target=[...host.querySelectorAll('[data-crk-focus]')].find(n=>n.dataset.crkFocus===key&&!n.disabled);
+     target?.focus({preventScroll:true});
+   };
+ }
  function replace(host,...nodes){if(!host)return;const restore=scrollSnapshot(host);host.replaceChildren(...nodes);restore();}
  function skeleton(host,on){
    if(!host)return;
@@ -89,7 +99,7 @@
      d.showModal();cancel.focus();
    });
  }
- const api={pulse,success,iconSwap,heart,heartPulse,list,scrollSnapshot,replace,skeleton,busy,reason,origin,menu,edge,segments,magnet,tilt,confirmDestructive};
+ const api={focusSnapshot,pulse,success,iconSwap,heart,heartPulse,list,scrollSnapshot,replace,skeleton,busy,reason,origin,menu,edge,segments,magnet,tilt,confirmDestructive};
  window.CricketMotion=Object.freeze(api);
  function init(){
    for(const b of document.querySelectorAll('.client-login-button,#officeKeySubmit,.hero .actions .primary')){b.classList.add('crk-motion-press');magnet(b);}
@@ -106,3 +116,4 @@
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
+
