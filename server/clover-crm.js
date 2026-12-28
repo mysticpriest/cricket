@@ -72,6 +72,7 @@ function route({p,req,res,url,user,db,send,readBody,audit}){
  if(p==='/api/crm/operations'||p.startsWith('/api/crm/operations/'))return require('./crm-call-operations').route({p,req,res,user,office,db,send,readBody,audit});
  if(p==='/api/crm/shifts'||p==='/api/crm/shifts/current'||p==='/api/crm/shifts/policy')return require('./crm-staff-shifts').route({p,req,res,user,office,db,send,readBody,audit});
  if(p.startsWith('/api/crm/quo/'))return quo.route({p,req,res,url,user,office,db,send,readBody,audit});
+ if(p==='/api/crm/cleanup')return require('./crm-cleanup').route({req,res,url,user,office,db,send,readBody,audit});
  if(p==='/api/crm/lists'||p.startsWith('/api/crm/lists/'))return salesLists.route({p,req,res,url,user,office,db,send,readBody,audit});
  if(p==='/api/crm/appointments'||p.startsWith('/api/crm/appointments/')||p==='/api/crm/client-report'||p==='/api/crm/client-updates')return appointments.route({p,req,res,url,user,office,db,send,readBody,audit});
  if(['/api/crm/team','/api/crm/profile','/api/crm/report','/api/crm/outreach','/api/crm/followups'].includes(p))return outreach.route({p,req,res,url,user,office,db,send,readBody,audit});
@@ -130,4 +131,5 @@ function route({p,req,res,url,user,db,send,readBody,audit}){
  fail(404,'CRM route not found');
 }
 module.exports={setup,route,STAGES,OUTCOMES};
+
 

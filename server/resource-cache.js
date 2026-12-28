@@ -15,8 +15,10 @@ function read(db,key,deps,ttl,loader,clock=Date.now){
  if(bytes>MAX_BYTES/2){s.skipped++;return value;}
  for(const [k,e] of s.entries)if(e.expires<=now)drop(s,k);
  while(s.entries.size>=MAX_ENTRIES||s.bytes+bytes>MAX_BYTES)drop(s,s.entries.keys().next().value);
- s.entries.set(key,{revision:after,expires:now+ttl,value,bytes});s.bytes+=bytes;
+ s.entries.set(key,{revision:after,deps:[...deps],expires:now+ttl,value,bytes});s.bytes+=bytes;
  return value;
 }
 function stats(db){const s=state(db);return {cachedReadHits:s.hits,cachedReadMisses:s.misses,cachedReadSkipped:s.skipped,cachedReadEntries:s.entries.size,cachedReadBytes:s.bytes};}
-module.exports={read,stats};
+function pruneInvalid(db){const s=state(db);let removed=0;for(const [key,entry] of s.entries){if(!entry.deps||db.readRevision?.(entry.deps)!==entry.revision){drop(s,key);removed++;}}return removed;}
+module.exports={read,stats,pruneInvalid};
+

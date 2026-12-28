@@ -46,6 +46,19 @@ function report(db,user,params,hasAccess,now=Date.now(),options={}){
    const verified=grouped("SELECT substr(q.completed_at,1,10) AS day,q.actor_id AS employeeId,COUNT(*) AS n,SUM(CASE WHEN q.answered=1 THEN 1 ELSE 0 END) AS answered FROM crm_quo_calls q JOIN clover_crm_activity a ON a.id=q.activity_id AND a.office_id=q.office_id AND a.actor_id=q.actor_id WHERE q.office_id=? AND a.channel='call' AND a.direction='outbound'",'q.actor_id','q.completed_at');
    apply('verifiedCalls',verified);apply('answeredCalls',verified,'answered');
    apply('documentedActivity',grouped('SELECT substr(a.created_at,1,10) AS day,a.actor_id AS employeeId,COUNT(*) AS n FROM clover_crm_activity a WHERE a.office_id=?','a.actor_id','a.created_at'));
+   // Historical aggregates are whole UTC hours; exclude an incomplete archived
+   // hour instead of guessing how many calls occurred inside it.
+   if(db.prepare('PRAGMA table_info(crm_archive_activity)').all().length){
+    const end=iso(Math.floor(period.end/3600000)*3600000),extra=employee===null?[]:[employee],scope=employee===null?'':' AND actor_id=?';
+    const archived=db.prepare("SELECT substr(completed_at,1,10) AS day,actor_id AS employeeId,SUM(calls) AS n,SUM(answered) AS answered FROM crm_archive_verified WHERE office_id=? AND completed_at>=? AND completed_at<?"+scope+" GROUP BY day,employeeId").all(office,iso(period.start),end,...extra);
+    apply('verifiedCalls',archived);apply('answeredCalls',archived,'answered');
+    apply('documentedActivity',db.prepare("SELECT substr(created_at,1,10) AS day,actor_id AS employeeId,SUM(event_count) AS n FROM crm_archive_activity WHERE office_id=? AND created_at>=? AND created_at<?"+scope+" GROUP BY day,employeeId").all(office,iso(period.start),end,...extra));
+    if(period.end%3600000!==0){
+     const incomplete=db.prepare('SELECT 1 AS n FROM crm_archive_activity WHERE office_id=? AND created_at=?'+scope+' LIMIT 1').get(office,end,...extra)||db.prepare('SELECT 1 AS n FROM crm_archive_verified WHERE office_id=? AND completed_at=?'+scope+' LIMIT 1').get(office,end,...extra);
+     if(incomplete)period.archivedPartialHourExcluded=true;
+    }
+   }
+
   }
   if(available.cases)apply('cases',grouped('SELECT substr(c.created_at,1,10) AS day,c.agent_id AS employeeId,COUNT(*) AS n FROM cases c WHERE c.office_id=? AND c.deleted_at IS NULL','c.agent_id','c.created_at'));
   if(available.quality)apply('reviews',grouped('SELECT substr(r.created_at,1,10) AS day,r.reviewer_id AS employeeId,COUNT(*) AS n FROM reviews r JOIN cases c ON c.id=r.case_id AND c.office_id=r.office_id WHERE r.office_id=? AND c.deleted_at IS NULL','r.reviewer_id','r.created_at'));
@@ -59,3 +72,4 @@ function report(db,user,params,hasAccess,now=Date.now(),options={}){
  return {generatedAt:iso(now),scope:admin?'organization':'personal',employee,roster,available,metrics,periods:p,current:aggregate(p.current),previous:aggregate(p.previous),feedback:options.includeFeedback!==false&&hasAccess('quality_control')&&hasAccess('case_management')?feedbackSummary(db,office,employee,p.current,now):null};
 }
 module.exports={periods,report,feedbackSummary,DEFINITIONS};
+
