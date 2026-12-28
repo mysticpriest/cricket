@@ -7,3 +7,6 @@ test('documentation requires verification, outcome and callback date',()=>{const
 
 test('completion lookup requires exact attempt and provider ID',()=>{const s={attempt:'mine'},calls=[{id:'old',attempt_id:'older'},{id:'correct',attempt_id:'mine'},{id:'unbound'}];assert.equal(model.matchCalls(s,calls,null).length,1);assert.equal(model.matchCalls(s,calls,null)[0].id,'correct');assert.equal(model.matchCalls(s,calls,{provider_id:'old'}).length,0);assert.equal(model.matchCalls({},calls,null).length,0);});
 test('polling continues slowly after twenty minutes and backs off during outages',()=>{assert.equal(model.pollDelay({launchedAt:1000},2000,0),2500);assert.equal(model.pollDelay({launchedAt:1000},1300000,0),10000);assert.equal(model.pollDelay({launchedAt:1000,pollFailures:10},2000,0),15000);});
+
+
+test('desktop diagnostic describes missing button without declaring a call complete or offering automatic redial',()=>{const d=model.handoff('button-missing');assert.equal(d.code,'DESKTOP_BUTTON_MISSING');assert.match(d.fix,/no call is active/);assert.equal(model.handoff('arbitrary untrusted string'),null);assert.equal(model.documentation({launched:true,handoff:d},'Conversation',false,'',false).enabled,false);});
