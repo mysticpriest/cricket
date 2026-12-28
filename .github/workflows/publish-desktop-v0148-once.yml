@@ -1,0 +1,77 @@
+name: Publish verified Cricket Desktop v0.14.8 once
+on:
+  push:
+    branches: [release/publish-desktop-v0.14.8-only]
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: cricket-publish-desktop-v0148
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      REVIEWED_SHA: "124e001918c92cda784414ffdf3862af0650be0f"
+      ORIGINAL_RUN: "52372752481"
+      FALLBACK_RUN: "52375806041"
+      FALLBACK_SHA: "4f90c1d728f369ac304b5fef79a74b48437224e6"
+      TAG: "desktop-v0.14.8"
+      VERSION: "0.14.8"
+    steps:
+      - name: Wait for verified installers and publish exact stable draft
+        shell: bash
+        run: |
+          set -euo pipefail
+          get_run() { gh api "repos/$GH_REPO/actions/runs/$1"; }
+          get_jobs() { gh api "repos/$GH_REPO/actions/runs/$1/jobs"; }
+          good_original() {
+            jq -e 'any(.jobs[]; (.name|contains("win, x64")) and .conclusion=="success") and any(.jobs[]; (.name|contains("mac, x64")) and .conclusion=="success")' original-jobs.json >/dev/null
+          }
+          original_complete() {
+            jq -e 'any(.jobs[]; (.name|contains("mac, arm64")) and .conclusion=="success") and any(.jobs[]; .name=="release" and .conclusion=="success")' original-jobs.json >/dev/null
+          }
+          fallback_complete() {
+            jq -e 'any(.jobs[]; .name=="arm64" and .conclusion=="success") and any(.jobs[]; .name=="release" and .conclusion=="success")' fallback-jobs.json >/dev/null
+          }
+          for attempt in $(seq 1 84); do
+            get_run "$ORIGINAL_RUN" > original.json
+            get_run "$FALLBACK_RUN" > fallback.json
+            test "$(jq -r .head_sha original.json)" = "$REVIEWED_SHA"
+            test "$(jq -r .head_sha fallback.json)" = "$FALLBACK_SHA"
+            get_jobs "$ORIGINAL_RUN" > original-jobs.json
+            get_jobs "$FALLBACK_RUN" > fallback-jobs.json
+            if good_original && { original_complete || fallback_complete; }; then
+              gh api --paginate "repos/$GH_REPO/releases?per_page=100" | jq -s --arg tag "$TAG" '[.[][] | select(.tag_name==$tag)]' > matches.json
+              test "$(jq length matches.json)" -le 1
+              if [ "$(jq length matches.json)" -eq 1 ]; then
+                jq '.[0]' matches.json > release.json
+                jq -e --arg sha "$REVIEWED_SHA" --arg tag "$TAG" --arg v "$VERSION" '
+                  .tag_name==$tag and .target_commitish==$sha and .prerelease==false and
+                  (.assets | length)==3 and
+                  ([.assets[] | select(.state=="uploaded" and .size>0 and ((.digest//"")|test("^sha256:[a-f0-9]{64}$"))) | .name] | sort)==(["Cricket-"+$v+"-win-x64.exe","Cricket-"+$v+"-mac-x64.dmg","Cricket-"+$v+"-mac-arm64.dmg"] | sort)
+                ' release.json >/dev/null
+                if [ "$(jq -r .draft release.json)" = true ]; then
+                  LATEST="$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)"
+                  test "$(printf '%s\n%s\n' "${LATEST#desktop-v}" "$VERSION" | sort -V | tail -1)" = "$VERSION"
+                  ID="$(jq -r .id release.json)"
+                  gh api --method PATCH "repos/$GH_REPO/releases/$ID" -F draft=false -F prerelease=false -f make_latest=true --jq '{tag_name,draft,prerelease,html_url}'
+                fi
+                gh api "repos/$GH_REPO/releases/latest" > latest.json
+                jq -e --arg tag "$TAG" --arg sha "$REVIEWED_SHA" '.tag_name==$tag and .draft==false and .prerelease==false and .target_commitish==$sha' latest.json >/dev/null
+                echo "Verified latest stable release: $TAG"
+                exit 0
+              fi
+            fi
+            if jq -e '.status=="completed" and .conclusion!="success"' original.json >/dev/null && jq -e '.status=="completed" and .conclusion!="success"' fallback.json >/dev/null; then
+              echo "Both installer workflows failed; no release changed."
+              exit 1
+            fi
+            echo "Waiting for complete verified v0.14.8 draft (attempt $attempt)."
+            sleep 30
+          done
+          echo "Timed out waiting for all installers; no partial release published."
+          exit 1
