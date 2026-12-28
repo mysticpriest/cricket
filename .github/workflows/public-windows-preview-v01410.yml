@@ -1,0 +1,56 @@
+name: Public Windows-only Cricket v0.14.10 emergency preview
+on:
+  push:
+    branches: [release/public-windows-preview-v0.14.10]
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: cricket-public-win-preview-v01410
+  cancel-in-progress: false
+jobs:
+  publish-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      REVIEWED_SHA: "a3bd7a1ac46b3ba2f1991d366084707547fb1712"
+      BUILD_SHA: "49e439713529db56d82f5d7e22df87b9138cd1fe"
+      RUN: "52393668632"
+      ARTIFACT: "18090942220"
+      ARCHIVE_SHA: "caaa83952139350f790e6b54d846a9be4d1633e8bd6f8c08d08e3df21d65f7ff"
+      TAG: "desktop-v0.14.10-windows-preview"
+      FILE: "Cricket-0.14.10-win-x64.exe"
+    steps:
+      - name: Verify reviewed Windows build and publish its exact installer as a non-latest prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/$RUN" > run.json
+          jq -e --arg sha "$BUILD_SHA" '.head_sha==$sha' run.json >/dev/null
+          gh api "repos/$GH_REPO/actions/runs/$RUN/jobs" > jobs.json
+          jq -e 'any(.jobs[]; .name=="Emergency Windows installer and native compatibility check (not a release)" and .conclusion=="success" and any(.steps[]; .name=="Verify the document PiP feature is absent in a real Electron view" and .conclusion=="success") and any(.steps[]; .name=="Build Windows x64 preview from reviewed commit" and .conclusion=="success"))' jobs.json >/dev/null
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT" > artifact.json
+          jq -e --arg sha "$BUILD_SHA" --arg digest "sha256:$ARCHIVE_SHA" '.expired==false and .size_in_bytes==121412160 and .name=="cricket-0.14.10-emergency-windows-x64" and .digest==$digest and .workflow_run.head_sha==$sha and .workflow_run.id==52393668632' artifact.json >/dev/null
+          if [ "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = desktop-v0.14.10 ]; then
+            echo "Full stable release already exists; no preview needed."
+            exit 0
+          fi
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT/zip" > artifact.zip
+          echo "$ARCHIVE_SHA  artifact.zip" | sha256sum -c -
+          test "$(unzip -Z1 artifact.zip)" = "$FILE"
+          unzip -p artifact.zip "$FILE" > "$FILE"
+          test -s "$FILE"
+          test "$(head -c 2 "$FILE")" = MZ
+          HASH="sha256:$(sha256sum "$FILE" | cut -d' ' -f1)"
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" | jq -s --arg tag "$TAG" '[.[][]|select(.tag_name==$tag)]' > before.json
+          test "$(jq length before.json)" = 0
+          gh release create "$TAG" "$FILE" --target "$REVIEWED_SHA" --draft --prerelease --latest=false --title "Cricket Desktop 0.14.10 - Windows emergency preview" --notes "Windows x64 only. This is the exact reviewed emergency installer from the successful Windows native compatibility check. It disables unsupported document picture-in-picture within Quo. Real Quo calls on affected computers still need verification. Finish active calls and save notes before installing. This is a manual preview, not the latest stable release; Mac builds and the normal cross-platform release are separate."
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" | jq -s --arg tag "$TAG" '[.[][]|select(.tag_name==$tag)]' > matches.json
+          test "$(jq length matches.json)" = 1
+          jq '.[0]' matches.json > draft.json
+          jq -e --arg tag "$TAG" --arg sha "$REVIEWED_SHA" --arg file "$FILE" --arg hash "$HASH" '.draft==true and .prerelease==true and .target_commitish==$sha and .tag_name==$tag and (.assets|length)==1 and .assets[0].name==$file and .assets[0].state=="uploaded" and .assets[0].size>0 and .assets[0].digest==$hash' draft.json >/dev/null
+          ID="$(jq -r .id draft.json)"
+          gh api --method PATCH "repos/$GH_REPO/releases/$ID" -F draft=false -F prerelease=true -f make_latest=false --jq '{tag_name,prerelease,draft,html_url,assets:[.assets[]|{name,size,digest,browser_download_url}]}'
+          echo "Preview is available; stable update channel was not replaced."
