@@ -1461,9 +1461,10 @@ const requestHandler = async (req, res) => {
   } catch (error) {
     const capacityUnavailable=error.code==='53000';
     const status=capacityUnavailable?503:Number.isInteger(error.status)&&error.status>=400&&error.status<=599?error.status:500;
-    if (!res.headersSent && !res.destroyed) send(res,status,{error:capacityUnavailable?'Cricket database capacity is temporarily unavailable. Please try again later.':status<500?error.message:'Internal server error',requestId});
+    const dialFailure=/^\/api\/crm\/quo(?:\/|$)/.test(req.url||'')?require('./crm-dial-diagnostics').fromError(error):null;
+    if (!res.headersSent && !res.destroyed) send(res,status,{error:capacityUnavailable?'Cricket database capacity is temporarily unavailable. Please try again later.':status<500?error.message:'Internal server error',requestId,...(dialFailure?{dialDiagnostic:dialFailure}:{})});
     else if(!res.writableEnded&&!res.destroyed)res.destroy();
-    if(status>=500)console.error(JSON.stringify({event:'request_failed',requestId,status,code:/^[A-Z0-9_]{1,40}$/.test(error.code||'')?error.code:'INTERNAL'}));
+    if(status>=500)console.error(JSON.stringify({event:'request_failed',requestId,status,...(dialFailure?{dialCode:dialFailure.code}:{}),code:/^[A-Z0-9_]{1,40}$/.test(error.code||'')?error.code:'INTERNAL'}));
   }finally{activeHandlers--;finishShutdown();}
 };
 const tlsOptions = TLS_ENABLED ? {
@@ -1489,5 +1490,6 @@ function shutdown(){if(runtime.isDraining())return;clearInterval(gumroadTimer);c
   connect.closeAll();server.close(()=>{serverClosed=true;finishShutdown();});server.closeIdleConnections?.();
 }
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
+
 
 

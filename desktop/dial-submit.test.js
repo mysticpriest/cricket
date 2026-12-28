@@ -5,3 +5,8 @@ function fixture({destination=target,caller=line,buttons=1,dialog=true,disabled=
 test('only exact destination and selected caller ID produce verified pointer coordinates',()=>{const f=fixture();assert.equal(inspectCall(f.doc,f.win,target,line,false).state,'verified');assert.deepEqual(inspectCall(f.doc,f.win,target,line,true),{state:'verified-pointer',x:60,y:30});});
 test('wrong number, wrong line, ambiguity, active call and overlay stop submission',()=>{for(const spec of [{destination:'+13125550101'},{caller:'+13125550198'},{buttons:2},{disabled:true},{dialog:false},{active:true},{obstructed:true},{otherLine:true},{select:true,caller:'+13125550198'}]){const f=fixture(spec);assert.notEqual(inspectCall(f.doc,f.win,target,line,true).state,'verified-pointer');}});
 test('generated script compiles without dependencies',()=>assert.doesNotThrow(()=>new Function('document','window','return '+submitScript(target,line,true))));
+
+
+test('missing or disabled Quo Call button has a specific fix and never submits',()=>{
+ const {handoffMessage}=require('./dial-submit');for(const [spec,code] of [[{buttons:0},'button-missing'],[{disabled:true},'button-disabled'],[{buttons:2},'button-ambiguous']]){const f=fixture(spec);assert.equal(inspectCall(f.doc,f.win,target,line,true).state,code);assert.match(handoffMessage(code),/Quo/);}
+});

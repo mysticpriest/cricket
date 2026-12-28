@@ -22,8 +22,11 @@ function inspectCall(doc,win,target,line,click=false){
  return [...String(v.filter(Boolean).join(' ')).matchAll(/\+?\d[\d(). -]{6,20}\d/g)].map(m=>phone(m[0])).filter(Boolean);
  }).flat();
  const actual=[...new Set(matches)];if(actual.length!==1||actual[0]!==line)return {state:'line-unverified',matches:actual.length};
- const buttons=controls(root).filter(e=>!e.disabled&&e.getAttribute('aria-disabled')!=='true'&&callLabel.test(label(e)));
- if(buttons.length!==1)return {state:'button-unverified',buttons:buttons.length};
+ const recognized=controls(root).filter(e=>callLabel.test(label(e)));
+ const buttons=recognized.filter(e=>!e.disabled&&e.getAttribute('aria-disabled')!=='true');
+ if(recognized.length>1)return {state:'button-ambiguous',buttons:recognized.length};
+ if(!recognized.length)return {state:'button-missing',buttons:0};
+ if(buttons.length!==1)return {state:'button-disabled',buttons:0};
  const button=buttons[0],r=button.getBoundingClientRect(),x=Math.floor(r.left+r.width/2),y=Math.floor(r.top+r.height/2);
  if(click){ // Return coordinates only. Main process sends one real pointer click.
   if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||y<0||x>=win.innerWidth||y>=win.innerHeight)return {state:'button-offscreen'};
@@ -33,4 +36,27 @@ function inspectCall(doc,win,target,line,click=false){
  return {state:'verified'};
 }
 function submitScript(target,line,click){return '('+inspectCall.toString()+')(document,window,'+JSON.stringify(target)+','+JSON.stringify(line)+','+Boolean(click)+')';}
-module.exports={inspectCall,submitScript};
+const guidance=Object.freeze({
+ 'active-call':'A call is already active in Quo. Finish it before dialing another prospect.',
+ 'signin':'Quo panel is not ready. Sign in to the assigned Quo account and check for any active call.',
+ 'mic-disabled':'Microphone access is unavailable. Enable the microphone in Cricket Desktop tools and your device settings, then check Quo.',
+ 'manual-mode':'Number entered. One-click calling is disabled; verify the destination and outgoing line, then use Quo’s Call button if no call is active.',
+ 'line-unverified':'Outgoing line could not be verified. Select the assigned line in Quo; ask your administrator if it is unavailable.',
+ 'button-missing':'Quo did not show a recognizable Call button. Check sign-in, the outgoing line, and reopen the call dialog only if no call is active.',
+ 'button-disabled':'Quo’s Call button is disabled. Check the number, outgoing line, network and microphone permissions; do not bypass it.',
+ 'button-ambiguous':'Multiple Quo call controls are visible. Verify the correct dialog manually; do not dial twice.',
+ 'dialog-unverified':'Quo’s call dialog could not be verified. Open Start a call in the official panel and check for an active call.',
+ 'destination-unverified':'The displayed number could not be verified. Check it against the prospect before calling.',
+ 'button-obstructed':'The Call button is covered. Close overlays or resize the panel; check for an active call.',
+ 'button-offscreen':'The Call button is outside the panel. Widen or float Quo and inspect it.',
+ 'occupied':'Quo already has a number entered. Check for an active call before clearing it or using Fill Quo number.',
+ 'ambiguous':'Several fields match. Focus the correct Quo number field, or copy and paste manually after checking for an active call.',
+ 'not-found':'No recognized Quo number field. Sign in if necessary, then open Start a call.',
+ 'not-focused':'Quo number field could not receive focus. Bring the panel forward and focus the correct field.',
+ 'handoff-failed':'Cricket Desktop could not complete the handoff. Check Quo for an active call. Copy diagnostics if this repeats.',
+ 'handoff-busy':'A previous handoff is still in progress. Wait and check Quo before retrying.',
+ 'submitted':'Call requested in Quo. Waiting for provider confirmation; do not click again.'
+});
+function handoffMessage(code){return Object.hasOwn(guidance,code)?guidance[code]:guidance['handoff-failed'];}
+module.exports={inspectCall,submitScript,handoffMessage,guidance};
+

@@ -10,7 +10,14 @@ if(process.isMainFrame)document.addEventListener('click',event=>{
  if(!a||a.hidden||a.closest('[hidden]'))return;
  const href=a.getAttribute('href')||'';
  if(!/^tel:\+[1-9]\d{6,14}$/.test(href))return;
- let line=a.dataset.line||'';if(!line&&location.pathname==='/crm.html'){const t=document.getElementById('quo-line')?.selectedOptions?.[0]?.textContent||'';const m=t.match(/\+?\d[\d(). -]{6,20}\d\s*$/);if(m){const d=m[0].replace(/\D/g,'');line=m[0].startsWith('+')?'+'+d:d.length===10?'+1'+d:d.length===11&&d.startsWith('1')?'+'+d:'';}}event.preventDefault();ipcRenderer.send('desktop:crm-tel',href,line);
+ let line=a.dataset.line||'';if(!line&&location.pathname==='/crm.html'){const t=document.getElementById('quo-line')?.selectedOptions?.[0]?.textContent||'';const m=t.match(/\+?\d[\d(). -]{6,20}\d\s*$/);if(m){const d=m[0].replace(/\D/g,'');line=m[0].startsWith('+')?'+'+d:d.length===10?'+1'+d:d.length===11&&d.startsWith('1')?'+'+d:'';}}event.preventDefault();ipcRenderer.send('desktop:crm-tel',href,line,a.dataset.attempt||'');
+});
+
+// Fixed local diagnostic codes only. The page can display them, but they do
+// not grant permissions, release reservations, or report network call completion.
+if(process.isMainFrame)ipcRenderer.on('desktop:dial-check',(_event,report)=>{
+ if(location.origin!==cricketOrigin||!['/crm.html','/flow.html'].includes(location.pathname)||!report||!/^[-a-z]{1,40}$/.test(report.code||'')||!/^[-a-f0-9]{36}$/i.test(report.attempt||''))return;
+ window.dispatchEvent(new CustomEvent('cricket:desktop-dial-check',{detail:JSON.stringify({code:report.code,attempt:report.attempt})}));
 });
 
 // Read the authenticated Cricket identity, never the shared email, for local preferences.
@@ -20,3 +27,4 @@ if(process.isMainFrame&&location.origin===cricketOrigin){
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',identify,{once:true});else void identify();
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void identify();});
 }
+
