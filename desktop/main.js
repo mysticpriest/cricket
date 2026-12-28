@@ -74,6 +74,11 @@ function note(event,url){diagnostics.push(new Date().toISOString()+' '+event+' Â
 
 const shellURL=pathToFileURL(path.join(__dirname,'shell.html')).href;
 const prefs={nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,allowRunningInsecureContent:false,webviewTag:false};
+// Quo's December 2026 floating call controls use document PiP on supported
+// browsers. Electron's embedded WebContentsView can expose the API without
+// a visible window, leaving a real call with no controls. Keep the API absent
+// in this view so the provider can use its normal in-page controls.
+const quoPrefs={...prefs,disableBlinkFeatures:'DocumentPictureInPictureAPI'};
 const routes={cricket:policy.CRICKET+'/',quo:policy.QUO+'/'};
 function notify(){if(win&&!win.isDestroyed()&&!win.webContents.isDestroyed())win.webContents.send('desktop:state',{panel:config.visible.quo,mic,pending,status,autoCall,transferBusy,workspace:workspace.normalize(config),floated:[...floatingWindows.keys()],palettes:workspace.PALETTES,profile:profileName,profileKey:profile,workerFocus:workspace.focusedAgent(profileRole,profilePaths),editing,activeDestination,health:{...health},destinations:workspace.confirmedDestinations(profileRole,profilePaths),launchGroups:workspace.launchGroups(profileRole,profilePaths,profilePinned,recentApps),researchReady:Boolean(researchURL),version:policy.STAGING?version+' Â· STAGING':version,updateState,updateAvailable:Boolean(release),checking,downloading,installerReady:Boolean(installer&&release?.version===installerVersion)});publishQuoHealth();}
 function setStatus(s){status=s;notify();}
@@ -175,7 +180,7 @@ function receiveTel(url,kind,line='',trustedClick=false,attempt=''){
 function protect(wc,kind,isPopup=false){
  const navigate=(e,legacyUrl)=>{if(e.isMainFrame===false)return;const url=e.url||legacyUrl;if(receiveTel(url,kind)){e.preventDefault();return;}if(isPopup&&kind==='quo'&&url==='about:blank')return;if(!policy.allowed(kind,url)){e.preventDefault();note(kind+' navigation blocked',url);setStatus('Blocked '+kind+' navigation to '+policy.safeOrigin(url)+'. Copy diagnostics if login fails.');}else if(kind==='quo')note('Quo navigation allowed',url);};
  wc.on('will-navigate',navigate);wc.on('will-redirect',navigate);
- wc.setWindowOpenHandler(({url})=>{if(kind==='cricket'&&policy.allowed('cricket',wc.getURL(),false)&&policy.bbbAllowed(url)){openResearch(url);return {action:'deny'};}if(kind==='cricket'&&policy.allowed('cricket',wc.getURL(),false)&&policy.resourceAllowed(url)){void shell.openExternal(url);return {action:'deny'};}if(receiveTel(url,kind))return {action:'deny'};if(policy.popupAllowed(kind,url,wc.getURL())){if(kind==='quo'){note('Quo popup allowed',url);setStatus('Quo opened a sign-in or application window. Complete it there.');}return {action:'allow',overrideBrowserWindowOptions:{parent:win,width:800,height:720,show:true,webPreferences:{...prefs,session:wc.session}}};}note(kind+' popup blocked',url);setStatus('Blocked '+kind+' popup to '+policy.safeOrigin(url)+'. Copy diagnostics if login fails.');return {action:'deny'};});
+ wc.setWindowOpenHandler(({url})=>{if(kind==='cricket'&&policy.allowed('cricket',wc.getURL(),false)&&policy.bbbAllowed(url)){openResearch(url);return {action:'deny'};}if(kind==='cricket'&&policy.allowed('cricket',wc.getURL(),false)&&policy.resourceAllowed(url)){void shell.openExternal(url);return {action:'deny'};}if(receiveTel(url,kind))return {action:'deny'};if(policy.popupAllowed(kind,url,wc.getURL())){if(kind==='quo'){note('Quo popup allowed',url);setStatus('Quo opened a sign-in or application window. Complete it there.');}return {action:'allow',overrideBrowserWindowOptions:{parent:win,width:800,height:720,show:true,webPreferences:{...(kind==='quo'?quoPrefs:prefs),session:wc.session}}};}note(kind+' popup blocked',url);setStatus('Blocked '+kind+' popup to '+policy.safeOrigin(url)+'. Copy diagnostics if login fails.');return {action:'deny'};});
  wc.on('did-create-window',child=>{protect(child.webContents,kind,true);if(kind==='quo'){child.show();child.focus();child.on('closed',()=>{note('Quo popup closed',policy.QUO);setStatus('Quo window closed. Check the right panel for sign-in status.');});}});
  wc.on('did-navigate',(_e,url)=>{if(kind==='quo')note('Quo loaded',url);});
  wc.on('will-attach-webview',e=>e.preventDefault());
@@ -195,7 +200,7 @@ function createView(kind){const ses=session.fromPartition('persist:cricket-deskt
  cb(false);
  });
  ses.setDisplayMediaRequestHandler((_request,callback)=>callback({}));
- const view=new WebContentsView({webPreferences:{...prefs,session:ses,backgroundThrottling:false,...(kind==='cricket'?{preload:path.join(__dirname,'cricket-preload.js'),additionalArguments:policy.STAGING?['--cricket-staging']:[]}:{})}});protect(view.webContents,kind);observePanel(view.webContents,kind);win.contentView.addChildView(view);view.webContents.loadURL(routes[kind]).catch(()=>setStatus(kind+' failed to load. Try Reload.'));return view;
+ const view=new WebContentsView({webPreferences:{...(kind==='quo'?quoPrefs:prefs),session:ses,backgroundThrottling:false,...(kind==='cricket'?{preload:path.join(__dirname,'cricket-preload.js'),additionalArguments:policy.STAGING?['--cricket-staging']:[]}:{})}});protect(view.webContents,kind);observePanel(view.webContents,kind);win.contentView.addChildView(view);view.webContents.loadURL(routes[kind]).catch(()=>setStatus(kind+' failed to load. Try Reload.'));return view;
 }
 ipcMain.on('desktop:crm-tel',(e,href,line,attempt)=>{const wc=views.cricket?.webContents;if(!wc||wc.isDestroyed()||e.sender!==wc||e.senderFrame!==wc.mainFrame)return;let u;try{u=new URL(e.senderFrame.url);}catch{return;}if(u.origin!==policy.CRICKET||!['/crm.html','/flow.html'].includes(u.pathname))return;const token=callSafety.uuid(attempt)?attempt:'';try{receiveTel(href,'cricket',line,true,token);}catch{dialReport('handoff-failed',token);}});
 ipcMain.on('desktop:quo-health-request',(e,action)=>{
