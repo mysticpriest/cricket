@@ -4,7 +4,7 @@ const MAX_ROWS=5000;
 function fail(status,message){throw Object.assign(Error(message),{status});}
 function str(v,max,required=false){if(typeof v!=='string'||v.trim().length>max||(required&&!v.trim()))fail(400,'Invalid list field');return v.trim();}
 function id(v){if(typeof v!=='string'||!/^[a-f0-9-]{36}$/i.test(v))fail(400,'Invalid record ID');return v;}
-function admin(user){if(user.role!=='admin')fail(403,'Only an office administrator can import or configure lists');}
+function admin(user){if(user.role!=='admin')fail(403,'Only an office administrator can manage lists');}
 function setup(db){db.exec(
  "CREATE TABLE IF NOT EXISTS crm_sales_lists(id TEXT PRIMARY KEY,office_id INTEGER NOT NULL REFERENCES offices(id),campaign_id TEXT NOT NULL,owner_id INTEGER NOT NULL REFERENCES users(id),name TEXT NOT NULL,source_name TEXT NOT NULL,expected_rows INTEGER NOT NULL,call_script TEXT NOT NULL DEFAULT '',calling_order TEXT NOT NULL DEFAULT 'source',created_at TEXT NOT NULL,UNIQUE(office_id,id),FOREIGN KEY(office_id,campaign_id) REFERENCES clover_crm_campaigns(office_id,id));"+
  "CREATE TABLE IF NOT EXISTS crm_sales_list_rows(office_id INTEGER NOT NULL,list_id TEXT NOT NULL,row_number INTEGER NOT NULL,lead_id TEXT REFERENCES clover_crm_leads(id),source_disposition TEXT NOT NULL,result TEXT NOT NULL,PRIMARY KEY(office_id,list_id,row_number),FOREIGN KEY(office_id,list_id) REFERENCES crm_sales_lists(office_id,id));"+
@@ -68,7 +68,25 @@ function route({p,req,res,user,office,db,send,readBody,audit,url}){
   return send(res,200,{list:summary(db,office,key)[0]});
  });}
  const m=p.match(/^\/api\/crm\/lists\/([a-f0-9-]{36})(?:\/(rows|metrics))?$/i);if(!m)fail(404,'List route not found');
- const key=m[1],l=getList(db,office,key);
+ const key=m[1];
+ // Hard-delete only the list and its import/membership rows. The contacts,
+ // campaign, activity and phone-level suppression/attempt records are shared.
+ if(!m[2]&&verb==='DELETE'){admin(user);return readBody(req).then(b=>{
+  if(b?.confirmation!=='DELETE'||b?.list_id!==key||typeof b?.name!=='string')fail(400,'Confirm the specific list before deleting it');
+  let deletedRows=0;
+  db.exec('BEGIN IMMEDIATE');try{
+   const current=getList(db,office,key);
+   if(b.name!==current.name)fail(409,'The list name changed; reopen the list and confirm again');
+   const removed=db.prepare('DELETE FROM crm_sales_list_rows WHERE office_id=? AND list_id=?').run(office,key);
+   const deleted=db.prepare('DELETE FROM crm_sales_lists WHERE office_id=? AND id=?').run(office,key);
+   if(Number(deleted.changes)!==1)fail(409,'List changed; refresh and try again');
+   deletedRows=Number(removed.changes);
+   audit(null,user.id,'crm_list_deleted','List '+key+' / '+deletedRows+' rows removed');
+   db.exec('COMMIT');
+  }catch(e){db.exec('ROLLBACK');throw e;}
+  return send(res,200,{ok:true,deleted_list_id:key,deleted_rows:deletedRows});
+ });}
+ const l=getList(db,office,key);
  if(!m[2]&&verb==='PATCH'){admin(user);return readBody(req).then(b=>{const name=str(b.name??l.name,150,true),script=str(b.call_script??l.call_script,4000),order=b.calling_order??l.calling_order;if(!['source','oldest','company'].includes(order))fail(400,'Invalid calling order');db.prepare('UPDATE crm_sales_lists SET name=?,call_script=?,calling_order=? WHERE office_id=? AND id=?').run(name,script,order,office,key);return send(res,200,{list:summary(db,office,key)[0]});});}
  if(m[2]==='rows'&&verb==='POST'){admin(user);return readBody(req).then(b=>{
   if(!Array.isArray(b?.rows)||!b.rows.length||b.rows.length>40)fail(400,'Import batch must contain 1–40 rows');
