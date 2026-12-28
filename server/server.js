@@ -1270,7 +1270,7 @@ const PAGE_ROLES = new Map([
   ['/workspace-personal.js', ['agent','qc','admin']],
   ['/workspace-personal.css', ['agent','qc','admin']],
   ['/shift-tracker.html',['agent','admin']],['/shift-tracker.js',['agent','admin']],
-  ['/call-assist.js',['agent','admin']],
+  ['/call-assist.js',['agent','admin']],['/call-safety.js',['agent','admin']],
   ['/call-operations.html',['admin']],['/call-operations.js',['admin']],
   ['/flow.html',['agent','admin']],['/flow.js',['agent','admin']],['/flow.css',['agent','admin']],
   ['/crm.html', ['agent','admin']],

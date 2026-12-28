@@ -10,3 +10,8 @@ test('generated script compiles without dependencies',()=>assert.doesNotThrow(()
 test('missing or disabled Quo Call button has a specific fix and never submits',()=>{
  const {handoffMessage}=require('./dial-submit');for(const [spec,code] of [[{buttons:0},'button-missing'],[{disabled:true},'button-disabled'],[{buttons:2},'button-ambiguous']]){const f=fixture(spec);assert.equal(inspectCall(f.doc,f.win,target,line,true).state,code);assert.match(handoffMessage(code),/Quo/);}
 });
+test('invalid destination format and explicit Quo input validation never generate click coordinates',()=>{
+ const f=fixture();assert.equal(inspectCall(f.doc,f.win,'+13121550100',line,true).state,'invalid-destination');
+ const g=fixture(),root=g.doc.querySelectorAll('[role="dialog"]')[0],field=root.querySelectorAll('input')[0],prior=field.getAttribute;field.getAttribute=k=>k==='aria-invalid'?'true':prior(k);
+ assert.equal(inspectCall(g.doc,g.win,target,line,true).state,'destination-rejected');
+});

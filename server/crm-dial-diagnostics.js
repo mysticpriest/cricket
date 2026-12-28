@@ -3,6 +3,7 @@
 // credentials, phone numbers, local account details, or arbitrary exception messages.
 const queue=require('./crm-phone-queue'),shifts=require('./crm-staff-shifts'),pool=require('./crm-quo-pool'),hooks=require('./crm-quo-webhooks');
 const {createHash}=require('node:crypto');
+const safety=require('../call-safety');
 const catalog={
  QUO_DISABLED:['Configuration','Quo is not enabled for this office','Ask your administrator to enable or reconnect Quo in CRM settings.'],
  QUO_UNREACHABLE:['Quo','Quo API could not be reached','Check internet connectivity and Quo. Wait briefly, then run Check calling again. Do not place another call if one might be active.'],
@@ -16,6 +17,8 @@ const catalog={
  POOL_BUSY:['Configuration','Office phone pool is unavailable','A line may be in use or awaiting recovery. Finish outstanding calls or ask your administrator to review the pool.'],
  POOL_CHANGED:['Configuration','Previous phone assignment is no longer valid','Finish any active call, refresh your phone assignment, or ask your administrator to review the pool.'],
  WEBHOOK_NOT_READY:['Configuration','Quo event connection is not verified','Ask an administrator to verify the signed webhook connection. Do not assume an unconfirmed call completed.'],
+ LINE_INVALID:['Configuration','Assigned outgoing phone line is invalid','Ask your administrator to verify the line in Quo and refresh the assignment.'],
+ TRACKING_LOST:['Call safety','Call attempt could not be found','Check Quo for any active call. If none, recover your reservation and check Unlogged calls for delayed completions.'],
  LINE_CHANGED:['Configuration','Selected phone line is no longer assigned','Refresh the assignment and select an authorized line before preparing a new call.'],
  ACTIVE_CALL:['Call safety','A call or reservation is still active','Check Quo. Finish and document any active call. Use Cricket call recovery only after confirming no call is active.'],
  RESERVED:['Call safety','Prospect is reserved or on a reset hold','Choose another prospect. Do not bypass the reservation.'],
@@ -46,7 +49,7 @@ function fromError(e={}) {
  [/^No (?:Quo line matches|authorized pool lines)/,'NO_LINE'],
  [/^All office pool lines/,'POOL_BUSY'],[/^Your previous assignment|^Your office phone assignment/,'POOL_CHANGED'],
  [/^Connect Quo and verify|^Wait for the verified Quo completion/,'WEBHOOK_NOT_READY'],
- [/^Quo line not assigned/,'LINE_CHANGED'],[/^An unresolved call|^A recent call is still active|^A call has already|^Call has started/,'ACTIVE_CALL'],
+ [/^Call (?:attempt|reservation) not found/,'TRACKING_LOST'],[/^Quo line not assigned/,'LINE_CHANGED'],[/^An unresolved call|^A recent call is still active|^A call has already|^Call has started/,'ACTIVE_CALL'],
  [/^This phone number is reserved|^Number is temporarily reserved/,'RESERVED'],
  [/^Number is on cooldown/,'COOLDOWN'],[/^Configured maximum calling attempts/,'CALL_LIMIT'],[/^Outside the configured calling window/,'CALL_WINDOW'],
  [/^This phone number is marked do not contact|^Prospect is marked do not contact/,'SUPPRESSED'],
@@ -72,7 +75,7 @@ async function report({db,office,user,url,key,pooled,signedOnly,scoped,loadLines
  try{own=await loadLines();}catch(e){const reason=fromError(e);if(!e.dialCode&&!['NO_LINE'].includes(reason?.code))throw e;checks.push(reason);return done(null);}
  const phone_status={enabled:true,pool:pooled,lines:own.map(({id,label,number,email})=>({id,label,number,...(pooled?{provider_email:email}:{})}))};
  if(!own.length){if(pooled&&clocked)add('POOL_CLAIM');else if(!pooled)add('NO_LINE');}
- if(lineId&&!own.some(l=>l.id===lineId))add('LINE_CHANGED');
+ if(lineId&&!own.some(l=>l.id===lineId))add('LINE_CHANGED');else if(lineId&&own.some(l=>l.id===lineId&&!safety.number(l.number)))add('LINE_INVALID');
  if(signedOnly){const w=db.prepare('SELECT state,key_hash,last_test FROM crm_quo_webhooks WHERE office_id=?').get(office);if(w?.state!=='registered'||w.key_hash!==createHash('sha256').update(key).digest('hex')||!w.last_test)add('WEBHOOK_NOT_READY','warning');}
  const reservations=hooks.ownReservations(db,office,user.id,key,user.sessionKey);
  if(reservations.some(r=>['ringing','connected'].includes(r.state)))add('ACTIVE_CALL','warning');
@@ -83,7 +86,7 @@ async function report({db,office,user,url,key,pooled,signedOnly,scoped,loadLines
   else if(lead.do_not_contact)add('SUPPRESSED');
   else if(['Won','Lost'].includes(lead.stage)||lead.campaign_id&&!db.prepare('SELECT id FROM clover_crm_campaigns WHERE office_id=? AND id=? AND active=1').get(office,lead.campaign_id))add('PROSPECT_CHANGED');
   else if(smart&&(lead.stage==='Meeting booked'||lead.follow_up&&lead.follow_up>new Date().toISOString().slice(0,10)))add('FOLLOWUP');
-  else if(!queue.normalize(lead.phone))add('INVALID_DESTINATION');
+  else if(!safety.number(lead.phone))add('INVALID_DESTINATION');
   else{
    const now=Date.now(),snap=queue.snapshot(db,office,now,lead.phone),priority=queue.classify(snap,lead.phone);
    if(!snap.windowOpen)add('CALL_WINDOW');

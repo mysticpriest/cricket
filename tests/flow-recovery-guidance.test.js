@@ -10,3 +10,10 @@ test('polling continues slowly after twenty minutes and backs off during outages
 
 
 test('desktop diagnostic describes missing button without declaring a call complete or offering automatic redial',()=>{const d=model.handoff('button-missing');assert.equal(d.code,'DESKTOP_BUTTON_MISSING');assert.match(d.fix,/no call is active/);assert.equal(model.handoff('arbitrary untrusted string'),null);assert.equal(model.documentation({launched:true,handoff:d},'Conversation',false,'',false).enabled,false);});
+
+test('repeated prepared polling and native handoff errors explicitly block instead of pretending to dial',()=>{
+ const now=100000,s={launched:true,launchedAt:80000,providerState:'prepared',providerSince:80000,lastSignalAt:99000};
+ assert.equal(model.view(s,now).stage,'blocked');assert.equal(model.view(s,now).elapsed,0);
+ const rejected={...s,launchedAt:99000,handoff:model.handoff('destination-rejected')};assert.equal(model.view(rejected,now).stage,'blocked');assert.equal(model.documentation(rejected,'Conversation',false,'',false).enabled,false);
+ assert.equal(model.view({...s,providerState:'ringing',providerSince:50000},now).stage,'stale');
+});

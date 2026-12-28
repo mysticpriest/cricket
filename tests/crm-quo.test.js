@@ -86,3 +86,24 @@ test('five employees on the same authorized Quo login recover missing webhooks i
  for(let i=0;i<5;i++){const u=users[i],l=leads[i],r=reservations[i];const sig=await req(u,'quo/leads/'+l.id+'/signal?attempt='+r.attempt_id);assert.equal(sig.state,'completed');assert.equal(sig.provider_id,'ACshared'+i);const list=await req(u,'quo/leads/'+l.id+'/calls?line=PNshared');assert.equal(list.calls[0].verification,'provider_reconciled');assert.equal(list.calls[0].id,'ACshared'+i);await assert.rejects(()=>req(users[(i+1)%5],'quo/leads/'+l.id+'/log','POST',{line_id:'PNshared',call_id:'ACshared'+i,outcome:'Conversation',notes:''}));await req(u,'quo/leads/'+l.id+'/log','POST',{line_id:'PNshared',call_id:'ACshared'+i,outcome:'Conversation',notes:''});}
  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM crm_quo_calls').get().n,5);db.close();
 });
+
+
+test('invalid destinations never reserve a call, and a changed invalid contact cannot strand its original attempt',async()=>{
+ const db=new DatabaseSync(':memory:');db.exec("PRAGMA foreign_keys=ON; CREATE TABLE offices(id INTEGER PRIMARY KEY,slug TEXT,active INTEGER);CREATE TABLE users(id INTEGER PRIMARY KEY,office_id INTEGER,display_name TEXT);INSERT INTO offices VALUES(1,'test',1),(2,'other',1);INSERT INTO users VALUES(1,1,'Agent'),(2,1,'Other');");crm.setup(db);
+ const a={id:1,email:'rep@example.test',role:'admin',office:{id:1}},b={...a,id:2};let providerReads=0;
+ const q=quo.integration({env:{CRICKET_QUO_API_KEY:'test-key',CRICKET_QUO_OFFICE_SLUG:'test'},fetchImpl:async(_url,options)=>{providerReads++;assert.equal(options.method,'GET');return {ok:true,json:async()=>({data:[{id:'PNtest',number:'+13125550199',users:[{email:a.email,id:'UStest'}]}]})};}});
+ const req=async(user,path,method='GET',body={})=>{const url=new URL('https://test.local/api/crm/'+path),args={p:url.pathname,url,req:{method},res:{},user,office:user.office.id,db,send:(_,status,data)=>({status,...data}),readBody:async()=>body,audit:()=>{}};return path.startsWith('quo/')?q.route(args):crm.route(args);};
+ try{
+ const bad=(await req(a,'leads','POST',{company:'Bad format',phone:'+13121550100',stage:'New'})).lead;
+ await assert.rejects(()=>req(a,'quo/leads/'+bad.id+'/dial','POST',{line_id:'PNtest'}),e=>e.dialCode==='INVALID_DESTINATION');
+ assert.equal(providerReads,0);assert.equal(db.prepare('SELECT COUNT(*) AS n FROM crm_quo_attempts').get().n,0);
+ const good=(await req(a,'leads','POST',{company:'Good format',phone:'+13125550100',stage:'New'})).lead;
+ const prepared=await req(a,'quo/leads/'+good.id+'/dial','POST',{line_id:'PNtest'});
+ db.prepare('UPDATE clover_crm_leads SET phone=? WHERE id=?').run('123',good.id);
+ const signal=await req(a,'quo/leads/'+good.id+'/signal?attempt='+prepared.attempt_id);assert.equal(signal.state,'prepared');assert.ok(signal.event_at);
+ await assert.rejects(()=>req(b,'quo/leads/'+good.id+'/force-stop','POST',{attempt_id:prepared.attempt_id,confirm_ended:true}),e=>e.status===404);
+ await assert.rejects(()=>req(a,'quo/leads/'+good.id+'/force-stop','POST',{attempt_id:prepared.attempt_id,confirm_ended:false}),e=>e.status===400);
+ const stopped=await req(a,'quo/leads/'+good.id+'/force-stop','POST',{attempt_id:prepared.attempt_id,confirm_ended:true});assert.equal(stopped.reset,true);assert.equal(stopped.provider_confirmed,false);
+ assert.equal(db.prepare('SELECT COUNT(*) AS n FROM crm_quo_calls').get().n,0);assert.equal(db.prepare('SELECT COUNT(*) AS n FROM clover_crm_activity').get().n,0);
+ }finally{db.close();}
+});
