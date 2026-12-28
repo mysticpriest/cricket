@@ -323,5 +323,21 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   assert.equal((await request('/api/crm/client-access/'+issue.data.id+'/revoke','POST',null,again)).status,200);
   assert.equal((await request('/api/client/report','GET',null,cc)).status,401);
   assert.equal((await request('/api/client/login','POST',{code:issue.data.code})).status,401);
+  // Exercise retention SQL on the disposable PostgreSQL test database, not Neon.
+  const cleanupLead=await request('/api/crm/leads','POST',{company:'Archived synthetic prospect',contact:'Synthetic test contact',phone:'+12025550199',stage:'New'},again);assert.equal(cleanupLead.status,201);
+  const cleanupId=cleanupLead.data.lead.id,activity=await request('/api/crm/leads/'+cleanupId+'/activity','POST',{channel:'call',outcome:'Conversation',duration_seconds:12},again,true);assert.equal(activity.status,201);
+  const oldDay=new Date(Date.now()-12*86400000).toISOString().slice(0,10),oldTime=oldDay+'T14:20:00.000Z';
+  const fixtureDb=new PostgresDatabase(url);try{
+   fixtureDb.prepare('UPDATE clover_crm_leads SET created_at=?,updated_at=? WHERE office_id=? AND id=?').run(oldTime,oldTime,a.office.id,cleanupId);
+   fixtureDb.prepare('UPDATE clover_crm_activity SET created_at=? WHERE office_id=? AND lead_id=?').run(oldTime,a.office.id,cleanupId);
+  }finally{fixtureDb.close();}
+  const cleanupReport='/api/crm/report?from='+oldDay+'&to='+oldDay;
+  const beforeCleanup=await request(cleanupReport,'GET',null,again);assert.equal(beforeCleanup.status,200);assert.equal(beforeCleanup.data.totals.outbound_calls,1);
+  const cleanupPreview=await request('/api/crm/cleanup?days=7','GET',null,again);assert.equal(cleanupPreview.status,200,JSON.stringify(cleanupPreview.data));assert.equal(cleanupPreview.data.contacts,1);
+  const purged=await request('/api/crm/cleanup','POST',{days:7,token:cleanupPreview.data.token,confirmation:'CLEAR'},again);assert.equal(purged.status,200,JSON.stringify(purged.data));assert.equal(purged.data.removed,1);
+  const afterCleanup=await request(cleanupReport,'GET',null,again);assert.equal(afterCleanup.status,200);assert.deepEqual(afterCleanup.data.totals,beforeCleanup.data.totals);
+  assert.equal((await request('/api/crm/leads/'+cleanupId,'GET',null,again)).status,404);
+
  }finally{await stop();}
 });
+
