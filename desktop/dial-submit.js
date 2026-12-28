@@ -2,19 +2,20 @@
 // Only inspect the official app; no private endpoints or authentication access.
 function inspectCall(doc,win,target,line,click=false){
  const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
- const phone=v=>{const s=String(v||'').trim();if(!/^[+\d().\s-]+$/.test(s))return '';const d=s.replace(/\D/g,'');if(s.startsWith('+'))return /^[1-9]\d{6,14}$/.test(d)?'+'+d:'';return d.length===10?'+1'+d:d.length===11&&d.startsWith('1')?'+'+d:'';};
+ const phone=v=>{const s=String(v||'').trim();if(!/^\+?[\d(). \t-]+$/.test(s))return '';const d=s.replace(/\D/g,'');const n=s.startsWith('+')?'+'+d:d.length===10?'+1'+d:d.length===11&&d.startsWith('1')?'+'+d:'';return /^\+[1-9]\d{6,14}$/.test(n)&&(!n.startsWith('+1')||/^\+1[2-9]\d{2}[2-9]\d{6}$/.test(n))?n:'';};
  const shown=e=>{const r=e.getBoundingClientRect(),s=win.getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'&&!e.closest('[hidden],[inert],[aria-hidden="true"]');};
  const label=e=>norm(e.getAttribute('aria-label')||e.getAttribute('title')||e.textContent);
  const callLabel=/^(call|make call|make a call|start call|start a call|dial|place call|place a call|call now)$/;
  const controls=root=>[...root.querySelectorAll('button,[role="button"]')].filter(shown);
  if(controls(doc).some(e=>/^(hang up|hangup|end call|disconnect call|end current call)$/.test(label(e))))return {state:'active-call'};
- if(!/^\+[1-9]\d{6,14}$/.test(target)||!/^\+[1-9]\d{6,14}$/.test(line||''))return {state:'line-unverified'};
+ if(!target||phone(target)!==target)return {state:'invalid-destination'};if(!line||phone(line)!==line)return {state:'line-unverified'};
  const contexts=[...doc.querySelectorAll('[role="dialog"],dialog,[role="region"],[aria-modal="true"]')].filter(e=>shown(e)&&/\b(new call|make a call|start a call|dial a number|dial pad|dialpad)\b/i.test([e.getAttribute('aria-label'),e.textContent].join(' ')));
  const scopes=contexts.filter(e=>!contexts.some(x=>x!==e&&typeof e.contains==='function'&&e.contains(x)));
  if(scopes.length!==1)return {state:'dialog-unverified',scopes:scopes.length};
  const root=scopes[0];
  const fields=[...root.querySelectorAll('input')].filter(e=>shown(e)&&!e.disabled&&!e.readOnly&&['text','tel','search'].includes(e.type)&&!(/password|verification|email|login|message|sms|code/.test(norm([e.getAttribute('placeholder'),e.getAttribute('aria-label')].join(' '))))&&phone(e.value)===target);
  if(fields.length!==1)return {state:'destination-unverified',fields:fields.length};
+ if(fields[0].getAttribute('aria-invalid')==='true'||fields[0].validity?.valid===false||[...root.querySelectorAll('[role="alert"],[aria-live]')].some(e=>shown(e)&&/invalid (?:phone )?number|not a valid (?:phone )?number|number (?:is )?not valid|cannot call this number/i.test(String(e.textContent||'').slice(0,500))))return {state:'destination-rejected'};
  // Only trust an explicit caller-ID/from control and its currently displayed value.
  // A select's full text includes *all* possible lines, so inspect selectedOptions only.
  const matches=[...root.querySelectorAll('button,[role="button"],select,[aria-label]')].filter(e=>shown(e)&&e!==fields[0]&&(/\b(from|calling from|caller id|outgoing|phone line|my number)\b/.test(label(e))||e.tagName==='SELECT')).map(e=>{
@@ -37,6 +38,15 @@ function inspectCall(doc,win,target,line,click=false){
 }
 function submitScript(target,line,click){return '('+inspectCall.toString()+')(document,window,'+JSON.stringify(target)+','+JSON.stringify(line)+','+Boolean(click)+')';}
 const guidance=Object.freeze({
+ 'destination-rejected':'Quo rejected the phone number. Correct it in Cricket or skip it; do not bypass the validation.',
+ 'invalid-destination':'The destination format is invalid. Correct the prospect or skip it. Cricket did not submit a call.',
+ 'panel-hidden':'Quo panel is hidden. Use Show / recover Quo to bring it back without reloading.',
+ 'panel-loading':'Quo is still loading. Wait until it is ready and check for any call before retrying.',
+ 'panel-failed':'Quo failed to load. Check the network, then restore the panel only after checking for an active call.',
+ 'panel-stopped':'Quo stopped or disappeared. Check any active call, then choose Show / recover Quo.',
+ 'panel-unresponsive':'Quo is not responding. Wait or restore only after checking that no call is active.',
+ 'handoff-timeout':'Quo handoff timed out. Cricket stopped the automatic attempt. Check Quo before reset or retry.',
+
  'active-call':'A call is already active in Quo. Finish it before dialing another prospect.',
  'signin':'Quo panel is not ready. Sign in to the assigned Quo account and check for any active call.',
  'mic-disabled':'Microphone access is unavailable. Enable the microphone in Cricket Desktop tools and your device settings, then check Quo.',

@@ -1,4 +1,5 @@
 'use strict';
+const callingSafety=require('../call-safety');
 const queue=require('./crm-phone-queue');
 const cache=require('./resource-cache');
 const DEPS=['clover_crm_leads','clover_crm_campaigns','clover_crm_activity','crm_sales_lists','crm_sales_list_rows','crm_quo_attempts','crm_quo_calls','crm_phone_dials','crm_quo_queue_cooldowns','crm_phone_suppressions','crm_finished_phones','crm_flow_settings'];
@@ -18,7 +19,7 @@ function build(db,office,url){
  const q=(p.get('q')||'').trim().slice(0,120);if(q){where.push("(LOWER(l.company) LIKE ? ESCAPE '!' OR LOWER(l.contact) LIKE ? ESCAPE '!' OR LOWER(l.phone) LIKE ? ESCAPE '!' OR LOWER(l.email) LIKE ? ESCAPE '!')");for(let i=0;i<4;i++)args.push('%'+q.toLowerCase().replace(/[!%_]/g,x=>'!'+x)+'%');}
  const clause=where.join(' AND '),order={contact:'l.contact,l.company,l.id',company:'l.company,l.contact,l.id',recent:'l.updated_at DESC,l.id'}[sort];
  const snap=queue.snapshot(db,office);queue.syncFinishedIfDue(db,office,snap);const day=new Date(snap.now).toISOString().slice(0,10),candidates=db.prepare('SELECT l.id,l.phone'+(mode==='smart'?',l.follow_up':'')+' FROM clover_crm_leads l WHERE '+clause+' ORDER BY '+order).all(...args);
- const ranked=candidates.map(r=>({...r,...queue.classify(snap,r.phone)})).filter(r=>mode==='all'||mode==='smart'&&(!r.follow_up||r.follow_up<=day)&&['high','retry','same_day'].includes(r.queue_priority)||mode==='followups'&&r.queue_attempts>0),visible=ranked.filter(r=>!['reserved','exhausted'].includes(r.queue_priority)&&r.queue_attempts<3);
+ const ranked=candidates.map(r=>{const priority=queue.classify(snap,r.phone);if(!callingSafety.number(r.phone)&&['high','retry','same_day'].includes(priority.queue_priority)){priority.queue_priority='invalid';priority.rank=6;}return {...r,...priority};}).filter(r=>mode==='all'||mode==='smart'&&(!r.follow_up||r.follow_up<=day)&&['high','retry','same_day'].includes(r.queue_priority)||mode==='followups'&&r.queue_attempts>0),visible=ranked.filter(r=>!['reserved','exhausted'].includes(r.queue_priority)&&r.queue_attempts<3);
  if(mode==='smart'){visible.sort((a,b)=>{const callback=r=>r.follow_up&&r.follow_up<=day?0:1;return a.rank-b.rank||callback(a)-callback(b)||queue.compare(a,b);});}else visible.sort(queue.compare);
  const excluded=new Set(mode==='smart'?(p.get('exclude')||'').split(',').filter(x=>/^[a-f0-9-]{36}$/i.test(x)).slice(0,250):[]),excludedPhones=new Set(candidates.filter(r=>excluded.has(r.id)).map(r=>queue.normalize(r.phone)).filter(Boolean)),seen=new Set(),available=visible.filter(r=>{if(excluded.has(r.id)||excludedPhones.has(queue.normalize(r.phone)))return false;const n=queue.normalize(r.phone);if(!n)return true;if(seen.has(n))return false;seen.add(n);return true;});
  const limit=list?250:100,selected=available.slice(offset,offset+limit),ids=selected.map(r=>r.id);
@@ -29,4 +30,5 @@ function build(db,office,url){
 }
 function followup({db,office,lead,body,user,send,res,audit}){const d=body?.follow_up;if(typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Number.isFinite(Date.parse(d))||new Date(d+'T00:00:00Z').toISOString().slice(0,10)!==d)fail(400,'Invalid follow-up date');db.prepare('UPDATE clover_crm_leads SET follow_up=?,updated_at=? WHERE office_id=? AND id=? AND do_not_contact=0').run(d,new Date().toISOString(),office,lead.id);audit(null,user.id,'crm_flow_followup','CRM record '+lead.id);return send(res,200,{ok:true});}
 module.exports={route,followup};
+
 

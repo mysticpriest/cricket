@@ -23,3 +23,9 @@ test('Global List combines every imported list across campaigns, preserves phone
  assert.ok(!run('list=global').rows.some(x=>x.id==='a'||x.id==='b'));assert.ok(!run('list=global&queue=smart').rows.some(x=>x.id==='a'||x.id==='b'));
  db.close();
 });
+
+
+test('Smart queue skips invalid destinations instead of trying to reserve them',()=>{
+ const db=new DatabaseSync(':memory:');db.exec("CREATE TABLE offices(id INTEGER PRIMARY KEY);CREATE TABLE clover_crm_leads(id TEXT PRIMARY KEY,office_id INTEGER,company TEXT,contact TEXT,phone TEXT,email TEXT,campaign_id TEXT,updated_at TEXT,follow_up TEXT,stage TEXT,do_not_contact INTEGER);CREATE TABLE clover_crm_activity(id TEXT,office_id INTEGER,lead_id TEXT,outcome TEXT,created_at TEXT);CREATE TABLE clover_crm_campaigns(id TEXT,office_id INTEGER,active INTEGER);CREATE TABLE crm_quo_attempts(office_id INTEGER,phone_hash TEXT,state TEXT,created_at TEXT,event_at TEXT,provider_id TEXT);INSERT INTO offices VALUES(1);INSERT INTO clover_crm_leads VALUES('bad',1,'A','A','+13121550100','',NULL,'2026-01-01','','New',0),('good',1,'B','B','3125550101','',NULL,'2026-01-01','','New',0);");require('../server/crm-phone-queue').setup(db);
+ const run=query=>flow.route({db,office:1,url:new URL('http://localhost/?'+query),send:(_,status,d)=>d,res:{}});assert.equal(run('').rows.find(r=>r.id==='bad').queue_priority,'invalid');assert.deepEqual(run('queue=smart').rows.map(r=>r.id),['good']);db.close();
+});

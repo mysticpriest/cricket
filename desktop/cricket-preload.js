@@ -6,6 +6,10 @@ const cricketOrigin=process.argv.includes('--cricket-staging')?'https://cricket-
 if(process.isMainFrame)document.addEventListener('click',event=>{
  if(!event.isTrusted||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey)return;
  if(location.origin!==cricketOrigin||!['/crm.html','/flow.html'].includes(location.pathname))return;
+ const button=event.target?.closest?.('button');if(button&&!button.disabled&&!button.closest('[hidden]')){
+ if(['show-quo-queue','show-quo-session','show-quo-crm'].includes(button.id)){ipcRenderer.send('desktop:quo-health-request','restore');return;}
+ if(['dial-check-queue','dial-check-session','quo-connect'].includes(button.id))ipcRenderer.send('desktop:quo-health-request','check');
+ }
  const a=event.target?.closest?.('a#quo-open');
  if(!a||a.hidden||a.closest('[hidden]'))return;
  const href=a.getAttribute('href')||'';
@@ -20,6 +24,11 @@ if(process.isMainFrame)ipcRenderer.on('desktop:dial-check',(_event,report)=>{
  window.dispatchEvent(new CustomEvent('cricket:desktop-dial-check',{detail:JSON.stringify({code:report.code,attempt:report.attempt})}));
 });
 
+if(process.isMainFrame)ipcRenderer.on('desktop:quo-health',(_event,report)=>{
+ if(location.origin!==cricketOrigin||!['/crm.html','/flow.html'].includes(location.pathname)||!['PANEL_READY','PANEL_HIDDEN','PANEL_LOADING','PANEL_FAILED','PANEL_STOPPED','PANEL_UNRESPONSIVE','PANEL_SIGNIN'].includes(report?.code))return;
+ window.dispatchEvent(new CustomEvent('cricket:desktop-quo-health',{detail:JSON.stringify({code:report.code})}));
+});
+if(process.isMainFrame&&location.origin===cricketOrigin&&['/crm.html','/flow.html'].includes(location.pathname)){document.addEventListener('DOMContentLoaded',()=>ipcRenderer.send('desktop:quo-health-request','check'),{once:true});}
 // Read the authenticated Cricket identity, never the shared email, for local preferences.
 if(process.isMainFrame&&location.origin===cricketOrigin){
  let running=false;
