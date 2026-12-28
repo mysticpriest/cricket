@@ -1,0 +1,90 @@
+name: Cricket Desktop v0.14.8 ARM64 recovery
+on:
+  push:
+    branches: [release/desktop-v0.14.8-arm64-recovery]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: cricket-desktop-v0148-arm-recovery
+  cancel-in-progress: false
+env:
+  REVIEWED_SHA: "124e001918c92cda784414ffdf3862af0650be0f"
+  ORIGINAL_RUN: "52372752481"
+  VERSION: "0.14.8"
+jobs:
+  arm64:
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REVIEWED_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify source and install dependencies
+        run: |
+          test "$(git rev-parse HEAD)" = "$REVIEWED_SHA"
+          test "$(node -p 'require("./package.json").version')" = "$VERSION"
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+      - run: npm test
+      - name: Build Apple Silicon installer
+        run: npx --no-install electron-builder --mac dmg --arm64 --publish never
+      - name: Verify ARM64 executable and image
+        run: |
+          APP="$(find dist -type d -name Cricket.app -print -quit)"
+          test -n "$APP"
+          test "$(lipo -archs "$APP/Contents/MacOS/Cricket")" = "arm64"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Contents/Info.plist")" = "$VERSION"
+          codesign --verify --deep --strict "$APP"
+          hdiutil verify "dist/Cricket-$VERSION-mac-arm64.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cricket-mac-arm64
+          path: desktop/dist/Cricket-0.14.8-mac-arm64.dmg
+          if-no-files-found: error
+  release:
+    needs: arm64
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Verify original reviewed build and completed installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/actions/runs/$ORIGINAL_RUN" --jq .head_sha)" = "$REVIEWED_SHA"
+          gh api "repos/$GH_REPO/actions/runs/$ORIGINAL_RUN/jobs" > jobs.json
+          jq -e 'any(.jobs[]; (.name|contains("win, x64")) and .conclusion=="success") and any(.jobs[]; (.name|contains("mac, x64")) and .conclusion=="success")' jobs.json
+          mkdir installers
+          gh run download "$ORIGINAL_RUN" --repo "$GH_REPO" --name cricket-win-x64 --dir installers
+          gh run download "$ORIGINAL_RUN" --repo "$GH_REPO" --name cricket-mac-x64 --dir installers
+      - uses: actions/download-artifact@v4
+        with:
+          name: cricket-mac-arm64
+          path: installers
+      - name: Create exact-version reviewable draft if not already created
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          for FILE in "Cricket-$VERSION-win-x64.exe" "Cricket-$VERSION-mac-x64.dmg" "Cricket-$VERSION-mac-arm64.dmg"; do
+            test -s "installers/$FILE"
+          done
+          sha256sum installers/*
+          TAG="desktop-v$VERSION"
+          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Existing release found; leave it untouched for review."
+            exit 0
+          fi
+          gh release create "$TAG" installers/*.exe installers/*.dmg --repo "$GH_REPO" --target "$REVIEWED_SHA" --draft --title "Cricket Desktop $VERSION" --notes "Calling diagnostics and safe recovery guidance. Installer build tests passed; real-device and live calling verification pending. Windows unsigned, Mac ad-hoc signed and not notarized. User-approved updates only; no forced restart."
