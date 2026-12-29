@@ -81,8 +81,8 @@ async function report({db,office,user,url,key,pooled,signedOnly,scoped,loadLines
  if(reservations.some(r=>['ringing','connected'].includes(r.state)))add('ACTIVE_CALL','warning');
  if(pooled&&own.length&&!attemptId){try{pool.assertCurrent(db,office,user,key,own[0],await getNumbers());}catch(e){const d=fromError(e);if(!d||d.code==='CRICKET_SERVER')throw e;checks.push(d);}}
  if(leadId){
-  const lead=db.prepare('SELECT id,phone,stage,do_not_contact,campaign_id,follow_up FROM clover_crm_leads WHERE office_id=? AND id=?').get(office,leadId);
-  if(!lead)add('PROSPECT_CHANGED');
+  const lead=db.prepare('SELECT id,phone,stage,do_not_contact,campaign_id,follow_up,flow_removed_at FROM clover_crm_leads WHERE office_id=? AND id=?').get(office,leadId);
+  if(!lead||lead.flow_removed_at)add('PROSPECT_CHANGED');
   else if(lead.do_not_contact)add('SUPPRESSED');
   else if(['Won','Lost'].includes(lead.stage)||lead.campaign_id&&!db.prepare('SELECT id FROM clover_crm_campaigns WHERE office_id=? AND id=? AND active=1').get(office,lead.campaign_id))add('PROSPECT_CHANGED');
   else if(smart&&(lead.stage==='Meeting booked'||lead.follow_up&&lead.follow_up>new Date().toISOString().slice(0,10)))add('FOLLOWUP');

@@ -32,9 +32,10 @@ function route({p,req,res,url,user,office,db,send,readBody,audit}){
   return send(res,200,{appointments:rows,statuses:STATUSES});
  }
  if(p==='/api/crm/appointments'&&verb==='POST')return readBody(req).then(b=>{
-  const v=values(b),lead=db.prepare('SELECT * FROM clover_crm_leads WHERE office_id=? AND id=?').get(office,str(b.lead_id,36,true));if(!lead||!lead.campaign_id)fail(400,'Choose a prospect assigned to a campaign');if(lead.do_not_contact)fail(409,'Lead is marked do not contact');if(!campaign(db,office,lead.campaign_id).active)fail(409,'Campaign is archived');
+  const v=values(b),lead=db.prepare('SELECT * FROM clover_crm_leads WHERE office_id=? AND id=?').get(office,str(b.lead_id,36,true));if(!lead||lead.flow_removed_at||!lead.campaign_id)fail(400,'Choose a prospect assigned to a campaign');if(lead.do_not_contact)fail(409,'Lead is marked do not contact');if(!campaign(db,office,lead.campaign_id).active)fail(409,'Campaign is archived');
   const id=randomUUID(),now=new Date().toISOString();
   db.exec('BEGIN IMMEDIATE');try{
+   if(!db.prepare('SELECT id FROM clover_crm_leads WHERE office_id=? AND id=? AND flow_removed_at IS NULL').get(office,lead.id))fail(409,'Prospect was deleted. Refresh the workspace.');
    // A unique scheduled meeting cannot be created twice for one prospect at the same time.
    if(db.prepare("SELECT id FROM clover_crm_appointments WHERE office_id=? AND lead_id=? AND scheduled_at=? AND status<>'Cancelled'").get(office,lead.id,v.scheduled_at))fail(409,'An appointment already exists for this prospect at that time');
    db.prepare('INSERT INTO clover_crm_appointments(id,office_id,campaign_id,lead_id,created_by,scheduled_at,status,company,contact,client_notes,internal_notes,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,office,lead.campaign_id,lead.id,user.id,v.scheduled_at,v.status,lead.company,lead.contact,v.client_notes,v.internal_notes,now,now);

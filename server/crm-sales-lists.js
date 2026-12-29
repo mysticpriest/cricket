@@ -93,7 +93,7 @@ function route({p,req,res,user,office,db,send,readBody,audit,url}){
   const rows=b.rows.map(r=>readRow(r,l.expected_rows));if(new Set(rows.map(r=>r.row_number)).size!==rows.length)fail(400,'Duplicate row numbers');
   db.exec('BEGIN IMMEDIATE');try{
    const current=getList(db,office,key),c=campaign(db,office,current.campaign_id),stamp=new Date().toISOString();
-   const existing=db.prepare('SELECT id,campaign_id,phone,email,do_not_contact FROM clover_crm_leads WHERE office_id=?').all(office),phones=new Map(),emails=new Map();
+   const existing=db.prepare('SELECT id,campaign_id,phone,email,do_not_contact,flow_removed_at FROM clover_crm_leads WHERE office_id=?').all(office),phones=new Map(),emails=new Map();
    const add=(map,k,r)=>{if(k){if(!map.has(k))map.set(k,[]);map.get(k).push(r);}};
    const index=r=>{add(phones,phoneKey(r.phone),r);add(emails,emailKey(r.email),r);};existing.forEach(index);
    const done=new Set(db.prepare('SELECT row_number FROM crm_sales_list_rows WHERE office_id=? AND list_id=?').all(office,key).map(r=>Number(r.row_number)));
@@ -103,7 +103,7 @@ function route({p,req,res,user,office,db,send,readBody,audit,url}){
    for(const r of rows){if(done.has(r.row_number))continue;let result='invalid',leadId=null;const matches=[...new Map([...(phones.get(phoneKey(r.phone))||[]),...(emails.get(emailKey(r.email))||[])].map(x=>[x.id,x])).values()],dnc=suppressed(r.disposition);
     if(dnc)require('./crm-phone-queue').suppress(db,office,r.phone,stamp);
     if(dnc)for(const match of matches){require('./crm-phone-queue').suppress(db,office,match.phone,stamp);if(!match.do_not_contact){db.prepare('UPDATE clover_crm_leads SET do_not_contact=1,updated_at=? WHERE office_id=? AND id=?').run(stamp,office,match.id);match.do_not_contact=1;}}
-    if(r.company){if(matches.length){const match=matches.find(x=>x.campaign_id===c.id&&!members.has(x.id));if(match){leadId=match.id;members.add(leadId);result='linked';}else result='duplicate';}
+    if(r.company){const activeMatches=matches.filter(x=>!x.flow_removed_at);if(activeMatches.length){const match=activeMatches.find(x=>x.campaign_id===c.id&&!members.has(x.id));if(match){leadId=match.id;members.add(leadId);result='linked';}else result='duplicate';}
      else{leadId=randomUUID();create.run(leadId,office,r.company,r.contact,r.email,r.phone,c.name,initialStage(r.disposition),r.notes,Number(dnc),user.id,stamp,stamp,c.id,r.job_title,r.industry,r.website,r.region,r.tags,current.owner_id);index({id:leadId,campaign_id:c.id,phone:r.phone,email:r.email,do_not_contact:Number(dnc)});members.add(leadId);result='added';}}
     insert.run(office,key,r.row_number,leadId,r.disposition,result);
    }
