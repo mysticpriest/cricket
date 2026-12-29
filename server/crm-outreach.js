@@ -11,7 +11,7 @@ function fail(status,message){throw Object.assign(Error(message),{status});}
 function text(v,max){if(typeof v!=='string'||v.trim().length>max)fail(400,'Invalid CRM field');return v.trim();}
 function column(db,t,n,def){if(!db.prepare('PRAGMA table_info('+t+')').all().some(c=>c.name===n))db.exec('ALTER TABLE '+t+' ADD COLUMN '+n+' '+def);}
 function setup(db){
- const leadFields={job_title:"TEXT NOT NULL DEFAULT ''",industry:"TEXT NOT NULL DEFAULT ''",website:"TEXT NOT NULL DEFAULT ''",region:"TEXT NOT NULL DEFAULT ''",tags:"TEXT NOT NULL DEFAULT ''",follow_up:"TEXT NOT NULL DEFAULT ''",owner_id:"INTEGER REFERENCES users(id)"};
+ const leadFields={job_title:"TEXT NOT NULL DEFAULT ''",industry:"TEXT NOT NULL DEFAULT ''",website:"TEXT NOT NULL DEFAULT ''",region:"TEXT NOT NULL DEFAULT ''",tags:"TEXT NOT NULL DEFAULT ''",follow_up:"TEXT NOT NULL DEFAULT ''",owner_id:"INTEGER REFERENCES users(id)",flow_removed_at:"TEXT"};
  const clientFields={industry:"TEXT NOT NULL DEFAULT ''",website:"TEXT NOT NULL DEFAULT ''",contact:"TEXT NOT NULL DEFAULT ''",email:"TEXT NOT NULL DEFAULT ''",phone:"TEXT NOT NULL DEFAULT ''",notes:"TEXT NOT NULL DEFAULT ''"};
  for(const [n,d] of Object.entries(leadFields))column(db,'clover_crm_leads',n,d);
  for(const [n,d] of Object.entries(clientFields))column(db,'clover_crm_clients',n,d);
@@ -89,7 +89,7 @@ function route({p,req,res,url,user,office,db,send,readBody,audit}){
   return send(res,200,{events:rows,limit:500});
  }
  if(p==='/api/crm/followups'&&verb==='GET'){
-  const rows=db.prepare("SELECT id,company,contact,follow_up,owner_id,campaign_id,stage FROM clover_crm_leads WHERE office_id=? AND follow_up<>'' AND do_not_contact=0 AND stage NOT IN ('Won','Lost') ORDER BY follow_up,id LIMIT 500").all(office);
+  const rows=db.prepare("SELECT id,company,contact,follow_up,owner_id,campaign_id,stage FROM clover_crm_leads WHERE office_id=? AND flow_removed_at IS NULL AND follow_up<>'' AND do_not_contact=0 AND stage NOT IN ('Won','Lost') ORDER BY follow_up,id LIMIT 500").all(office);
   return send(res,200,{leads:rows,limit:500});
  }
  fail(404,'CRM outreach route not found');

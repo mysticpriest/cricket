@@ -13,7 +13,7 @@ function normalize(raw={}){
  if(!['','allowed','blocked'].includes(out.contact))fail(400,'Invalid contact status');
  out.sort=out.sort||'recent';if(!Object.hasOwn(SORTS,out.sort))fail(400,'Invalid sort');return out;
 }
-function query(office,userId,f){const conditions=['l.office_id=?'],args=[office];
+function query(office,userId,f){const conditions=['l.office_id=?','l.flow_removed_at IS NULL'],args=[office];
  if(f.q){const like='%'+f.q.replace(/[!%_]/g,'!$&')+'%';const cols=['company','contact','email','phone','industry','region','tags','campaign','job_title'];conditions.push('('+cols.map(c=>"LOWER(l."+c+") LIKE LOWER(?) ESCAPE '!'").join(' OR ')+')');args.push(...cols.map(()=>like));}
  if(f.stage){conditions.push('l.stage=?');args.push(f.stage);}
  if(f.owner==='unassigned')conditions.push('l.owner_id IS NULL');else if(f.owner){conditions.push('l.owner_id=?');args.push(f.owner==='mine'?userId:Number(f.owner));}
@@ -35,7 +35,7 @@ function bulk(db,office,user,body,audit){
  db.exec('BEGIN IMMEDIATE');try{
   if(owner!==null&&!db.prepare("SELECT id FROM users WHERE office_id=? AND id=? AND role IN ('agent','admin')").get(office,owner))fail(404,'Owner not found in organization');
   const stamp=new Date().toISOString();let changed=0;
-  for(const r of body.records){const current=db.prepare('SELECT owner_id,updated_at FROM clover_crm_leads WHERE office_id=? AND id=?').get(office,r.id);if(!current)fail(404,'Record not found');if(current.updated_at!==r.updated_at)fail(409,'A record changed. Refresh the directory and select again.');if(current.owner_id===owner)continue;
+  for(const r of body.records){const current=db.prepare('SELECT owner_id,updated_at FROM clover_crm_leads WHERE office_id=? AND id=? AND flow_removed_at IS NULL').get(office,r.id);if(!current)fail(404,'Record not found');if(current.updated_at!==r.updated_at)fail(409,'A record changed. Refresh the directory and select again.');if(current.owner_id===owner)continue;
    const next=stamp===r.updated_at?new Date(Date.parse(stamp)+1).toISOString():stamp;
    const result=db.prepare('UPDATE clover_crm_leads SET owner_id=?,updated_at=? WHERE office_id=? AND id=? AND updated_at=?').run(owner,next,office,r.id,r.updated_at);if(!result.changes)fail(409,'Record changed. Refresh and retry.');changed++;
    audit(null,user.id,'crm_bulk_owner_changed','CRM record '+r.id+' / owner '+(owner??'unassigned'));

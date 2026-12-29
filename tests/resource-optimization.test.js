@@ -80,8 +80,9 @@ test('worker queue omits large notes and tags while keeping ordering and legacy 
  CREATE TABLE clover_crm_leads(id TEXT,office_id INTEGER,company TEXT,contact TEXT,email TEXT,phone TEXT,campaign TEXT,campaign_id TEXT,stage TEXT,do_not_contact INTEGER,industry TEXT,job_title TEXT,website TEXT,region TEXT,follow_up TEXT,notes TEXT,tags TEXT,updated_at TEXT);
  CREATE TABLE clover_crm_activity(id TEXT,office_id INTEGER,lead_id TEXT,outcome TEXT,created_at TEXT);
  INSERT INTO clover_crm_leads VALUES('a',1,'Company','Person','','+15551234567','Campaign',NULL,'New',0,'Industry','Owner','example.com','Region','','Long notes','tag','2026-12-18'),('b',2,'Other','Other','','+15551234568','Other',NULL,'New',0,'','','','','','Other notes','','2026-12-18');`);
+ db.exec('ALTER TABLE clover_crm_leads ADD COLUMN flow_removed_at TEXT');
  queue.setup(db);const flow=require('../server/crm-flow'), run=(q)=>flow.route({db,office:1,url:new URL('http://localhost/?'+q),send:(_,status,data)=>data,res:{}});
- const legacy=run(''),worker=run('view=worker');assert.equal(legacy.rows[0].notes,'Long notes');assert.ok(!Object.hasOwn(worker.rows[0],'notes'));assert.ok(!Object.hasOwn(worker.rows[0],'tags'));assert.equal(worker.rows[0].queue_priority,legacy.rows[0].queue_priority);assert.deepEqual(worker.rows.map(r=>r.id),['a']);
+ const legacy=run(''),worker=run('view=worker');assert.equal(legacy.rows[0].notes,'Long notes');assert.ok(!Object.hasOwn(worker.rows[0],'notes'));assert.ok(!Object.hasOwn(worker.rows[0],'tags'));assert.equal(worker.rows[0].updated_at,'2026-12-18');assert.equal(worker.rows[0].queue_priority,legacy.rows[0].queue_priority);assert.deepEqual(worker.rows.map(r=>r.id),['a']);
  // 15 simulated workers sharing one office view, without contacting any dialer.
  let revision=0,queries=0;
  const adapter={readRevision:()=>String(revision),prepare(sql){queries++;return db.prepare(sql);}};

@@ -158,3 +158,12 @@ html[data-flow-worker=true] .quick-outcomes button:hover:not(:disabled){backgrou
 .dial-readiness{flex-basis:100%;margin:2px 0 0;line-height:1.4}
 .dial-check-dialog{width:min(580px,94vw);max-height:85vh;overflow:auto;border:1px solid #90aabd;border-radius:16px;padding:20px;background:var(--flow-panel,#fff);color:inherit}
 .dial-check-dialog::backdrop{background:#0b172c80}.dial-check-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.dial-check-head h2{font-size:20px;margin:0}.dial-check-head button{min-width:36px}.dial-check-item{border:1px solid #90aabd66;border-left:4px solid #ad7218;padding:12px;margin:10px 0;border-radius:9px}.dial-check-item[data-level="ok"]{border-left-color:#258954}.dial-check-item[data-level="blocked"]{border-left-color:#c04438}.dial-check-item strong{display:block;margin-bottom:5px}.dial-check-item p,.dial-check-local p{margin:6px 0;line-height:1.5}.dial-check-item small{font-weight:600}.dial-check-local{margin-top:14px;border-top:1px solid #90aabd66;padding-top:10px}.dial-check-local h3{margin:0;font-size:15px}.dial-check-local ul{padding-left:19px;line-height:1.5}.dial-check-dialog .actions{display:flex;flex-wrap:wrap;gap:8px}.dial-check-dialog #dial-check-status{overflow-wrap:anywhere;min-height:1.2em}html[data-flow-theme="dark"] .dial-check-dialog{background:#162235;color:#eef4fb}
+
+/* Keep the destructive action separate from the routine skip/dial buttons. */
+.flow-delete-area{margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+.flow-delete-button{border:1px solid color-mix(in srgb,#ca4148 45%,var(--border));color:#ba343f;background:transparent;font-weight:650;min-height:34px;white-space:nowrap;border-radius:7px;transition:background .16s ease,color .16s ease}
+html[data-flow-theme=dark] .flow-delete-button{color:#ff9da0}
+.flow-delete-button:hover:not(:disabled){background:color-mix(in srgb,#ca4148 11%,var(--panel))}
+.flow-delete-button:focus-visible{outline:2px solid #ca4148;outline-offset:2px}
+.flow-delete-area p{font-size:11px;line-height:1.4;margin:7px 0 0}
+@media(prefers-reduced-motion:reduce){.flow-delete-button{transition:none}}

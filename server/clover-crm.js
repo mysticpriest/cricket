@@ -53,7 +53,7 @@ function assignment(db,office,b,existing=null){
 function clientRoutes({p,req,res,user,db,send,readBody,audit,office}){
  const verb=req.method;
  if(p==='/api/crm/clients'&&verb==='GET')return send(res,200,{clients:db.prepare('SELECT id,name,created_at,industry,website,contact,email,phone,notes FROM clover_crm_clients WHERE office_id=? ORDER BY name,id').all(office),canManage:user.role==='admin'});
- if(p==='/api/crm/campaigns'&&verb==='GET')return send(res,200,{campaigns:db.prepare('SELECT c.id,c.client_id,c.name,c.monthly_target,c.active,c.created_at,k.name AS client_name,(SELECT count(*) FROM clover_crm_leads l WHERE l.office_id=c.office_id AND l.campaign_id=c.id) AS prospect_count FROM clover_crm_campaigns c JOIN clover_crm_clients k ON k.id=c.client_id AND k.office_id=c.office_id WHERE c.office_id=? ORDER BY k.name,c.name,c.id').all(office)});
+ if(p==='/api/crm/campaigns'&&verb==='GET')return send(res,200,{campaigns:db.prepare('SELECT c.id,c.client_id,c.name,c.monthly_target,c.active,c.created_at,k.name AS client_name,(SELECT count(*) FROM clover_crm_leads l WHERE l.office_id=c.office_id AND l.campaign_id=c.id AND l.flow_removed_at IS NULL) AS prospect_count FROM clover_crm_campaigns c JOIN clover_crm_clients k ON k.id=c.client_id AND k.office_id=c.office_id WHERE c.office_id=? ORDER BY k.name,c.name,c.id').all(office)});
  if(p==='/api/crm/clients'&&verb==='POST'){admin(user);return readBody(req).then(b=>{const id=randomUUID(),name=str(b?.name,160,true),v=outreach.clientDetails(b);db.prepare('INSERT INTO clover_crm_clients(id,office_id,name,created_at,industry,website,contact,email,phone,notes) VALUES(?,?,?,?,?,?,?,?,?,?)').run(id,office,name,new Date().toISOString(),v.industry,v.website,v.contact,v.email,v.phone,v.notes);audit(null,user.id,'crm_client_created','Client '+id);return send(res,201,{client:client(db,office,id)});});}
  if(p==='/api/crm/campaigns'&&verb==='POST'){admin(user);return readBody(req).then(b=>{const c=client(db,office,str(b?.client_id,36,true)),id=randomUUID(),name=str(b?.name,120,true),t=target(b?.monthly_target);if(b.active!==undefined&&typeof b.active!=='boolean')fail(400,'Invalid active state');db.prepare('INSERT INTO clover_crm_campaigns(id,office_id,client_id,name,monthly_target,active,created_at) VALUES(?,?,?,?,?,?,?)').run(id,office,c.id,name,t,Number(b.active!==false),new Date().toISOString());audit(null,user.id,'crm_campaign_created','Campaign '+id);return send(res,201,{campaign:campaign(db,office,id)});});}
  const m=p.match(/^\/api\/crm\/(clients|campaigns)\/([a-f0-9-]{36})$/i);
@@ -78,13 +78,15 @@ function route({p,req,res,url,user,db,send,readBody,audit}){
  if(['/api/crm/team','/api/crm/profile','/api/crm/report','/api/crm/outreach','/api/crm/followups'].includes(p))return outreach.route({p,req,res,url,user,office,db,send,readBody,audit});
  if(/^\/api\/crm\/(clients|campaigns)(?:\/|$)/.test(p))return clientRoutes({p,req,res,user,db,send,readBody,audit,office});
  if(p==='/api/crm/flow'&&verb==='GET')return require('./crm-flow').route({db,office,url,send,res});
- const flowFollow=p.match(/^\/api\/crm\/flow\/leads\/([a-f0-9-]{36})\/followup$/i);if(flowFollow&&verb==='PATCH')return readBody(req).then(b=>{const l=lead(db,office,flowFollow[1]);if(l.do_not_contact||['Won','Lost'].includes(l.stage))fail(409,'Prospect is not eligible for follow-up');return require('./crm-flow').followup({db,office,lead:l,body:b,user,send,res,audit});});
+ const flowDelete=p.match(/^\/api\/crm\/flow\/leads\/([a-f0-9-]{36})$/i);
+ if(flowDelete&&verb==='DELETE')return readBody(req).then(body=>send(res,200,require('./crm-flow-delete').remove({db,office,id:flowDelete[1],user,body,audit})));
+ const flowFollow=p.match(/^\/api\/crm\/flow\/leads\/([a-f0-9-]{36})\/followup$/i);if(flowFollow&&verb==='PATCH')return readBody(req).then(b=>{const l=lead(db,office,flowFollow[1]);if(l.flow_removed_at||l.do_not_contact||['Won','Lost'].includes(l.stage))fail(409,'Prospect is not eligible for follow-up');return require('./crm-flow').followup({db,office,lead:l,body:b,user,send,res,audit});});
  if(p==='/api/crm/leads'&&verb==='GET'){
   const params=url?.searchParams||new URLSearchParams(),hasPage=params.has('limit')||params.has('offset'),limit=Number(params.get('limit')||1000),offset=Number(params.get('offset')||0);
   if(!Number.isSafeInteger(limit)||limit<1||limit>1000||!Number.isSafeInteger(offset)||offset<0||offset>1000000)fail(400,'Invalid lead page');
   const result=require('./resource-cache').read(db,JSON.stringify(['crm-leads',office,limit,offset,hasPage]),['clover_crm_leads'],15000,()=>{
-   const rows=db.prepare('SELECT * FROM clover_crm_leads WHERE office_id=? ORDER BY updated_at DESC,id LIMIT ? OFFSET ?').all(office,limit,offset);
-   const counts=db.prepare('SELECT stage,COUNT(*) AS count FROM clover_crm_leads WHERE office_id=? GROUP BY stage').all(office);
+   const rows=db.prepare('SELECT * FROM clover_crm_leads WHERE office_id=? AND flow_removed_at IS NULL ORDER BY updated_at DESC,id LIMIT ? OFFSET ?').all(office,limit,offset);
+   const counts=db.prepare('SELECT stage,COUNT(*) AS count FROM clover_crm_leads WHERE office_id=? AND flow_removed_at IS NULL GROUP BY stage').all(office);
    return {leads:rows,counts,stages:STAGES,...(hasPage?{offset,limit,total:counts.reduce((n,x)=>n+Number(x.count),0)}:{})};
   });return send(res,200,result);
  }
@@ -95,6 +97,7 @@ function route({p,req,res,url,user,db,send,readBody,audit}){
   const id=stageRoute[1];let changed=false;
   db.exec('BEGIN IMMEDIATE');try{
    const fresh=lead(db,office,id);
+   if(fresh.flow_removed_at)fail(409,'Prospect was deleted. Refresh the workspace.');
    if(fresh.stage!==b.expected_stage)fail(409,'Pipeline changed elsewhere. Refresh and try again.');
    if(fresh.stage!==b.stage){db.prepare('UPDATE clover_crm_leads SET stage=?,updated_at=? WHERE office_id=? AND id=?').run(b.stage,new Date().toISOString(),office,id);changed=true;}
    db.exec('COMMIT');
@@ -105,7 +108,7 @@ function route({p,req,res,url,user,db,send,readBody,audit}){
  const m=p.match(/^\/api\/crm\/leads\/([a-f0-9-]{36})(?:\/(activity))?$/i);
  if(m){const id=m[1],existing=lead(db,office,id);
   if(!m[2]&&verb==='GET')return send(res,200,{lead:existing});
-  if(!m[2]&&verb==='PATCH')return readBody(req).then(b=>{db.exec('BEGIN IMMEDIATE');try{const fresh=lead(db,office,id),v=payload(b),d=outreach.leadDetails(db,office,b,fresh),c=assignment(db,office,b,fresh);if(fresh.do_not_contact){phoneQueue.suppress(db,office,fresh.phone);phoneQueue.suppress(db,office,v.phone);}db.prepare('UPDATE clover_crm_leads SET company=?,contact=?,email=?,phone=?,campaign=?,stage=?,notes=?,updated_at=?,campaign_id=?,job_title=?,industry=?,website=?,region=?,tags=?,follow_up=?,owner_id=? WHERE office_id=? AND id=?').run(v.company,v.contact,v.email,v.phone,c?.name||v.campaign,v.stage,v.notes,new Date().toISOString(),c?.id||null,d.job_title,d.industry,d.website,d.region,d.tags,d.follow_up,d.owner_id,office,id);audit(null,user.id,'crm_lead_updated','CRM record '+id);db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}return send(res,200,{lead:lead(db,office,id)});});
+  if(!m[2]&&verb==='PATCH')return readBody(req).then(b=>{db.exec('BEGIN IMMEDIATE');try{const fresh=lead(db,office,id);if(fresh.flow_removed_at)fail(409,'Prospect was deleted. Refresh the workspace.');const v=payload(b),d=outreach.leadDetails(db,office,b,fresh),c=assignment(db,office,b,fresh);if(fresh.do_not_contact){phoneQueue.suppress(db,office,fresh.phone);phoneQueue.suppress(db,office,v.phone);}db.prepare('UPDATE clover_crm_leads SET company=?,contact=?,email=?,phone=?,campaign=?,stage=?,notes=?,updated_at=?,campaign_id=?,job_title=?,industry=?,website=?,region=?,tags=?,follow_up=?,owner_id=? WHERE office_id=? AND id=?').run(v.company,v.contact,v.email,v.phone,c?.name||v.campaign,v.stage,v.notes,new Date().toISOString(),c?.id||null,d.job_title,d.industry,d.website,d.region,d.tags,d.follow_up,d.owner_id,office,id);audit(null,user.id,'crm_lead_updated','CRM record '+id);db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}return send(res,200,{lead:lead(db,office,id)});});
   if(m[2]&&verb==='GET')return send(res,200,{activity:db.prepare('SELECT outcome,notes,created_at,channel,direction,duration_seconds,source,actor_id FROM clover_crm_activity WHERE office_id=? AND lead_id=? ORDER BY created_at DESC LIMIT 100').all(office,id)});
   if(m[2]&&verb==='POST')return readBody(req).then(body=>{
    const v=outreach.activity(body),now=new Date().toISOString();let replay=false;
@@ -114,6 +117,7 @@ function route({p,req,res,url,user,db,send,readBody,audit}){
     const prior=v.request_id?db.prepare('SELECT lead_id,channel,direction,outcome,duration_seconds,notes FROM clover_crm_activity WHERE office_id=? AND actor_id=? AND request_id=?').get(office,user.id,v.request_id):null;
     if(prior){if(prior.lead_id!==id||['channel','direction','outcome','duration_seconds','notes'].some(k=>prior[k]!==v[k]))fail(409,'Request ID already used for different activity');replay=true;}
     else{
+     if(fresh.flow_removed_at&&v.outcome!=='Do not contact')fail(409,'Prospect was deleted. Refresh the workspace.');
      if(fresh.do_not_contact&&v.outcome!=='Do not contact')fail(409,'Lead is marked do not contact');
      if(fresh.campaign_id&&v.direction==='outbound'&&v.outcome!=='Do not contact'&&!campaign(db,office,fresh.campaign_id).active)fail(409,'Campaign is archived');
      const activityId=randomUUID();db.prepare('INSERT INTO clover_crm_activity(id,office_id,lead_id,actor_id,outcome,notes,created_at,campaign_id,channel,direction,duration_seconds,source,request_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(activityId,office,id,user.id,v.outcome,v.notes,now,fresh.campaign_id||null,v.channel,v.direction,v.duration_seconds,'manual',v.request_id);require('./crm-staff-shifts').attachActivity(db,office,user.id,activityId,user.sessionKey);if(v.channel==='call'&&v.direction==='outbound'){const queue=require('./crm-phone-queue'),n=queue.normalize(fresh.phone);if(n)queue.recordDial(db,office,'manual:'+activityId,queue.hash(n),now);}

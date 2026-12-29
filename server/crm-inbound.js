@@ -21,7 +21,7 @@ function recent(db,office,lines,key,now=Date.now()){
  if(!lines.length)return [];
  const ids=new Set(lines.map(l=>l.id)),calls=db.prepare("SELECT provider_id,line_id,phone,state,started_at,event_at FROM crm_quo_inbound WHERE office_id=? AND key_hash=? AND event_at>=? ORDER BY event_at DESC LIMIT 50").all(office,queue.hash(key),new Date(now-15*60000).toISOString()).filter(c=>ids.has(c.line_id)&&(c.state==='ringing'?Date.parse(c.event_at)>now-120000:c.state==='connected'?Date.parse(c.event_at)>now-15*60000:Date.parse(c.event_at)>now-120000));
  if(!calls.length)return [];
- const leads=db.prepare('SELECT id,company,contact,phone,website,region,industry,campaign,stage FROM clover_crm_leads WHERE office_id=?').all(office),byPhone=new Map();
+ const leads=db.prepare('SELECT id,company,contact,phone,website,region,industry,campaign,stage FROM clover_crm_leads WHERE office_id=? AND flow_removed_at IS NULL').all(office),byPhone=new Map();
  for(const l of leads){const n=queue.normalize(l.phone);if(!n)continue;if(!byPhone.has(n))byPhone.set(n,[]);byPhone.get(n).push({id:l.id,company:l.company,contact:l.contact,website:l.website,region:l.region,industry:l.industry,campaign:l.campaign,stage:l.stage});}
  return calls.map(c=>{const matches=c.phone?byPhone.get(c.phone)||[]:[];return {id:c.provider_id,phone:c.phone,line:lines.find(l=>l.id===c.line_id)?.label||'Quo',state:c.state,started_at:c.started_at,event_at:c.event_at,match_count:matches.length,matches:matches.slice(0,10)};});
 }
