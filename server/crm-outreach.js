@@ -56,13 +56,23 @@ function filters(url,db,office,aggregated=false){
 }
 const METRIC_SQL="SUM(a.event_count) AS events, SUM(CASE WHEN a.channel='call' AND a.direction='outbound' THEN a.event_count ELSE 0 END) AS outbound_calls, SUM(CASE WHEN a.channel='call' AND a.direction='inbound' THEN a.event_count ELSE 0 END) AS inbound_calls, SUM(CASE WHEN a.channel='call' AND a.direction='outbound' AND a.outcome IN ("+CONNECTED.map(x=>"'"+x+"'").join(',')+") THEN a.event_count ELSE 0 END) AS connected_calls, SUM(CASE WHEN a.channel='call' THEN a.duration_seconds ELSE 0 END) AS call_seconds, SUM(CASE WHEN a.channel='call' AND a.timed_count>0 THEN a.timed_count ELSE 0 END) AS timed_calls, SUM(CASE WHEN a.channel='email' AND a.direction='outbound' THEN a.event_count ELSE 0 END) AS email_attempts, SUM(CASE WHEN a.channel='email' AND a.outcome='Bounced' THEN a.event_count ELSE 0 END) AS email_bounces, SUM(CASE WHEN a.channel='email' AND a.direction='outbound' AND a.outcome='Sent' THEN a.event_count ELSE 0 END) AS emails_sent, SUM(CASE WHEN a.channel='email' AND a.direction='inbound' AND a.outcome='Reply received' THEN a.event_count ELSE 0 END) AS email_replies, SUM(CASE WHEN a.channel='message' AND a.direction='outbound' THEN a.event_count ELSE 0 END) AS message_attempts, SUM(CASE WHEN a.channel='message' AND a.outcome='Delivery failed' THEN a.event_count ELSE 0 END) AS message_delivery_failures, SUM(CASE WHEN a.channel='message' AND a.direction='outbound' AND a.outcome='Sent' THEN a.event_count ELSE 0 END) AS messages_sent, SUM(CASE WHEN a.channel='message' AND a.direction='inbound' AND a.outcome='Reply received' THEN a.event_count ELSE 0 END) AS message_replies, SUM(CASE WHEN a.outcome='Qualified' THEN a.event_count ELSE 0 END) AS qualified_outcomes, SUM(CASE WHEN a.outcome='Meeting booked' THEN a.event_count ELSE 0 END) AS meeting_outcomes, CASE WHEN SUM(CASE WHEN a.outcome='Meeting booked' AND a.archived=1 THEN a.event_count ELSE 0 END)>0 THEN NULL ELSE COUNT(DISTINCT CASE WHEN a.outcome='Meeting booked' THEN a.lead_id END) END AS unique_meeting_leads, SUM(CASE WHEN a.outcome='Do not contact' THEN a.event_count ELSE 0 END) AS opt_outs, SUM(CASE WHEN a.channel='call' AND a.direction='outbound' AND a.outcome IN ('Conversation','Qualified','Meeting booked','Not interested','Callback requested') THEN a.event_count ELSE 0 END) AS conversations, SUM(CASE WHEN a.channel='call' AND a.direction='outbound' AND a.outcome IN ('Qualified','Meeting booked') THEN a.event_count ELSE 0 END) AS positive_calls, SUM(CASE WHEN a.channel='call' AND a.direction='outbound' AND a.outcome='Meeting booked' THEN a.event_count ELSE 0 END) AS call_meetings, SUM(CASE WHEN a.channel='call' AND a.direction='outbound' AND a.outcome='Callback requested' THEN a.event_count ELSE 0 END) AS callbacks, SUM(CASE WHEN a.channel='call' AND a.direction='outbound' AND a.outcome='Voicemail' THEN a.event_count ELSE 0 END) AS voicemails";
 function numeric(row){return Object.fromEntries(Object.entries(row||{}).map(([k,v])=>[k,v===null&&k!=='unique_meeting_leads'?0:v]));}
-function report(db,office,url){
- const f=filters(url,db,office,true),where=f.where,args=[office,office,...f.args];
+function activityBase(named,where){
  // Restrict both branches of the union to the current office. Live rows have
  // weight 1; old rows have aggregate weights and no prospect identity.
- const live="SELECT a.office_id,a.created_at,a.actor_id,a.campaign_id,a.channel,a.direction,a.outcome,a.source,a.lead_id,a.duration_seconds,1 AS event_count,CASE WHEN a.duration_seconds>0 THEN 1 ELSE 0 END AS timed_count,0 AS archived,"+(f.named?WORKER:"'Unassigned'")+" AS worker FROM clover_crm_activity a "+f.joins+" WHERE a.office_id=?";
+ const live="SELECT a.office_id,a.created_at,a.actor_id,a.campaign_id,a.channel,a.direction,a.outcome,a.source,a.lead_id,a.duration_seconds,1 AS event_count,CASE WHEN a.duration_seconds>0 THEN 1 ELSE 0 END AS timed_count,0 AS archived,"+(named?WORKER:"'Unassigned'")+" AS worker FROM clover_crm_activity a "+(named?SHIFT_JOINS:'')+" WHERE a.office_id=?";
  const archived="SELECT office_id,created_at,actor_id,NULLIF(campaign_key,'') AS campaign_id,channel,direction,outcome,source,NULL AS lead_id,duration_seconds,event_count,timed_count,1 AS archived,worker FROM crm_archive_activity WHERE office_id=?";
- const base=' FROM ('+live+' UNION ALL '+archived+') a WHERE '+where;
+ return ' FROM ('+live+' UNION ALL '+archived+') a WHERE '+where;
+}
+function exportDaily(db,office,from,until,mode,limit){
+ const named=mode!=='disabled',emp=mode==='legacy'?'a.worker':mode==='account'?"CASE WHEN a.worker='Unassigned' THEN 'unassigned' ELSE CAST(a.actor_id AS TEXT) END":"CAST(a.actor_id AS TEXT)";
+ const day="substr(a.created_at,1,10)",base=activityBase(named,'a.office_id=? AND a.created_at>=? AND a.created_at<?');
+ // Reuse the CRM report's metric definitions, including archived rollups.
+ const rows=db.prepare('SELECT '+day+' AS day,'+emp+' AS employee_key,a.campaign_id,'+METRIC_SQL+", SUM(CASE WHEN a.channel='call' AND a.direction='outbound' AND a.source='quo' THEN a.event_count ELSE 0 END) AS verified_outbound_calls"+base+' GROUP BY '+day+','+emp+',a.campaign_id ORDER BY day,employee_key,a.campaign_id LIMIT ?').all(office,office,office,from,until,limit+1);
+ return rows;
+}
+function report(db,office,url){
+ const f=filters(url,db,office,true),where=f.where,args=[office,office,...f.args];
+ const base=activityBase(f.named,where);
  const totals=numeric(db.prepare('SELECT '+METRIC_SQL+base).get(...args));
  const group=(field)=>db.prepare('SELECT '+field+' AS key,'+METRIC_SQL+base+' GROUP BY '+field+' ORDER BY '+field).all(...args).map(numeric);
  const hourlyRows=db.prepare("SELECT substr(a.created_at,12,2) AS hour,SUM(a.event_count) AS calls,SUM(CASE WHEN a.source='quo' THEN a.event_count ELSE 0 END) AS quo_calls,SUM(CASE WHEN a.outcome='Meeting booked' THEN a.event_count ELSE 0 END) AS meetings"+base+" AND a.channel='call' AND a.direction='outbound' GROUP BY substr(a.created_at,12,2) ORDER BY hour").all(...args);
@@ -94,6 +104,6 @@ function route({p,req,res,url,user,office,db,send,readBody,audit}){
  }
  fail(404,'CRM outreach route not found');
 }
-module.exports={setup,route,activity,leadDetails,clientDetails,report,CHANNELS};
+module.exports={setup,route,activity,leadDetails,clientDetails,report,exportDaily,CHANNELS};
 
 
