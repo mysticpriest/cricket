@@ -333,11 +333,16 @@ test('PostgreSQL backend boots, persists across restart, authenticates and isola
   }finally{fixtureDb.close();}
   const cleanupReport='/api/crm/report?from='+oldDay+'&to='+oldDay;
   const beforeCleanup=await request(cleanupReport,'GET',null,again);assert.equal(beforeCleanup.status,200);assert.equal(beforeCleanup.data.totals.outbound_calls,1);
+  const exportPath='/api/crm/exports/cloveros?from='+oldDay+'&to='+oldDay;
+  const beforeExport=await request(exportPath,'GET',null,again);assert.equal(beforeExport.status,200,JSON.stringify(beforeExport.data));assert.equal(beforeExport.data.totals.outbound_calls,1);assert.equal(beforeExport.data.totals.call_seconds,12);assert.equal(beforeExport.data.source_office_id,String(a.office.id));assert.doesNotMatch(JSON.stringify(beforeExport.data),/Synthetic test contact|Archived synthetic prospect|12025550199/);
+  assert.equal((await request(exportPath,'GET',null,bc)).data.totals.outbound_calls,0);assert.equal((await request(exportPath)).status,401);
   const cleanupPreview=await request('/api/crm/cleanup?days=7','GET',null,again);assert.equal(cleanupPreview.status,200,JSON.stringify(cleanupPreview.data));assert.equal(cleanupPreview.data.contacts,1);
   const purged=await request('/api/crm/cleanup','POST',{days:7,token:cleanupPreview.data.token,confirmation:'CLEAR'},again);assert.equal(purged.status,200,JSON.stringify(purged.data));assert.equal(purged.data.removed,1);
   const afterCleanup=await request(cleanupReport,'GET',null,again);assert.equal(afterCleanup.status,200);assert.deepEqual(afterCleanup.data.totals,beforeCleanup.data.totals);
   assert.equal((await request('/api/crm/leads/'+cleanupId,'GET',null,again)).status,404);
+  const afterExport=await request(exportPath,'GET',null,again);assert.equal(afterExport.status,200,JSON.stringify(afterExport.data));assert.deepEqual(afterExport.data.totals,beforeExport.data.totals);assert.deepEqual(afterExport.data.activity_daily,beforeExport.data.activity_daily);
 
  }finally{await stop();}
 });
+
 

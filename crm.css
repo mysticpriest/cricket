@@ -134,3 +134,12 @@ html:not([data-sales-theme=dark]) .crm-welcome{background:linear-gradient(110deg
 
 
 #cleanup-dialog{max-width:min(520px,94vw);width:100%}#cleanup-dialog label{display:grid;gap:6px;margin:14px 0}#cleanup-dialog select,#cleanup-dialog input{width:100%}#cleanup-dialog .crm-cleanup-preview{padding:14px;border:1px solid var(--crm-line);border-radius:10px;margin:12px 0;line-height:1.5}#cleanup-status{min-height:1.4em;overflow-wrap:anywhere}#cleanup-form{margin-top:12px}
+
+
+/* Independent-platform export uses the existing reporting surface and clear field labels. */
+.cloveros-export-dialog{width:min(540px,calc(100vw - 32px))}
+.cloveros-export-dialog .report-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+.cloveros-export-dialog .crm-panel-head{align-items:flex-start}
+.cloveros-export-dialog .crm-actions{justify-content:flex-end}
+#cloveros-export-status:not(:empty){padding:10px 0;min-height:1.6em}
+@media(max-width:420px){.cloveros-export-dialog .report-filters{grid-template-columns:1fr}}
